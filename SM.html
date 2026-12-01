@@ -6875,7 +6875,7 @@ function smcTd(s, k, col, val, tdCls){
 SMC.close = { get: (k, c) => closeGet(k, c), set: (k, c, v) => { closeSetVal(k, c, v); renderClose(); }, year: () => closeYear, hist: (k, c) => closeHistListHtml(k, c), col: id => closeCols.find(x => x.id === id) };
 SMC.vp = { per: () => vatProgKey(), perLabel: vatProgKeyLabel, get: (k, c) => ((vatProg[vatProgKey()] || {})[k] || {})[c], set: (k, c, v) => vatProgSet(k, c, v, true), year: () => vatYear, col: id => vatProgCols.find(x => x.id === id) };
 SMC.vatc = { per: () => `${vatYear}-${vatTPeriod()}`, perLabel: vatProgKeyLabel, get: (k, c) => ((vatCustomVals[`${vatYear}-${vatTPeriod()}`] || {})[k] || {})[c], set: (k, c, v) => setVatCustomVal(k, c, v), year: () => vatYear, col: id => vatCustomCols.find(x => x.id === id) };
-SMC.pay = { per: () => String(payMonth), perLabel: p => { const [y, m] = String(p).split('-'); return m ? `${y}년 ${Number(m)}월` : p; }, get: (k, c) => ((payCustomVals[payMonth] || {})[k] || {})[c], set: (k, c, v) => setPayCustomVal(k, c, v), year: () => String(payMonth).slice(0, 4), col: id => payCustomCols.find(x => x.id === id) };
+SMC.pay = { per: () => String(payMonth), perLabel: p => { const [y, m] = String(p).split('-'); return m ? `${y}년 ${Number(m)}월` : p; }, get: (k, c) => payCv(k)[c], set: (k, c, v) => setPayCustomVal(k, c, v), year: () => String(payMonth).slice(0, 4), col: id => payCustomCols.find(x => x.id === id) };
 ['corp', 'indiv'].forEach(kind => { SMC['tax-' + kind] = { get: (k, c) => taxColVal(kind, k, c), set: (k, c, v) => taxSetVal(kind, k, c, v), year: () => TAX_COL_KINDS[kind].year(), col: id => taxCols(kind).find(x => x.id === id) }; });
 // [2026.11.11] 기간+처리날짜 창(요청) - 값이 있으면 먼저 내용 보기(수정·삭제), 없거나 '수정'이면 입력(기간: 분기·상·하반기·직접 입력·메모 / 처리날짜: 오늘·직접)
 function smcRdPop(btn){
@@ -12092,19 +12092,25 @@ async function payCarryCols(){
   if(await smConfirm(`${n}개 항목을 넘겼어요`, `${lab(to)} 귀속으로 가서 볼까요?`, { okText:'가기', cancelText:'여기 있기', icon:'✓' })){ payMonth = to; payPicked = new Set(); }
   renderPay();
 }
-function setPayCustomVal(key, colId, value){
-  const per = payCustomVals[payMonth] = payCustomVals[payMonth] || {};
+// [2026.12.01] 신고월 보기에서 앞 귀속월 줄은 키가 '거래처id|lane@YYYY-MM' → 그 귀속월 칸에 저장·읽기
+function payKp(key){ const m = /^(.*)@(\d{4}-\d{2})$/.exec(String(key)); return m ? [m[2], m[1]] : [payMonth, String(key)]; }
+function payCv(key){ const [p, k] = payKp(key); return (payCustomVals[p] || {})[k] || {}; }
+let payBasis = (() => { try{ return localStorage.getItem('sm_pay_basis') || 'file'; }catch(e){ return 'file'; } })();   // 'file' = 신고월 보기(기본) / 'attr' = 귀속월 보기
+function setPayBasis(v){ payBasis = v; try{ localStorage.setItem('sm_pay_basis', v); }catch(e){} payPicked = new Set(); renderPay(); }
+function setPayCustomVal(key0, colId, value){
+  const [pm, key] = payKp(key0);
+  const per = payCustomVals[pm] = payCustomVals[pm] || {};
   const r = per[key] = per[key] || {};
   if(value === '' || value === false || value == null) delete r[colId]; else r[colId] = value;
   if(!Object.keys(r).length) delete per[key];
-  if(!Object.keys(per).length) delete payCustomVals[payMonth];
+  if(!Object.keys(per).length) delete payCustomVals[pm];
   renderPay(); scheduleGoogleSave();
 }
 function payCustomCellHtml(key, col){
-  const v = ((payCustomVals[payMonth] || {})[key] || {})[col.id];
+  const v = payCv(key)[col.id];
   const k = escapeAttr(key);
   // [2026.10.23] "신고서류가 해당없음이면 납부마감·신고서 저장 둘 다 비활성화"(요청) - '신고서 저장' 내 항목도 "-"만
-  if(/신고서\s*저장/.test(col.label || '') && smIsNA(((payCustomVals[payMonth] || {})[key] || {})._billSent)) return `<td><span style="color:#d4c6cd;" title="신고서류 미해당 - 신고서 저장 없음">-</span></td>`;
+  if(/신고서\s*저장/.test(col.label || '') && smIsNA(payCv(key)._billSent)) return `<td><span style="color:#d4c6cd;" title="신고서류 미해당 - 신고서 저장 없음">-</span></td>`;
   if(col.type === 'paystate') return payBillCellsHtml(key)[1];
   if(smcNeed(col, ['text','date'])) return smcTd('pay', key, col, v);   // [2026.11.16] 체크도 공통 칸으로(우클릭 -·미해당·진행중 등 - 요청)   // [2026.11.11] 공통 목록·칸 표시   // [2026.11.03] 완납·미납(신고서류가 미해당이면 '-')
   if(col.type === 'check') return `<td><input type="checkbox" ${v ? 'checked' : ''} onchange="setPayCustomVal('${k}','${col.id}',this.checked)"></td>`;
@@ -12128,7 +12134,7 @@ function payDateBtnHtml(key, id, v, title){
 function taxjChk(v){ return v ? `<span class="pay-chk" title="${escapeAttr(String(v))}">✓</span>` : '<span style="color:#d4c6cd;">-</span>'; }
 function payDatePop(btn){
   closeDatePopClose();
-  const { key, col } = btn.dataset, cur = ((payCustomVals[payMonth] || {})[key] || {})[col] || '';
+  const { key, col } = btn.dataset, cur = payCv(key)[col] || '';
   const pop = document.createElement('div');
   pop.id = 'closeDatePop'; pop.className = 'cl-pop';   // 결산 날짜 창과 같은 모양·닫기 동작
   pop.innerHTML = `<input type="date" class="cl-pop-date" value="${/^\d{4}-\d{2}-\d{2}$/.test(cur) ? cur : ''}">
@@ -12163,7 +12169,7 @@ function payBulkItems(){
   return out;
 }
 function payBulkCur(key, item){
-  const v = (payCustomVals[payMonth] || {})[key] || {};
+  const v = payCv(key);
   if(item === '__paid' || item === '__unpaid') return v._payState ? `${v._payState}${v._payCheck ? ' ' + payFmtDate(v._payCheck) : ''}` : '';
   return v[item] ? payFmtDate(v[item]) : '';
 }
@@ -12195,8 +12201,8 @@ function payBulk(){
   const draw = () => {
     const item = itemSel.value, usePicked = payRowsShown.some(r => payPicked.has(r.key));
     // [2026.10.15] "멘트 발송도 일괄적용"(요청) - 멘트 발송은 미납인 줄에만 있는 칸이라 미납 줄만 보여줌
-    const isUnpaid = r => ((payCustomVals[payMonth] || {})[r.key] || {})._payState === '미납';
-    const billNA = r => smIsNA(((payCustomVals[payMonth] || {})[r.key] || {})._billSent);   // [2026.10.23] 신고서류 해당없음 줄은 납부마감 일괄 입력에서 뺌
+    const isUnpaid = r => payCv(r.key)._payState === '미납';
+    const billNA = r => smIsNA(payCv(r.key)._billSent);   // [2026.10.23] 신고서류 해당없음 줄은 납부마감 일괄 입력에서 뺌
     list.innerHTML = payRowsShown.map((r, i) => (item === '_payMsg' && !isUnpaid(r)) || (['__paid','__unpaid','_payMsg'].includes(item) && billNA(r)) ? '' : (() => { const cur = payBulkCur(r.key, item), on = usePicked ? payPicked.has(r.key) : !cur;
       return `<label style="display:flex; align-items:center; gap:8px; padding:7px 0; border-bottom:1px dashed var(--border); font-size:12.5px; cursor:pointer;">
         <input type="checkbox" class="pb-chk" data-i="${i}" ${on ? 'checked' : ''} style="width:auto; margin:0;">
@@ -12210,14 +12216,15 @@ function payBulk(){
     const item = itemSel.value, date = dateIn.value || todayStr();
     const keys = [...list.querySelectorAll('.pb-chk')].filter(x => x.checked).map(x => payRowsShown[Number(x.dataset.i)].key);
     if(!keys.length) return smAlert('거래처를 골라 주세요', '목록에서 입력할 거래처를 하나 이상 체크해 주세요.');
-    const per = payCustomVals[payMonth] = payCustomVals[payMonth] || {};
+    const rowOf = k => { const [pm, bk] = payKp(k); const per = payCustomVals[pm] = payCustomVals[pm] || {}; return per[bk] = per[bk] || {}; };   // [2026.12.01] 앞 귀속월 줄은 그 달에
+    const peek = k => payCv(k);
     // [2026.11.16] 지급명세서 일괄 입력과 같이 - 이미 다른 값이 있는 줄이 있으면 바꿀지 먼저 물음(모르고 덮어쓰기 방지)
-    const curOf = k => { const row = per[k] || {}; return item === '__paid' || item === '__unpaid' ? (row._payState ? `${row._payState}${row._payCheck ? ' ' + payFmtDate(row._payCheck) : ''}` : '') : (row[item] || ''); };
+    const curOf = k => { const row = peek(k); return item === '__paid' || item === '__unpaid' ? (row._payState ? `${row._payState}${row._payCheck ? ' ' + payFmtDate(row._payCheck) : ''}` : '') : (row[item] || ''); };
     const nameOf = k => (payRowsShown.find(r => r.key === k) || {}).name || k;
     const over = keys.filter(k => { const c = curOf(k); return c && c !== date; });
     if(over.length && !(await smConfirm(`이미 입력된 거래처 ${over.length}곳을 바꿀까요?`, over.map(k => `${nameOf(k)} : ${/^\d{4}-/.test(curOf(k)) ? payFmtDate(curOf(k)) : curOf(k)}`).join('\n'), { icon:'!', okText:'바꾸기' }))) return;
     keys.forEach(k => {
-      const row = per[k] = per[k] || {};
+      const row = rowOf(k);
       if(item === '__paid' || item === '__unpaid'){ row._payState = item === '__paid' ? '완납' : '미납'; row._payCheck = date; if(item === '__paid') delete row._payMsg; }
       else row[item] = date;
     });
@@ -12241,13 +12248,13 @@ function payDateInputHtml(key, id, v, label){
   return `<div class="date-cell">${label ? `<span class="hint" style="margin:0; white-space:nowrap;">${label}</span>` : ''}${payDateBtnHtml(key, id, v)}</div>`;   // [2026.10.23] ✓로 바꿔서 '발송' 칩은 뺌(요청)
 }
 function setPayState(key, v){
-  const cur = (payCustomVals[payMonth] || {})[key] || {};
+  const cur = payCv(key);
   if(v && !cur._payCheck) setPayCustomVal(key, '_payCheck', todayStr());   // 완납·미납을 고르면 확인일은 오늘로(바꿀 수 있음)
   if(v !== '미납' && cur._payMsg) setPayCustomVal(key, '_payMsg', '');
   setPayCustomVal(key, '_payState', v);
 }
 function payBillCellsHtml(key){
-  const v = (payCustomVals[payMonth] || {})[key] || {}, k = escapeAttr(key), st = v._payState || '';
+  const v = payCv(key), k = escapeAttr(key), st = v._payState || '';
   const sent = `<td>${payDateInputHtml(key, '_billSent', v._billSent)}</td>`;
   // [2026.10.15] "납부마감 쪽 스타일이 뒤죽박죽"(요청) - 완납/미납은 작은 둥근 칩 모양 선택칸(색으로 구분), 확인일·멘트 발송일은 같은 열에 맞춰
   //   [상태 | 확인일] / [멘트 | 발송일] 두 줄 격자로. 멘트 줄의 '발송' 표시는 날짜와 겹쳐서 뺌
@@ -12264,13 +12271,19 @@ function payStatusHtml(docs){
   const p = payMonth, [yy, mm] = p.split('-').map(Number);
   const idx = taxjClientIndex(docs), st = (docs.s__itFilingStatus || {})[p] || {}, ov = docs.s__itOverview || {};
   const q = payQuery.trim().toLowerCase();
-  const half = cid => { const r = payCycleAt(docs, cid, p); return !!r && (r.cycle || '매월') === '반기'; };
-  const halfOff = cid => half(cid) && mm !== 6 && mm !== 12;   // 반기 거래처의 6·12월 외 달 = 급여작업만(신고서 마감은 6·12월에)
+  // [2026.12.01] 신고월 보기(기본, 요청 "11월 귀속 or 12월 신고 - 보통은 12월 신고가 기본") - 이번 신고(귀속월 다음 달 10일)에 내는 줄만:
+  //   이 귀속월(p)의 당월지급 줄 + 앞 귀속월(pp)의 익월지급 줄. 회사웹 원천세 '이번 신고' 집계·일괄 입력(itFocusNxLane)과 같은 기준
+  //   귀속월 보기 = 예전처럼 그 귀속월의 당월·익월 줄 모두. 앞 귀속월 줄의 내 칸 값은 키 끝에 '@귀속월'을 붙여 그 달에 저장(payKp)
+  const fileView = payBasis === 'file', pp = (() => { const d = new Date(yy, mm - 2, 1); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; })();
+  const halfAt = (cid, per) => { const r = payCycleAt(docs, cid, per); return !!r && (r.cycle || '매월') === '반기'; };
+  const halfOffAt = (cid, per) => { const m = Number(per.slice(5)); return halfAt(cid, per) && m !== 6 && m !== 12; };   // 반기 거래처의 6·12월 외 달 = 급여작업만(신고서 마감은 6·12월에)
   const rows = [], halfRows = [];   // [2026.11.10] halfRows = 이 달 신고 없는 반기 거래처(표 아래 따로)
   payRowsShown = [];
   let n = 0, nHalf = 0, cntPayroll = 0, cntClose = 0, cntFiled = 0, total = 0;
   idx.sorted.filter(payIsReg).filter(c => !q || String(c.name || '').toLowerCase().includes(q)).forEach(c => {
-    const recs = payCycleRecs(docs, c.id), e = st[c.id] || {};
+   const laneInfo = per => {
+    const [yy, mm] = per.split('-').map(Number), p = per, halfOff = cid => halfOffAt(cid, per);
+    const recs = payCycleRecs(docs, c.id), e = ((docs.s__itFilingStatus || {})[per] || {})[c.id] || {};
     const has = k => e[k] && ['payslip','payroll','returnClose','returnCloseLocal','national','local','memo'].some(f => e[k][f]);
     const rec = payCycleAt(docs, c.id, p);
     const applicable = recs.length ? (p >= recs[0].effectiveFrom && payRecApp(rec)) : false;
@@ -12283,26 +12296,34 @@ function payStatusHtml(docs){
     // [2026.10.26] "신고현황은 급여가 있는 모든 거래처가 나오게 - 반기 상관없이"(요청) - 그 달 신고구분이 반기(대상)인 거래처는 그 달 신고대상 표시가 없어도 매달 보여줌
     const halfOn = !!(rec && payRecApp(rec) && rec.cycle === '반기' && recs.length && p >= recs[0].effectiveFrom);
     // [2026.11.03] "신고현황 = 이번 달 급여가 있는 거래처, 올해 급여 있던 곳은 급여현황에서"(요청) - 11/2에 넣은 흐린 줄(올해 다른 달 급여)은 급여현황 메뉴로 옮김
-    if(!halfOn && !(own && own.applicable && (own.sameMonthPay || own.nextMonthPay))) return;
+    if(!halfOn && !(own && own.applicable && (own.sameMonthPay || own.nextMonthPay))) return null;
     // [2026.11.05] "신고현황에는 반기 대상이 안 나와야 함 - 반기는 6월·12월 귀속 때 신고"(요청) - 10/26의 '반기 상관없이 매달'을 되돌림.
     //   반기 거래처는 6·12월 귀속에서만 보여줌(그 달 급여 작업은 급여현황 연간표에서 봄)
     // [2026.11.10] "반기 대상도 급여회신 등은 나와야 하는데 신고현황이 틀어지지 않게"(요청) - 위 표에서는 빼고, 표 아래 '반기 거래처 · 이번 달 급여작업' 표로 따로(순번·진행률 숫자에는 안 셈)
     const toHalf = halfOff(c.id), R = toHalf ? halfRows : rows;
     const offMonth = false;
-    if(!offMonth && recs.length && !(p >= recs[0].effectiveFrom && payRecApp(rec))) return;
+    if(!offMonth && recs.length && !(p >= recs[0].effectiveFrom && payRecApp(rec))) return null;
     // [2026.10.14] "노아하우징쿱은 26.9월에 급여가 없는데도 나온다"(요청) - 반기 신고 거래처는 그 달에 급여(그 달 신고대상 등록)가 있거나
     // 이 달에 적은 기록이 있을 때만 보여줌(예전엔 신고구분만 보고 반기 안의 모든 달에 나왔음). 매월 거래처는 그대로
     // [2026.10.26] 반기 거래처를 그 달 급여(신고대상 표시)·기록이 있을 때만 보여주던 조건은 뺌(요청 - 반기 상관없이 매달)
     let lanes = tOn ? [t.sameMonthPay ? 'sameMonth' : null, t.nextMonthPay ? 'nextMonth' : null].filter(Boolean) : [];
     ['sameMonth','nextMonth'].forEach(k => { if(!lanes.includes(k) && has(k)) lanes.push(k); });
     if(!lanes.length) lanes = ['sameMonth'];
-    const dual = lanes.length > 1;
     const base = !rec ? '미등록' : payRecApp(rec) ? (rec.cycle || '매월') : '미대상';
+    return { per, yy, e, lanes, toHalf, base, ho: halfOff(c.id) };
+   };
+    const A = laneInfo(p), B = fileView ? laneInfo(pp) : null;
+    const parts = fileView ? [].concat(A ? A.lanes.filter(k => k !== 'nextMonth').map(k => ({ k, I: A })) : [], B ? B.lanes.filter(k => k === 'nextMonth').map(k => ({ k, I: B, prev: true })) : [])
+      : (A ? A.lanes.map(k => ({ k, I: A })) : []);
+    if(!parts.length) return;
+    const toHalf = parts[0].I.toHalf, R = toHalf ? halfRows : rows, offMonth = false;
+    const dual = parts.length > 1;
+    const lanes = parts;
     const skipAll = (ov[c.id] || {}).payslipVia === '전달 안 함';
     const no = toHalf ? ++nHalf : ++n;
-    lanes.forEach((k, li) => {
-      const v = e[k] || {}, key = `${c.id}|${k}`;
-      const ho = halfOff(c.id);
+    lanes.forEach((P, li) => {
+      const k = P.k, e = P.I.e, base = P.I.base, v = e[k] || {}, key = `${c.id}|${k}${P.prev ? '@' + pp : ''}`;
+      const ho = P.I.ho;
       if(!offMonth && !toHalf){
         total++;
         if(v.payroll) cntPayroll++;
@@ -12318,16 +12339,16 @@ function payStatusHtml(docs){
       const span = dual ? ` rowspan="${lanes.length}"` : '';
       const cc = pos => payCustomCols.filter(col => (col.pos || 'end') === pos).map(col => payCustomCellHtml(key, col)).join('');
 
-      payRowsShown.push({ key, name: c.name, lane: dual ? k : '', half: ho });   // [2026.11.04] half = 이 달이 반기 신고라 신고 없는 줄
+      payRowsShown.push({ key, name: c.name + (P.prev ? ` (${Number(pp.slice(5))}월 귀속)` : ''), lane: dual ? k : '', half: ho });   // [2026.11.04] half = 이 달이 반기 신고라 신고 없는 줄
       const trCls = [dual ? (li ? 'pay-lane-2' : 'pay-lane-1') : '', offMonth ? 'pay-off' : ''].filter(Boolean).join(' ');
       R.push(`<tr${trCls ? ` class="${trCls}"` : ''}${offMonth ? ` title="${mm}월 급여 없음 - ${yy}년 다른 달에 급여가 있어서 보여요"` : ''}>
         ${li ? '' : `<td class="tx-seq"${span}>${no}</td><td class="tx-name"${span} style="${smEntCss(c.entityType)}">${taxjEsc(c.name)}</td>`}
-        ${cc('cycle')}<td style="white-space:nowrap; font-weight:700;">${payCycleLabelHtml(base, dual ? k : '')}</td>
+        ${cc('cycle')}<td style="white-space:nowrap; font-weight:700;">${payCycleLabelHtml(base, dual || P.prev ? k : '')}${P.prev ? `<div class="hint" style="margin:0; font-size:10.5px; font-weight:600;" title="${Number(pp.slice(5))}월 귀속 · 익월지급분 - 이번 달에 같이 신고">${Number(pp.slice(5))}월 귀속</div>` : ''}</td>
         ${li ? '' : `<td style="white-space:nowrap;"${span}>${(ov[c.id] || {}).actualPayDay ? taxjEsc(ov[c.id].actualPayDay) : PAY_NA}</td>`}<!-- [2026.10.23] "신고 오른쪽에 총괄의 실지급일"(요청) - 회사웹 원천세 › 총괄의 실 급여일(s__itOverview.actualPayDay), 거래처당 한 칸 -->
         ${cc('payslip')}<td>${slip}</td>${cc('payroll')}<td>${taxjChk(v.payroll)}</td>
         ${cc('close')}${taxTds(v.returnClose, v.returnCloseLocal, '신고서 마감')}${cc('filed')}${taxTds(v.national, v.local, '신고')}
         ${cc('bill')}${cc('paid')}
-        ${cc('memo')}<td>${payItMemoBtn(docs, c, yy, dual ? k : '')}</td><!-- [2026.11.03] 아이콘 + 팝업(요청) · [2026.11.05] 회사웹 메모 칸처럼 전체+월별(그해) 연동(요청) -->
+        ${cc('memo')}<td>${payItMemoBtn(docs, c, P.I.yy, dual ? k : '')}</td><!-- [2026.11.03] 아이콘 + 팝업(요청) · [2026.11.05] 회사웹 메모 칸처럼 전체+월별(그해) 연동(요청) -->
         ${cc('end')}</tr>`);
     });
   });
@@ -12338,7 +12359,8 @@ function payStatusHtml(docs){
   // [2026.10.15] "연월 귀속 제목은 가운데로, 검색은 항목 추가 칩 아래로"(요청)
   return `<div class="toolbar" style="display:grid; grid-template-columns:1fr auto 1fr; align-items:center;">
       <div></div><!-- [2026.11.02] 신고현황·지급명세서 전환은 위 하위메뉴로(요청) -->
-      <div style="display:flex; align-items:center; gap:10px;"><button class="btn ghost xs" onclick="payShiftMonth(-1)" title="이전 달">‹</button><span style="font-weight:800;">${yy}년 ${mm}월 귀속</span><button class="btn ghost xs" onclick="payShiftMonth(1)" title="다음 달">›</button></div>
+      <div style="display:flex; align-items:center; gap:10px;"><button class="btn ghost xs" onclick="payShiftMonth(-1)" title="이전 달">‹</button>${fileView ? (() => { const fd = new Date(yy, mm, 1); return `<span style="font-weight:800;" title="${yy}년 ${mm}월 귀속 당월지급 + ${Number(pp.slice(5))}월 귀속 익월지급 · ${fd.getMonth() + 1}/10 마감">${fd.getFullYear()}년 ${fd.getMonth() + 1}월 신고</span>`; })() : `<span style="font-weight:800;">${yy}년 ${mm}월 귀속</span>`}<button class="btn ghost xs" onclick="payShiftMonth(1)" title="다음 달">›</button>
+        <span class="sm-seg" style="display:inline-flex; gap:4px; margin-left:4px;"><button class="btn ${fileView ? 'primary' : 'ghost'} xs" onclick="setPayBasis('file')" title="이번 달 10일에 내는 신고 기준(이 귀속월 당월지급 + 앞 귀속월 익월지급)">신고월</button><button class="btn ${fileView ? 'ghost' : 'primary'} xs" onclick="setPayBasis('attr')" title="귀속월 기준(그 귀속월의 당월·익월 지급 모두)">귀속월</button></span></div>
       <div style="display:flex; flex-direction:column; align-items:flex-end; gap:8px;">
         <div style="display:flex; align-items:center; gap:6px;"><!-- [2026.10.16] 일괄 입력·항목 추가는 아이콘으로, 'N줄 선택' 글자는 없앰(요청) -->
         <button class="sm-tool-ic" onclick="payBulk()" title="날짜 일괄 입력 - 왼쪽 체크박스로 고른 거래처(없으면 보이는 전체)에 날짜·완납·미납을 한 번에 넣어요" aria-label="날짜 일괄 입력">${ICON_BULK}</button><button class="sm-tool-ic" onclick="addPayCustomCol()" title="항목 추가" aria-label="항목 추가">${ICON_PLUS}</button><button class="sm-tool-ic" onclick="payBulkCols()" title="항목 일괄 변경 - 여러 항목을 골라 입력 방식·칸 표시를 한 번에 바꿔요" aria-label="항목 일괄 변경">${ICON_COLS_BULK}</button><button class="sm-tool-ic" onclick="payCarryCols()" title="다음 달로 이월 - 항목마다 안 넘김·항목만·항목+내용을 골라 넘겨요" aria-label="다음 달로 이월">${ICON_CARRY}</button></div>
@@ -12346,7 +12368,7 @@ function payStatusHtml(docs){
     </div>
     <!-- [2026.11.03] 진행현황 칩 줄(신고대상~진행률)은 뺌(요청) -->
     ${rows.length ? `<div class="table-scroll" style="margin-top:8px;"><table>${thead}<tbody>${rows.join('')}</tbody></table></div>`
-      : `<div class="empty">${q ? '검색 결과가 없어요.' : `${yy}년 ${mm}월 귀속 신고대상이 없어요.`}</div>`}
+      : `<div class="empty">${q ? '검색 결과가 없어요.' : fileView ? `${new Date(yy, mm, 1).getMonth() + 1}월 신고대상이 없어요.` : `${yy}년 ${mm}월 귀속 신고대상이 없어요.`}</div>`}
     ${halfRows.length ? `<div class="hint" style="margin-top:18px; font-weight:800;" title="반기 신고 거래처 - 이 달은 신고 없이 급여 작업만 해요(신고는 6·12월 귀속)">반기 거래처 · 이번 달 급여작업</div><div class="table-scroll" style="margin-top:6px;"><table>${thead}<tbody>${halfRows.join('')}</tbody></table></div>` : ''}`;
 }
 
