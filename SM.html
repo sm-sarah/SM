@@ -1207,6 +1207,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .tx-seq{ width:56px; color:var(--muted); }
   .tx-type{ width:70px; }
   .tx-name{ min-width:160px; font-weight:600; }
+  :is(td.tx-name, td.vp-sticky, td.cl-name-cell):not(#tab-pclients *){ cursor:pointer; }   /* [2026.12.01] 상호명 누르면 거래처 상세정보 */
 
   /* 거래처 표: Tax.J 기장거래처 형식 */
   .cl-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom:6px; }
@@ -7581,8 +7582,9 @@ function clientKeywords(c){
 // [2026.10.14] "회사웹처럼 상세정보가 뜨면 좋겠다, 할 일 관련 정보는 필요 없다"(요청) - 회사웹(Tax.J) 거래처 상세정보와 같은 구획
 // (기본정보·대표자 정보·실무자 정보·수임정보)을 회사웹 실시간 자료로 보여주고, 신고 현황은 그대로, 남은 할 일·최근 끝낸 일은 뺌.
 // 회사웹 거래처는 사업자번호(없으면 상호)로 찾고, 못 찾으면(연결 전 등) 이 앱에 가져와 둔 값으로 보여줌
-function openClientDetail(id){
-  const c = clients.find(x => x.id === id);
+function openClientDetail(id, tx){
+  // [2026.12.01] 회사웹에만 있는 거래처(이 앱 목록에 없음)도 회사웹 자료로 상세정보를 보여줌(tx = 회사웹 거래처)
+  const c = clients.find(x => x.id === id) || (tx ? { id:null, name: tx.name, biz: tx.bizNo, type: tx.entityType } : null);
   if(!c) return;
   const esc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
   const v = (vatData[currentVatPeriod] || {})[c.id], p = (payData[currentPayMonth] || {})[c.id];
@@ -7619,13 +7621,38 @@ function openClientDetail(id){
       <div><span>원천세 ${esc(currentPayMonth)}</span><b>${p ? (p.filedDate ? '신고 완료' : '미신고') : '-'}</b></div>
       ${c.type === '법인' ? `<div><span>법인세 ${esc(currentCorpYear)}</span><b>${stepText(co, corpSteps)}</b></div>` : `<div><span>종소세 ${esc(currentIndivYear)}</span><b>${stepText(iv, indivSteps)}</b></div>`}
     </div>
-    <div class="ev-actions" style="margin-top:14px;">
+    ${c.id == null ? '' : `<div class="ev-actions" style="margin-top:14px;">
       <button class="btn" onclick="document.querySelector('.sm-modal-ok').click(); setTimeout(() => editClient(${c.id}), 180);">${ICON_EDIT} 수정</button>
       <button class="btn" onclick="document.querySelector('.sm-modal-ok').click(); setTimeout(() => showClientHistory(${c.id}), 180);">${ICON_HISTORY} 이력</button>
-    </div>`;
+    </div>`}`;
   smDialog({ title: c.name, html, icon:'🏢', cancelText:null, okText:'닫기', wide:true });
 }
 
+// [2026.12.01] 상호명이 나오는 모든 표에서 상호명 칸을 누르면 거래처 상세정보(요청 "상호명 클릭하면 거래처 상세정보")
+//   상호명 칸 = td.tx-name / td.vp-sticky / td.cl-name-cell. 칸 글자에서 거래처를 찾음(이 앱 거래처 → 없으면 회사웹 거래처, 가장 긴 이름이 맞는 것)
+//   이미 누르는 기능이 있는 칸(onclick·링크·입력칸이 든 칸)과 개인거래처 탭은 그대로 둠(개인거래처는 누르면 수정)
+function smClientOfText(text){
+  const norm = x => String(x || '').replace(/\s+/g, '');
+  const t = norm(text); if(!t) return null;
+  let best = null;
+  clients.forEach(c => { const n = norm(c.name); if(n && t.startsWith(n) && (!best || n.length > best.n.length)) best = { n, id: c.id }; });
+  const list = (taxjFull && taxjFull.docs && (taxjFull.docs.s__clients || {}).list) || [];
+  list.forEach(x => { const n = norm(x && x.name); if(n && t.startsWith(n) && (!best || n.length > best.n.length)) best = { n, tx: x }; });
+  if(best && best.tx){   // 회사웹 거래처인데 이 앱에도 같은 사업자번호가 있으면 이 앱 거래처로
+    const d = v => String(v || '').replace(/[^0-9]/g, ''), mine = d(best.tx.bizNo) && clients.find(c => d(c.biz) === d(best.tx.bizNo));
+    if(mine) best = { n: best.n, id: mine.id };
+  }
+  return best;
+}
+const SM_CD_CELL = 'td.tx-name, td.vp-sticky, td.cl-name-cell';
+document.addEventListener('click', e => {
+  const td = e.target.closest && e.target.closest(SM_CD_CELL); if(!td || td.closest('#tab-pclients, .sm-modal-backdrop')) return;
+  if(td.hasAttribute('onclick') || td.querySelector('[onclick], a, button, input, select, textarea')) return;
+  if(e.target.closest('a, button, input, select, textarea, [onclick]')) return;
+  if(td.tagName === 'TD' && td.closest('thead')) return;
+  const hit = smClientOfText(td.textContent); if(!hit) return;
+  openClientDetail(hit.id != null ? hit.id : null, hit.tx);
+});
 /* ===== Tax.J "엑셀 일괄 다운로드" 파일에서 기장거래처 가져오기 =====
    Tax.J 엑셀의 "기장거래처" 시트(없으면 첫 시트에서 구분="기장"인 줄)를 읽어 이 앱 거래처 목록을 Tax.J와 같게 맞춤.
    개인정보 칸(주민번호·연락처 등)은 읽지 않음. */
