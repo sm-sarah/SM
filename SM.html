@@ -842,7 +842,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-modal.xl .sm-modal-fields{ flex:1; display:flex; flex-direction:column; min-height:0; }
   .sm-modal.xl .sm-modal-field:has(.sm-rt){ flex:1; display:flex; flex-direction:column; min-height:0; }
   .sm-modal.xl .sm-rt{ flex:1; display:flex; flex-direction:column; min-height:200px; }
-  .sm-modal.xl .sm-rt-ed{ flex:1; max-height:none; min-height:160px; }
+  .sm-modal.xl .sm-rt-ed{ flex:1; max-height:none; min-height:160px !important; }   /* [2026.12.03] 칸 줄 수(rows)로 정한 최소 높이가 창보다 커서 아래 저장 버튼을 덮던 것 막음(첨부 칸이 생겨 드러남) */
   .sm-modal-x{ position:absolute; top:12px; right:12px; width:30px; height:30px; border:none; border-radius:50%; background:transparent; color:var(--muted); font-size:20px; line-height:1; cursor:pointer; }
   .sm-modal-x:hover{ background:#f3eef1; color:var(--text); }
   /* [2026.10.16] "팝업 위 아이콘 전체적으로 조금 작게"(요청) 52→40px */
@@ -1651,6 +1651,13 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .mn-list input{ font-family:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); margin-bottom:6px; }
   .mn-item{ font-family:inherit; text-align:left; border:none; background:transparent; border-radius:10px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
   .mn-item:hover{ background:#fdf3f7; }
+  .sm-files{ display:flex; flex-direction:column; gap:6px; border:1px dashed var(--border); border-radius:10px; padding:8px 10px; }
+  .sm-files.drag{ border-color:var(--primary); background:#fff8fb; }
+  .sm-files-list{ display:flex; flex-wrap:wrap; gap:6px; }
+  .sm-file-chip{ display:inline-flex; align-items:center; gap:4px; max-width:100%; font-size:12px; font-weight:600; color:var(--text); background:#fbf1f6; border:1px solid #f0d9e4; border-radius:999px; padding:2px 4px 2px 10px; }
+  .sm-file-chip.new{ background:#ecfdf5; border-color:#a7f3d0; color:#047857; } .sm-file-chip.off{ opacity:.55; text-decoration:line-through; }
+  .sm-file-chip button{ border:none; background:none; cursor:pointer; color:var(--muted); font-size:12px; padding:0 4px; }
+  .sm-files-add{ align-self:flex-start; border:none; background:none; color:var(--primary-dark); font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; padding:2px 0; }   /* [2026.12.03] 창 안 첨부파일 칸 */
   .mn-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
   .mn-card{ position:relative; border:1px solid var(--border); border-radius:12px; padding:12px 14px; background:#fff; cursor:pointer; display:flex; flex-direction:column; gap:6px; text-align:left; }
   .mn-card:hover{ border-color:var(--primary); background:#fff8fb; }
@@ -14459,6 +14466,7 @@ function manualFields(x){
     { label:'분야', options: cats, value: x.cat || manualCat || cats[0] },
     { label:'제목', value:x.title || '', placeholder:'예: 원천세 반기 신고 순서' },
     { label:'참고 사이트 (이름은 비워도 돼요)', type:'refs', value:(x.refs || []).map(r => r.name && r.name !== r.url ? `${r.name} | ${r.url}` : r.url).join('\n') },
+    { label:'첨부파일 (내 드라이브 SM_첨부파일 폴더에 올라가요)', type:'files', value: x.files || [] },
     { label:'내용 (서식 버튼·붙여넣기 그대로 · Ctrl+Enter 저장)', type:'textarea', rich:'manual', value:x.body || '', rows:16, placeholder:'내용을 적거나 복사해 붙여넣으세요 (표·굵게·색 그대로)' },
   ];
 }
@@ -14473,9 +14481,10 @@ function manualParseRefs(t){
 async function manualAdd(){
   const r = await smForm('매뉴얼 추가', manualFields(), { okText:'추가', wide:true, xl:true });
   if(!r || !(r[1] || '').trim()) return;
-  const m = { id: nextManualId++, cat: r[0], title: r[1].trim(), refs: manualParseRefs(r[2]), body: r[3] || '', at: new Date().toISOString(), history: [] };
+  const m = { id: nextManualId++, cat: r[0], title: r[1].trim(), refs: manualParseRefs(r[2]), body: r[4] || '', at: new Date().toISOString(), history: [] };
   manuals.push(m); manualSel = m.id; manualCat = manualCat && manualCat !== m.cat ? m.cat : manualCat;
   renderAll();
+  manualApplyFiles(m.id, r[3]);
 }
 async function manualEdit(id){
   const m = manuals.find(x => x.id === id);
@@ -14483,11 +14492,19 @@ async function manualEdit(id){
   const r = await smForm('매뉴얼 수정', manualFields(m), { okText:'저장', icon:'✎', wide:true, xl:true });
   if(!r || !(r[1] || '').trim()) return;
   const refs = manualParseRefs(r[2]);
-  if(r[0] === m.cat && r[1].trim() === m.title && (r[3] || '') === m.body && JSON.stringify(refs) === JSON.stringify(m.refs || [])) return;
+  manualApplyFiles(m.id, r[3]);   // [2026.12.03] 첨부 빼기·올리기(내용이 그대로여도)
+  if(r[0] === m.cat && r[1].trim() === m.title && (r[4] || '') === m.body && JSON.stringify(refs) === JSON.stringify(m.refs || [])) return;
   (m.history = m.history || []).unshift({ at: m.at, cat: m.cat, title: m.title, body: m.body, refs: m.refs || [] });
   if(m.history.length > 20) m.history.length = 20;   // 예전 내용은 최근 20번까지만 보관
-  Object.assign(m, { cat: r[0], title: r[1].trim(), refs, body: r[3] || '', at: new Date().toISOString() });
+  Object.assign(m, { cat: r[0], title: r[1].trim(), refs, body: r[4] || '', at: new Date().toISOString() });
   renderAll();
+}
+// 매뉴얼 추가·수정 창의 첨부파일 칸 결과 반영: 뺀 파일은 목록에서 빼고 드라이브 휴지통으로(30일 안에 되살릴 수 있음), 새 파일은 기존 첨부와 같은 방식으로 올림
+function manualApplyFiles(id, fv){
+  const x = manuals.find(m => m.id === id); if(!x || !fv || typeof fv !== 'object') return;
+  const keep = new Set(fv.keep || []), gone = (x.files || []).filter(f => !keep.has(f.id));
+  if(gone.length){ x.files = (x.files || []).filter(f => keep.has(f.id)); renderAll(); gone.forEach(f => smDriveTrash(f.id)); }
+  if((fv.add || []).length){ if(!smUploadReady()) return; manualUpTarget = id; manualUploadFiles({ files: fv.add }); }
 }
 async function manualDelete(id){
   const m = manuals.find(x => x.id === id);
@@ -14664,7 +14681,7 @@ function renderManuals(){
             </div>
             ${(sel.refs || []).length ? `<div class="mn-refs"><span class="mn-refs-l">참고 사이트</span>${sel.refs.map(r => `<a class="mn-ref" href="${escapeAttr(linkHref(r.url))}" target="_blank" rel="noopener" title="${escapeAttr(r.url)}">${taxjEsc(r.name)} ↗</a>`).join('')}</div>` : ''}
             <!-- [2026.10.22] "매뉴얼에 첨부파일 올리고 싶어"(요청) - 참고 사이트 줄과 같은 모양의 첨부 줄. 링크·서식처럼 내 드라이브 'SM_첨부파일'에 올림(여러 개·끌어다 놓기 가능) -->
-            <div class="mn-refs att-list" ondragover="if(Array.from(event.dataTransfer.types||[]).includes('Files')) event.preventDefault();" ondrop="manualUpTarget=${sel.id}; smDropFiles(event, manualUploadFiles);"><span class="mn-refs-l">첨부</span>${smFilesHtml(sel.files, f => `manualRemoveFile(${sel.id}, '${f.id}')`)}${sel._uploading ? `<span class="hint" style="margin:0;">올리는 중… (${sel._uploading})</span>` : `<button class="att-add" onclick="manualPickFiles(${sel.id})" title="파일 첨부 (여러 개 선택하거나 여기로 끌어다 놓기)">＋ 파일</button>`}</div>
+            <div class="mn-refs att-list" ondragover="if(Array.from(event.dataTransfer.types||[]).includes('Files')) event.preventDefault();" ondrop="manualUpTarget=${sel.id}; smDropFiles(event, manualUploadFiles);"><span class="mn-refs-l">첨부</span>${smFilesHtml(sel.files, f => `manualRemoveFile(${sel.id}, '${f.id}')`)}${sel._uploading ? `<span class="hint" style="margin:0;">올리는 중… (${sel._uploading})</span>` : `<button class="att-add" onclick="manualPickFiles(${sel.id})" title="파일 첨부 (여러 개 선택하거나 여기로 끌어다 놓기)">＋ 파일</button>`}${(sel.files || []).length > 1 ? `<button class="att-add" onclick="smPvOpen(manuals.find(m => m.id === ${sel.id}).files.slice(0, 4))" title="첨부파일을 한 화면에 나란히 열어 보기 (최대 4개 · 보기 창의 ＋비교로 바꿀 수 있어요)">▤ 모아 보기</button>` : ''}</div>
             <div class="mn-body">${smRtText(sel.body).trim() || /<table|<img/i.test(sel.body) ? smRtView(sel.body, 'manual') : '<div class="hint">내용이 비어 있어요. 연필 아이콘으로 적어 주세요.</div>'}</div>`
           : ''}
         </div>` : ''}
@@ -16321,6 +16338,7 @@ function smDialog(opts){
           <label class="sm-modal-field"><span>${esc(f.label)}</span>
             ${f.options ? `<select data-i="${i}">${f.options.map(op => `<option ${op === f.value ? 'selected' : ''}>${esc(op)}</option>`).join('')}</select>`
               : f.type === 'refs' ? `<div class="sm-refs" data-refs="${i}"><div class="sm-refs-rows"></div><button type="button" class="sm-refs-add">+ 사이트 추가</button><input type="hidden" data-i="${i}" value="${esc(f.value)}"></div>`   // [2026.11.03] 이름·주소 칸 따로(요청)
+              : f.type === 'files' ? `<div class="sm-files" data-files="${i}" data-pfx="${esc(f.prefix || '')}"><div class="sm-files-list"></div><button type="button" class="sm-files-add">+ 파일 첨부 (끌어다 놓아도 돼요)</button><input type="hidden" data-i="${i}" value=""></div>`   // [2026.12.03] 첨부파일 칸(요청 "매뉴얼에 첨부파일 넣고 싶어")
               : f.type === 'textarea' ? `<textarea data-i="${i}" rows="${f.rows || 3}" placeholder="${esc(f.placeholder)}"${f.rich ? ` data-rich="${esc(f.rich)}"` : ''}>${esc(f.value)}</textarea>`
               : (k => `<input type="${k ? 'text' : (f.type || 'text')}" data-i="${i}" value="${esc(k ? smFmtVal(k, f.value) : f.value)}" placeholder="${esc(f.placeholder)}"${smFmtAttr(k)}>`)(f.type && f.type !== 'text' ? '' : f.fmt != null ? f.fmt : smFmtGuess(f.label))}</label>`).join('')}</div>` : ''}
         <div class="sm-modal-btns">
@@ -16336,6 +16354,26 @@ function smDialog(opts){
     if(o.xl){ const md = wrap.querySelector('.sm-modal');
       try{ const sz = JSON.parse(localStorage.getItem('sm_dlg_xl') || 'null'); if(sz && sz.w > 400 && sz.h > 400){ md.style.width = Math.min(sz.w, window.innerWidth - 24) + 'px'; md.style.height = Math.min(sz.h, window.innerHeight - 24) + 'px'; } }catch(e){}
       let t0, first = true; new ResizeObserver(() => { if(first){ first = false; return; } clearTimeout(t0); t0 = setTimeout(() => { if(!document.body.contains(md) || !wrap.classList.contains('show')) return; try{ localStorage.setItem('sm_dlg_xl', JSON.stringify({ w: md.offsetWidth, h: md.offsetHeight })); }catch(e){} }, 400); }).observe(md); }   // [2026.11.03] 칸마다 하나씩(이름·주소 줄 칸 등 안쪽 입력칸은 빼고)
+    // [2026.12.03] 첨부파일 칸: 있던 파일(✕로 빼기·다시 누르면 되살림) + 새로 고른 파일. 돌려주는 값 = { keep:[남길 파일 id], add:[새 File] } (올리기·빼기는 저장 뒤 부른 쪽에서)
+    wrap.querySelectorAll('.sm-files').forEach(box => {
+      const f = o.fields[Number(box.dataset.files)], hid = box.querySelector('[data-i]'), listEl = box.querySelector('.sm-files-list');
+      const old = (Array.isArray(f.value) ? f.value : []).filter(x => x && x.id), drop = new Set(), add = [];
+      const val = () => { hid._smFiles = { keep: old.filter(x => !drop.has(x.id)).map(x => x.id), add: add.slice() }; };
+      const draw = () => {
+        listEl.innerHTML = old.map(x => `<span class="sm-file-chip${drop.has(x.id) ? ' off' : ''}" title="${esc(x.name)}${drop.has(x.id) ? ' - 저장하면 빠져요(눌러서 되살리기)' : ''}">📎 ${esc(x.name)}<button type="button" data-o="${esc(x.id)}" aria-label="${drop.has(x.id) ? '되살리기' : '빼기'}">${drop.has(x.id) ? '↺' : '✕'}</button></span>`).join('')
+          + add.map((x, j) => `<span class="sm-file-chip new" title="${esc(x.name)} - 저장하면 올려요">＋ ${esc(x.name)}<button type="button" data-n="${j}" aria-label="빼기">✕</button></span>`).join('')
+          || '<span class="hint" style="margin:0;">첨부한 파일이 없어요.</span>';
+        listEl.querySelectorAll('[data-o]').forEach(b => b.onclick = e => { e.preventDefault(); const id = b.dataset.o; drop.has(id) ? drop.delete(id) : drop.add(id); draw(); });
+        listEl.querySelectorAll('[data-n]').forEach(b => b.onclick = e => { e.preventDefault(); add.splice(Number(b.dataset.n), 1); draw(); });
+        val();
+      };
+      const take = fl => { Array.from(fl || []).forEach(x => { if(x.size > 50 * 1024 * 1024) smToast(`${x.name}: 50MB 이하만 올릴 수 있어요`); else add.push(x); }); draw(); };
+      box.querySelector('.sm-files-add').onclick = e => { e.preventDefault(); const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.onchange = () => take(inp.files); inp.click(); };
+      box.addEventListener('dragover', e => { if(Array.from(e.dataTransfer.types || []).includes('Files')){ e.preventDefault(); box.classList.add('drag'); } });
+      box.addEventListener('dragleave', () => box.classList.remove('drag'));
+      box.addEventListener('drop', e => { e.preventDefault(); box.classList.remove('drag'); take(e.dataTransfer.files); });
+      draw();
+    });
     // [2026.11.03] 참고 사이트 칸: [이름][주소][✕] 줄을 더하고 빼며 적음 → 숨은 칸에 "이름 | 주소" 줄로 모아 둠(예전 저장 형식 그대로)
     wrap.querySelectorAll('.sm-refs').forEach(box => {
       const hid = box.querySelector('input[type=hidden]'), rowsEl = box.querySelector('.sm-refs-rows');
@@ -16354,7 +16392,7 @@ function smDialog(opts){
       wrap.classList.remove('show');
       setTimeout(() => wrap.remove(), 150);
       if(ok === 'x') return resolve(undefined);   // [2026.10.15] closeX 창: X·Esc·바깥 클릭 = 아무것도 안 하고 닫기(undefined)
-      if(o.fields) resolve(ok ? inputs.map(x => x.dataset.fmt === 'money' ? x.value.replace(/,/g, '') : x.value) : null);   // [2026.11.24] 금액 칸은 쉼표 뺀 숫자로 돌려줌(예전과 같은 값)
+      if(o.fields) resolve(ok ? inputs.map(x => x._smFiles ? x._smFiles : x.dataset.fmt === 'money' ? x.value.replace(/,/g, '') : x.value) : null);   // [2026.11.24] 금액 칸은 쉼표 뺀 숫자로 돌려줌(예전과 같은 값)
       else resolve(!!ok);
     };
     const onKey = e => {
