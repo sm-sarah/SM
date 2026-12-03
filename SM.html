@@ -1909,12 +1909,14 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-ci-name{ font-family:'Noto Serif KR','Pretendard',serif; font-size:24px; font-weight:700; color:var(--primary-dark); letter-spacing:.04em; }
   .sm-ci-eyebrow{ font-size:11.5px; color:var(--muted); letter-spacing:.08em; margin-top:4px; }
   .sm-ci-dl{ display:grid; grid-template-columns:auto minmax(0,1fr); margin:0; text-align:left; }
+  .sm-ci-side{ display:flex; flex-direction:column; } .sm-ci-side > .sm-ci-dl{ flex:1 1 auto; align-content:stretch; } .sm-ci-dl dt, .sm-ci-dl dd{ display:flex; align-items:center; }   /* [2026.12.03] 왼쪽 카드도 옆 카드보다 줄이 적으면 남는 높이를 줄마다 고르게 나눔 */
   .sm-ci-dl dt{ color:#a8406b; font-weight:800; font-size:12px; padding:9px 14px; background:#fbf1f6; border-right:1px solid #f0d9e4; border-bottom:1px dashed var(--border); white-space:nowrap; display:flex; align-items:center; }
   .sm-ci-dl dd{ margin:0; font-weight:600; font-size:13px; color:var(--text); padding:9px 0 9px 14px; border-bottom:1px dashed var(--border); overflow-wrap:anywhere; white-space:pre-wrap; display:flex; align-items:center; gap:4px; }
   .sm-ci-dl dt:last-of-type, .sm-ci-dl dd:last-of-type{ border-bottom:none; }
   .sm-ci-dl a{ color:var(--primary-dark); font-weight:700; }
   .sm-ci-keys{ overflow:hidden; }
-  .sm-ci-keys.doc{ padding:20px 20px 12px; }
+  .sm-ci-keys.doc{ padding:20px 20px 12px; display:flex; flex-direction:column; }
+  .sm-ci-keys.doc > .sm-ci-krow{ flex:1 1 auto; max-height:72px; }   /* [2026.12.03] "옆 카드보다 줄이 적어 아래가 텅 빔 - 균형"(요청) - 같은 높이로 늘어난 카드 안에서 줄 간격을 고르게 나눠 아래 빈 덩어리가 안 생기게(줄당 최대 72px) */
   .sm-ci-keys.doc .sm-ci-khead{ display:flex; align-items:baseline; gap:8px; padding-bottom:10px; margin:0 0 4px; border-bottom:1px solid var(--border); }
   .sm-ci-khead .t{ font-size:14px; font-weight:800; color:var(--primary-dark); }
   .sm-ci-khead .e{ font-size:10px; color:var(--muted); letter-spacing:.08em; }
