@@ -12662,7 +12662,8 @@ function innerLink(u){ return `<a href="${escapeAttr(u)}" target="_blank" rel="n
 // 왼쪽 등록증 카드: [항목명, 값] 목록
 // [2026.10.16] Tax.J buildCiProfileSideHtml과 같은 짜임(명조 제목 + 영문 소제목 + 밑줄, 항목명 띠·세로 구분선·점선)(요청)
 function innerProfileCard(title, eyebrow, rows, empty){
-  return `<div class="sm-ci-side" style="flex:1 1 360px; min-width:280px;">
+  // [2026.12.03] "오른쪽 여백이 싫어"(요청) - 카드 너비 = 내용 길이만큼(가장 긴 값 기준, 최대 560px), 남는 너비는 옆 카드가 씀
+  return `<div class="sm-ci-side" style="flex:0 1 auto; min-width:300px; max-width:560px;">
     <div class="sm-ci-head"><div class="sm-ci-name">${taxjEsc(title)}</div><div class="sm-ci-eyebrow">${eyebrow}</div></div>
     ${rows.length ? `<dl class="sm-ci-dl">${rows.map(([k, v]) => `<dt>${taxjEsc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`
       : `<div class="empty">${empty}</div>`}
