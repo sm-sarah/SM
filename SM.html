@@ -1646,6 +1646,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .side-nav{ width:100%; display:flex; flex-direction:column; align-items:center; gap:4px; }
   /* 매뉴얼(2026.10.08): [왼쪽 목록 | 오른쪽 본문] */
   .mn-layout{ display:grid; grid-template-columns:260px 1fr; gap:18px; margin-top:14px; align-items:start; }
+  .mn-layout.list-only{ grid-template-columns:1fr; } .mn-layout.list-only .mn-list{ border-right:none; padding-right:0; }   /* [2026.12.03] 첫 화면 = 목록만 */
   .mn-list{ display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--border); padding-right:14px; min-height:max(320px, calc(100vh - 260px)); }   /* [2026.11.04] 화면 세로로 꽉 차게(요청) */
   .mn-list input{ font-family:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); margin-bottom:6px; }
   .mn-item{ font-family:inherit; text-align:left; border:none; background:transparent; border-radius:10px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
@@ -2981,6 +2982,7 @@ function switchTab(id){
   if(id === 'works') id = worksLast;   // [2026.11.02] works = 마지막으로 본 works 화면(처음엔 거래처)
   if(isWorksTab(id)){ worksLast = id; try{ localStorage.setItem('sm_works_last', id); }catch(e){} }
   if(id !== activeTab) prevTab = activeTab;
+  if(id === 'manuals' && activeTab !== 'manuals') manualSel = null;   // [2026.12.03] 매뉴얼에 들어오면 목록부터(요청)
   activeTab = id;
   try{ localStorage.setItem('sm_last_tab', id); }catch(e){}
   renderNav();
@@ -14569,7 +14571,8 @@ function renderManuals(){
   const textHit = m => [m.title, smRtText(m.body), m.cat, ...(m.refs || []).map(r => r.name + ' ' + r.url), ...(m.files || []).map(f => f.name)].some(v => String(v || '').toLowerCase().includes(q));
   const list = manuals.filter(m => (!manualCat || m.cat === manualCat) && (!q || textHit(m) || inFile(m)))
     .sort((a, b) => manualCats.indexOf(a.cat) - manualCats.indexOf(b.cat) || String(a.title).localeCompare(String(b.title), 'ko'));
-  if(!list.some(m => m.id === manualSel)) manualSel = list.length ? list[0].id : null;
+  // [2026.12.03] "매뉴얼 첫 화면은 목록+검색+분야 관리·매뉴얼 추가만, 뭘 눌렀을 때 지금 화면"(요청) - 처음엔 고른 매뉴얼 없이 목록만(가로 꽉), 누르면 왼쪽 목록 + 오른쪽 내용
+  if(!list.some(m => m.id === manualSel)) manualSel = null;
   const sel = manuals.find(m => m.id === manualSel);
   const cnt = c => manuals.filter(m => !c || m.cat === c).length;
   const when = iso => { const d = new Date(iso); return isNaN(d) ? '' : `${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()}`; };
@@ -14582,7 +14585,7 @@ function renderManuals(){
           <button class="btn primary xs" onclick="manualAdd()">매뉴얼 추가</button>
         </div>
       </div>
-      <div class="mn-layout">
+      <div class="mn-layout${sel ? '' : ' list-only'}">
         <div class="mn-list">
           <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oninput="manualOnSearch(this.value)">
           ${list.length ? list.map(m => `<button class="mn-item ${m.id === manualSel ? 'on' : ''}" onclick="manualSel=${m.id}; renderManuals();">
@@ -14594,7 +14597,7 @@ function renderManuals(){
                 noRead ? `한글·이미지 등 첨부 ${noRead}개는 내용을 읽을 수 없어서 파일명으로만 찾아요.` : ''].filter(Boolean);
               return msg.length ? `<div class="hint" style="margin:6px 2px 0; font-size:12px;">${msg.map(taxjEsc).join('<br>')}</div>` : ''; })() : ''}
         </div>
-        <div class="mn-view">
+        ${sel ? `<div class="mn-view">
           ${sel ? `
             <div class="mn-view-head">
               <div><div class="mn-view-cat">${taxjEsc(sel.cat)}</div><div class="mn-view-title">${taxjEsc(sel.title)}</div><div class="hint" style="margin:2px 0 0;">마지막 수정 ${when(sel.at)}</div></div>
@@ -14602,14 +14605,15 @@ function renderManuals(){
                 <button class="icon-btn" onclick="manualEdit(${sel.id})" title="수정" aria-label="수정">${ICON_EDIT}</button>
                 <button class="icon-btn" onclick="manualHistory(${sel.id})" title="이력" aria-label="이력">${ICON_HISTORY}</button>
                 <button class="icon-btn danger" onclick="manualDelete(${sel.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button>
+                <button class="icon-btn" onclick="manualSel=null; renderManuals();" title="닫기 (목록만 보기)" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
               </span>
             </div>
             ${(sel.refs || []).length ? `<div class="mn-refs"><span class="mn-refs-l">참고 사이트</span>${sel.refs.map(r => `<a class="mn-ref" href="${escapeAttr(linkHref(r.url))}" target="_blank" rel="noopener" title="${escapeAttr(r.url)}">${taxjEsc(r.name)} ↗</a>`).join('')}</div>` : ''}
             <!-- [2026.10.22] "매뉴얼에 첨부파일 올리고 싶어"(요청) - 참고 사이트 줄과 같은 모양의 첨부 줄. 링크·서식처럼 내 드라이브 'SM_첨부파일'에 올림(여러 개·끌어다 놓기 가능) -->
             <div class="mn-refs att-list" ondragover="if(Array.from(event.dataTransfer.types||[]).includes('Files')) event.preventDefault();" ondrop="manualUpTarget=${sel.id}; smDropFiles(event, manualUploadFiles);"><span class="mn-refs-l">첨부</span>${smFilesHtml(sel.files, f => `manualRemoveFile(${sel.id}, '${f.id}')`)}${sel._uploading ? `<span class="hint" style="margin:0;">올리는 중… (${sel._uploading})</span>` : `<button class="att-add" onclick="manualPickFiles(${sel.id})" title="파일 첨부 (여러 개 선택하거나 여기로 끌어다 놓기)">＋ 파일</button>`}</div>
             <div class="mn-body">${smRtText(sel.body).trim() || /<table|<img/i.test(sel.body) ? smRtView(sel.body, 'manual') : '<div class="hint">내용이 비어 있어요. 연필 아이콘으로 적어 주세요.</div>'}</div>`
-          : '<div class="empty">왼쪽에서 매뉴얼을 골라 주세요.</div>'}
-        </div>
+          : ''}
+        </div>` : ''}
       </div>
     </div>`;
 }
