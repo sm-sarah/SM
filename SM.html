@@ -12310,7 +12310,8 @@ function payBillCellsHtml(key){
   // [2026.12.03] "납부확인 = 날짜+완납 체크 / 날짜+미납안내, 두 줄은 복잡해 보여"(요청) - 한 줄 버튼(빈 칸 ＋ → 누르면 날짜 + 완납·미납안내 고르는 창)
   const d = st === '미납' ? (v._payMsg || v._payCheck) : v._payCheck;
   const lab = st === '완납' ? `<b class="pay-cf-ok">✓ 완납</b>${d ? `<span>${payFmtDate(d)}</span>` : ''}` : st === '미납' ? `<b class="pay-cf-no">미납안내</b>${d ? `<span>${payFmtDate(d)}</span>` : ''}` : '';
-  const pay = `<td><button type="button" class="cl-dt pay-cf" data-key="${k}" onclick="payConfirmPop(this)" title="${escapeAttr(st ? `${st === '완납' ? '완납 확인' : '미납 안내'} ${d || ''}` : '납부확인 입력 (날짜 + 완납 / 미납안내)')}">${lab}</button></td>`;
+  // [2026.12.03] 빈 칸은 다른 날짜 칸(신고서류·신고서 저장)과 똑같은 ＋ 모양(같은 감싸는 칸·같은 버튼), 값이 있을 때만 한 줄 표시(요청 "플러스 버튼이 이상해")
+  const pay = `<td><div class="date-cell"><button type="button" class="cl-dt${st ? ' pay-cf' : ''}" data-key="${k}" onclick="payConfirmPop(this)" title="${escapeAttr(st ? `${st === '완납' ? '완납 확인' : '미납 안내'} ${d || ''}` : '납부확인 입력')}">${lab}</button></div></td>`;
   return [sent, pay];
 }
 function payStatusHtml(docs){
