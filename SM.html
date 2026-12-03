@@ -1253,6 +1253,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   tr.pay-lane-1 td:not([rowspan]){ border-bottom:1px dashed var(--border); }
   tr.pay-lane-1 td[rowspan]{ vertical-align:middle; }
   /* [2026.10.15] 신고현황 납부마감 칸 정리 */
+  .pay-cf{ display:inline-flex; align-items:center; gap:6px; white-space:nowrap; } .pay-cf b{ font-size:12px; font-weight:800; } .pay-cf span{ font-size:12px; color:var(--muted); }
+  .pay-cf-ok{ color:#047857; } .pay-cf-no{ color:#be123c; }
   .pay-grid{ display:inline-grid; grid-template-columns:auto 52px; align-items:center; column-gap:6px; row-gap:3px; }
   .pay-grid > span{ text-align:center; }
   .pay-st{ font:inherit; font-size:12px; font-weight:700; height:24px; padding:0 18px 0 10px; border-radius:999px; border:1px solid var(--border); background-color:#fff; color:var(--muted); cursor:pointer; }
@@ -11997,8 +11999,26 @@ function payOverviewHtml(docs){
 const PAY_COL_TYPES = SM_COL_TYPES.concat([['paystate','완납·미납']]);   // [2026.11.11] works 공통 목록 + 완납·미납(신고현황 전용) - 원래: 날짜·체크·글자·완납·미납   // [2026.11.03] 완납·미납 = 예전 고정 '납부마감' 칸 모양(상태 + 확인일, 미납이면 멘트 발송일)
 // [2026.11.03] "신고서류·납부마감은 고정 안 해도 됨"(요청) - works에만 있던 고정 칸 두 개를 내 항목(이름·입력 방식 수정, 삭제, 끌기, 이월 가능)으로 바꿈.
 //   값은 예전 그대로(_billSent·_payState·_payCheck·_payMsg)를 써서 이미 적은 내용이 이어짐. 귀속월마다 처음 열 때 한 번만 넣고(settings.payBillSeeded), 지우면 다시 안 생김
-const PAY_BILL_COLS = [{ id:'_billSent', label:'신고서류', type:'date', pos:'paid' }, { id:'_payState', label:'납부마감', type:'paystate', pos:'memo' }];
+const PAY_BILL_COLS = [{ id:'_billSent', label:'신고서류', type:'date', pos:'paid' }, { id:'_payState', label:'납부확인', type:'paystate', pos:'memo' }];   // [2026.12.03] 납부마감 → 납부확인(요청)
+// [2026.12.03] "원천세 항목 그대로 매월로 고정 - 26.12월 귀속부터 매월 이월"(요청) - 2026-12 귀속부터는 항목이 아직 없는(또는 기본 두 칸뿐이고 적은 값도 없는) 달을 열면
+//   바로 앞 달 항목(이름·입력 방식·위치)을 그대로 복사해 씀(적은 내용은 안 넘김). 앞 달도 비었으면 거슬러 올라가 가장 가까운 달 항목. 넘긴 뒤엔 달마다 따로(기존 이월과 같음)
+const PAY_COLS_FIX_FROM = '2026-12';
+function payAutoCarryCols(month){
+  if(!month || month < PAY_COLS_FIX_FROM) return false;
+  const cur = payColsBy[month], onlyBill = !cur || !cur.length || cur.every(c => PAY_BILL_COLS.some(d => d.id === c.id));
+  const hasVals = payCustomVals[month] && Object.keys(payCustomVals[month]).length;
+  if(!onlyBill || (hasVals && cur && cur.length)) return false;
+  for(let i = 1; i <= 24; i++){
+    const d = new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1 - i, 1), k = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
+    const src = payColsBy[k];
+    if(Array.isArray(src) && src.some(c => !PAY_BILL_COLS.some(b => b.id === c.id))){ payColsBy[month] = smColsCopy(src); (settings.payBillSeeded = settings.payBillSeeded || {})[month] = 1; return true; }
+  }
+  return false;
+}
 function payEnsureBillCols(month){
+  // 예전에 저장된 '납부마감' 이름 → '납부확인'(이름을 직접 바꾼 적 없는 칸만)
+  Object.values(payColsBy).forEach(L => (L || []).forEach(c => { if(c && c.id === '_payState' && c.label === '납부마감') c.label = '납부확인'; }));
+  if(payAutoCarryCols(month)) scheduleGoogleSave();
   const seeded = settings.payBillSeeded = settings.payBillSeeded || {};
   if(!month || seeded[month]) return;
   seeded[month] = 1;
@@ -12164,7 +12184,7 @@ function payBulkItems(){
   const out = [];
   payCustomCols.forEach(c => {
     if(c.type === 'date') out.push([c.id, c.label]);
-    else if(c.type === 'paystate') out.push(['__paid', `${c.label} · 완납`], ['__unpaid', `${c.label} · 미납`], ['_payMsg', `${c.label} · 미납 멘트 발송`]);
+    else if(c.type === 'paystate') out.push(['__paid', `${c.label} · 완납`], ['__unpaid', `${c.label} · 미납안내`]);   // [2026.12.03] 미납안내 = 미납 + 안내일 한 번에
   });
   return out;
 }
@@ -12225,7 +12245,7 @@ function payBulk(){
     if(over.length && !(await smConfirm(`이미 입력된 거래처 ${over.length}곳을 바꿀까요?`, over.map(k => `${nameOf(k)} : ${/^\d{4}-/.test(curOf(k)) ? payFmtDate(curOf(k)) : curOf(k)}`).join('\n'), { icon:'!', okText:'바꾸기' }))) return;
     keys.forEach(k => {
       const row = rowOf(k);
-      if(item === '__paid' || item === '__unpaid'){ row._payState = item === '__paid' ? '완납' : '미납'; row._payCheck = date; if(item === '__paid') delete row._payMsg; }
+      if(item === '__paid' || item === '__unpaid'){ row._payState = item === '__paid' ? '완납' : '미납'; row._payCheck = date; if(item === '__paid') delete row._payMsg; else row._payMsg = date; }
       else row[item] = date;
     });
     close(); renderPay(); scheduleGoogleSave();
@@ -12247,6 +12267,33 @@ function payDateInputHtml(key, id, v, label){
   const k = escapeAttr(key);
   return `<div class="date-cell">${label ? `<span class="hint" style="margin:0; white-space:nowrap;">${label}</span>` : ''}${payDateBtnHtml(key, id, v)}</div>`;   // [2026.10.23] ✓로 바꿔서 '발송' 칩은 뺌(요청)
 }
+// 납부확인 창: 날짜 + [완납] [미납안내] [지우기]. 완납 = _payState 완납·_payCheck 날짜 / 미납안내 = _payState 미납·_payCheck·_payMsg 날짜
+function payConfirmSet(key0, st, date){
+  const [pm, key] = payKp(key0);
+  const per = payCustomVals[pm] = payCustomVals[pm] || {}, r = per[key] = per[key] || {};
+  delete r._payState; delete r._payCheck; delete r._payMsg;
+  if(st === '완납'){ r._payState = '완납'; r._payCheck = date; }
+  else if(st === '미납'){ r._payState = '미납'; r._payCheck = date; r._payMsg = date; }
+  if(!Object.keys(r).length) delete per[key];
+  if(!Object.keys(per).length) delete payCustomVals[pm];
+  renderPay(); scheduleGoogleSave();
+}
+function payConfirmPop(btn){
+  closeDatePopClose();
+  const key = btn.dataset.key, v = payCv(key), cur = v._payState === '미납' ? (v._payMsg || v._payCheck) : v._payCheck;
+  const pop = document.createElement('div');
+  pop.id = 'closeDatePop'; pop.className = 'cl-pop';
+  pop.innerHTML = `<input type="date" class="cl-pop-date" value="${/^\d{4}-\d{2}-\d{2}$/.test(cur || '') ? cur : todayStr()}">
+    <div class="cl-pop-row"><button type="button" data-s="완납">✓ 완납</button><button type="button" data-s="미납">미납안내</button>${v._payState ? '<button type="button" data-s="" class="del">지우기</button>' : ''}</div>`;
+  document.body.appendChild(pop);
+  const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left)) + 'px';
+  pop.style.top = (r.bottom + ph + 8 > window.innerHeight ? r.top - ph - 4 : r.bottom + 4) + 'px';
+  const di = pop.querySelector('.cl-pop-date');
+  di.addEventListener('keydown', e => { if(e.key === 'Escape') closeDatePopClose(); });
+  pop.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; closeDatePopClose(); payConfirmSet(key, s, di.value || todayStr()); });
+  setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
+}
 function setPayState(key, v){
   const cur = payCv(key);
   if(v && !cur._payCheck) setPayCustomVal(key, '_payCheck', todayStr());   // 완납·미납을 고르면 확인일은 오늘로(바꿀 수 있음)
@@ -12260,9 +12307,10 @@ function payBillCellsHtml(key){
   //   [상태 | 확인일] / [멘트 | 발송일] 두 줄 격자로. 멘트 줄의 '발송' 표시는 날짜와 겹쳐서 뺌
   // [2026.10.23] "신고서류가 해당없음이면 납부마감도 비활성화"(요청) - 납부할 서류가 없으니 납부마감 칸은 "-"만
   if(smIsNA(v._billSent)) return [sent, `<td><span style="color:#d4c6cd;" title="신고서류 미해당 - 납부마감 없음">-</span></td>`];
-  const sel = `<select class="pay-st ${st === '완납' ? 'ok' : st === '미납' ? 'no' : ''}" onchange="setPayState('${k}', this.value)" title="납부 확인">${['', '완납', '미납'].map(o => `<option value="${o}" ${o === st ? 'selected' : ''}>${o || '-'}</option>`).join('')}</select>`;
-  const pay = `<td><div class="pay-grid">${sel}<span>${st ? payDateBtnHtml(key, '_payCheck', v._payCheck, '확인일') : ''}</span>
-      ${st === '미납' ? `<span class="pay-lab">멘트</span><span>${payDateBtnHtml(key, '_payMsg', v._payMsg, '멘트 발송일')}</span>` : ''}</div></td>`;
+  // [2026.12.03] "납부확인 = 날짜+완납 체크 / 날짜+미납안내, 두 줄은 복잡해 보여"(요청) - 한 줄 버튼(빈 칸 ＋ → 누르면 날짜 + 완납·미납안내 고르는 창)
+  const d = st === '미납' ? (v._payMsg || v._payCheck) : v._payCheck;
+  const lab = st === '완납' ? `<b class="pay-cf-ok">✓ 완납</b>${d ? `<span>${payFmtDate(d)}</span>` : ''}` : st === '미납' ? `<b class="pay-cf-no">미납안내</b>${d ? `<span>${payFmtDate(d)}</span>` : ''}` : '';
+  const pay = `<td><button type="button" class="cl-dt pay-cf" data-key="${k}" onclick="payConfirmPop(this)" title="${escapeAttr(st ? `${st === '완납' ? '완납 확인' : '미납 안내'} ${d || ''}` : '납부확인 입력 (날짜 + 완납 / 미납안내)')}">${lab}</button></td>`;
   return [sent, pay];
 }
 function payStatusHtml(docs){
