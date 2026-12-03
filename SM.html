@@ -1673,7 +1673,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-rt-pal[hidden]{ display:none; }
   .sm-rt-pal button{ width:18px; height:18px; border-radius:50%; border:none; cursor:pointer; }
   .sm-rt-ed{ text-align:left; padding:10px 12px; max-height:52vh; overflow:auto; outline:none; font-size:13.5px; line-height:1.6; color:var(--text); }
-  .sm-rt-ed{ position:relative; }
+  .sm-rt-ed{ position:relative; cursor:text; } .sm-rt-ed *{ cursor:text; } .sm-rt-ed img{ cursor:default; }   /* [2026.12.03] "매뉴얼 입력칸에 마우스 커서가 안 뜸"(요청) - 바깥 창의 cursor:default가 물려 와 화살표로 보였음 → 글 입력 커서(I) */
   .sm-rt-ed.empty::before{ content:attr(data-ph); color:var(--muted-soft); pointer-events:none; position:absolute; left:12px; right:12px; top:10px; }   /* [2026.11.24] 안내 글은 흐리게 겹쳐 두고 커서는 맨 앞에서 시작(요청 - 예전엔 안내 글 끝에서 커서가 깜빡였음) */
   .sm-rt-ed table, .sm-rt-view table{ border-collapse:collapse; margin:6px 0; font-size:13px; width:auto; }
   .sm-rt-ed td, .sm-rt-ed th, .sm-rt-view td, .sm-rt-view th{ border:1px solid var(--border); padding:5px 10px; text-align:left; vertical-align:top; min-width:40px; }
