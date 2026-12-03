@@ -1651,6 +1651,16 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .mn-list input{ font-family:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); margin-bottom:6px; }
   .mn-item{ font-family:inherit; text-align:left; border:none; background:transparent; border-radius:10px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
   .mn-item:hover{ background:#fdf3f7; }
+  .mn-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); gap:10px; }
+  .mn-card{ position:relative; border:1px solid var(--border); border-radius:12px; padding:12px 14px; background:#fff; cursor:pointer; display:flex; flex-direction:column; gap:6px; text-align:left; }
+  .mn-card:hover{ border-color:var(--primary); background:#fff8fb; }
+  .mn-card-t{ font-size:14px; font-weight:800; color:var(--text); padding-right:22px; }
+  .mn-card-p{ font-size:12px; color:var(--muted); line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.9em; }
+  .mn-card-s{ font-size:11px; color:var(--muted-soft); }
+  .mn-card > .sm-fav{ position:absolute; top:9px; right:9px; }
+  .mn-sec{ font-weight:800; font-size:13px; color:var(--primary-dark); margin:14px 0 8px; }
+  .sm-fav{ display:inline-block; cursor:pointer; font-size:15px; line-height:1; color:#d8c3cd; padding:1px 4px 1px 0; vertical-align:-1px; user-select:none; }
+  .sm-fav:hover{ color:#f5b544; } .sm-fav.on{ color:#f5b544; }   /* [2026.12.03] 매뉴얼 카드 바둑판·자주 찾는 ★ */
   .mn-item.on{ background:var(--primary-soft); }
   .mn-item-t{ font-size:13.5px; font-weight:700; color:var(--text); }
   .mn-item.on .mn-item-t{ color:var(--primary-dark); }
@@ -14573,7 +14583,7 @@ function renderManuals(){
   const inFile = m => !!hits && (m.files || []).some(f => hits.has(f.id));
   const textHit = m => [m.title, smRtText(m.body), m.cat, ...(m.refs || []).map(r => r.name + ' ' + r.url), ...(m.files || []).map(f => f.name)].some(v => String(v || '').toLowerCase().includes(q));
   const list = manuals.filter(m => (!manualCat || m.cat === manualCat) && (!q || textHit(m) || inFile(m)))
-    .sort((a, b) => manualCats.indexOf(a.cat) - manualCats.indexOf(b.cat) || String(a.title).localeCompare(String(b.title), 'ko'));
+    .sort((a, b) => (!!b.fav - !!a.fav) || manualCats.indexOf(a.cat) - manualCats.indexOf(b.cat) || String(a.title).localeCompare(String(b.title), 'ko'));   // [2026.12.03] 자주 찾는(★) 먼저
   // [2026.12.03] "매뉴얼 첫 화면은 목록+검색+분야 관리·매뉴얼 추가만, 뭘 눌렀을 때 지금 화면"(요청) - 처음엔 고른 매뉴얼 없이 목록만(가로 꽉), 누르면 왼쪽 목록 + 오른쪽 내용
   if(!list.some(m => m.id === manualSel)) manualSel = null;
   const sel = manuals.find(m => m.id === manualSel);
@@ -14590,9 +14600,17 @@ function renderManuals(){
       </div>
       <div class="mn-layout${sel ? '' : ' list-only'}">
         <div class="mn-list">
-          <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oninput="manualOnSearch(this.value)">
-          ${list.length ? list.map(m => `<button class="mn-item ${m.id === manualSel ? 'on' : ''}" onclick="manualSel=${m.id}; renderManuals();">
-              <span class="mn-item-t">${taxjEsc(m.title)}</span><span class="mn-item-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></button>`).join('')
+          <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oninput="manualOnSearch(this.value)"${sel ? '' : ' style="max-width:360px;"'}>
+          ${list.length && !sel ? (() => {   // [2026.12.03] "목록만 보면 여백이 너무 많음"(요청) - 첫 화면은 카드 바둑판(제목·내용 첫 줄·분야·날짜), 자주 찾는(★) 묶음이 맨 위, 전체면 분야별 묶음
+              const card = m => `<div class="mn-card" role="button" tabindex="0" onclick="manualSel=${m.id}; renderManuals();" onkeydown="if(event.key==='Enter'){ manualSel=${m.id}; renderManuals(); }">${smFavBtn('manual', m.id, m.fav)}<span class="mn-card-t">${taxjEsc(m.title)}</span><span class="mn-card-p">${taxjEsc(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120)) || '<span style="color:var(--muted-soft);">내용 없음</span>'}</span><span class="mn-card-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${(m.files || []).length ? ` · 첨부 ${m.files.length}` : ''}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></div>`;
+              const favs = list.filter(m => m.fav), rest = list.filter(m => !m.fav), secs = [];
+              if(favs.length) secs.push(['★ 자주 찾는', favs]);
+              if(manualCat || q) { if(rest.length) secs.push([favs.length ? '나머지' : '', rest]); }
+              else manualCats.concat([...new Set(rest.map(m => m.cat))].filter(c => !manualCats.includes(c))).forEach(c => { const L = rest.filter(m => m.cat === c); if(L.length) secs.push([c, L]); });
+              return secs.map(([h, L]) => `${h ? `<div class="mn-sec">${taxjEsc(h)}</div>` : ''}<div class="mn-grid">${L.map(card).join('')}</div>`).join('');
+            })()
+          : list.length ? list.map(m => `<button class="mn-item ${m.id === manualSel ? 'on' : ''}" onclick="manualSel=${m.id}; renderManuals();">
+              <span class="mn-item-t">${m.fav ? '<span style="color:#f5b544;">★</span> ' : ''}${taxjEsc(m.title)}</span><span class="mn-item-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></button>`).join('')
             : `<div class="empty">${manuals.length ? (q ? '검색과 맞는 매뉴얼이 없어요.' : '이 분야에는 아직 매뉴얼이 없어요.') : "아직 매뉴얼이 없어요. '매뉴얼 추가'로 정리해 보세요."}</div>`}
           ${q ? (() => { const st = smFileHits[qRaw];
               const noRead = manuals.filter(m => !manualCat || m.cat === manualCat).flatMap(m => m.files || []).filter(f => !smFileSearchable(f.name)).length;
@@ -14603,7 +14621,7 @@ function renderManuals(){
         ${sel ? `<div class="mn-view">
           ${sel ? `
             <div class="mn-view-head">
-              <div><div class="mn-view-cat">${taxjEsc(sel.cat)}</div><div class="mn-view-title">${taxjEsc(sel.title)}</div><div class="hint" style="margin:2px 0 0;">마지막 수정 ${when(sel.at)}</div></div>
+              <div><div class="mn-view-cat">${taxjEsc(sel.cat)}</div><div class="mn-view-title">${smFavBtn('manual', sel.id, sel.fav)}${taxjEsc(sel.title)}</div><div class="hint" style="margin:2px 0 0;">마지막 수정 ${when(sel.at)}</div></div>
               <span class="row-actions" style="display:inline-flex; gap:2px;">
                 <button class="icon-btn" onclick="manualEdit(${sel.id})" title="수정" aria-label="수정">${ICON_EDIT}</button>
                 <button class="icon-btn" onclick="manualHistory(${sel.id})" title="이력" aria-label="이력">${ICON_HISTORY}</button>
@@ -14620,6 +14638,16 @@ function renderManuals(){
       </div>
     </div>`;
 }
+
+// [2026.12.03] 자주 찾는(즐겨찾기) ★ - 매뉴얼·서식·법령·계정과목 공통(요청). 항목에 fav:true로 저장(다른 내용과 같이 Google 시트에 저장)
+function smFavList(kind){ return kind === 'manual' ? manuals : kind === 'acct' ? acctItems : libItems(kind); }
+function smFavToggle(kind, id){
+  const x = smFavList(kind).find(v => v.id === id); if(!x) return;
+  if(x.fav) delete x.fav; else x.fav = true;
+  if(kind === 'manual') renderManuals(); else if(kind === 'acct') renderAcctItems(); else renderLib(kind);
+  scheduleGoogleSave();
+}
+function smFavBtn(kind, id, on){ return `<span class="sm-fav${on ? ' on' : ''}" role="button" tabindex="0" onclick="event.stopPropagation(); smFavToggle('${kind}', ${id})" onkeydown="if(event.key==='Enter'){ event.stopPropagation(); smFavToggle('${kind}', ${id}); }" title="${on ? '자주 찾는 항목에서 빼기' : '자주 찾는 항목으로 (위에 모아 보여요)'}" aria-label="자주 찾는 항목">${on ? '★' : '☆'}</span>`; }
 
 // ===== 계정과목 =====
 // 요청 배경(2026.11.19): "매뉴얼 밑에 계정과목 대메뉴. 계정과목(잡손실) / 내용(위약금·단수차이 등, 대체가능 계정과목도 함께) / 거래처(주로 어느 거래처 비용은 이 계정)"
@@ -14715,7 +14743,7 @@ function renderAcctItems(){
   if(!acctSeeded && activeTab === 'acctitles') acctSeedOnce();
   const q = acctSearch.trim().toLowerCase();
   const list = acctItems.filter(x => !q || [x.acct, x.desc, x.alt, x.client].some(v => String(v || '').toLowerCase().includes(q)))
-    .sort((a, b) => String(a.acct).localeCompare(String(b.acct), 'ko') || a.id - b.id);
+    .sort((a, b) => (!!b.fav - !!a.fav) || String(a.acct).localeCompare(String(b.acct), 'ko') || a.id - b.id);   // [2026.12.03] 자주 찾는(★) 먼저
   const cell = t => taxjEsc(t || '').replace(/\n/g, '<br>') || '<span class="cl-na">-</span>';
   el.innerHTML = `
     <div class="card">
@@ -14726,7 +14754,7 @@ function renderAcctItems(){
       ${list.length ? `<div class="table-scroll"><table class="cl-table acct-tbl">
         <thead><tr><th>계정과목</th><th>내용</th><th>대체가능 계정과목</th><th>거래처</th><th></th></tr></thead>
         <tbody>${list.map((x, i) => `<tr${i && list[i - 1].acct === x.acct ? ' class="acct-same"' : ''}>
-          <td><b>${i && list[i - 1].acct === x.acct ? '' : taxjEsc(x.acct)}</b></td><td>${cell(x.desc)}</td><td>${cell(x.alt)}</td><td>${cell(x.client)}</td>
+          <td style="white-space:nowrap;">${smFavBtn('acct', x.id, x.fav)}<b>${i && list[i - 1].acct === x.acct && !!list[i - 1].fav === !!x.fav ? '' : taxjEsc(x.acct)}</b></td><td>${cell(x.desc)}</td><td>${cell(x.alt)}</td><td>${cell(x.client)}</td>
           <td><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="acctItemEdit(${x.id})" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="acctItemDelete(${x.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td>
         </tr>`).join('')}</tbody></table></div>`
       : `<div class="empty">${acctItems.length ? '검색과 맞는 계정과목이 없어요.' : "아직 정리한 계정과목이 없어요. '계정과목 추가'로 적어 보세요."}</div>`}
@@ -14909,8 +14937,8 @@ function renderLib(k){
     ? '<tr><th style="width:22%;">서식명</th><th>최신 파일</th><th style="width:110px;">버전</th><th style="width:20%;">메모</th><th style="width:130px;">관리</th></tr>'
     : '<tr><th style="width:90px;">구분</th><th style="width:22%;">제목</th><th style="width:100px;">시행일·문서일</th><th style="width:14%;">문서번호</th><th style="width:48px;">링크</th><th>첨부</th><th style="width:110px;">버전</th><th style="width:14%;">메모</th><th style="width:130px;">관리</th></tr>';
   const row = x => k === 'forms'
-    ? `<tr><td style="font-weight:700;">${taxjEsc(x.title)}</td><td>${fileCell(x)}</td><td>${verCell(x)}</td><td><div class="acc-memo">${taxjEsc(x.memo || '')}</div></td><td>${acts(x)}</td></tr>`
-    : `<tr><td><span class="ay-tag ${x.kind === '공문' ? 'gr' : x.kind === '예규·해석' ? 'rs' : x.kind === '기타' ? 'rm' : 'us'}">${taxjEsc(x.kind || '법령')}</span></td><td style="font-weight:700;">${taxjEsc(x.title)}</td><td style="font-size:12.5px;">${taxjEsc(x.docDate || '') || na}</td><td style="font-size:12.5px;">${taxjEsc(x.docNo || '') || na}</td>
+    ? `<tr><td style="font-weight:700;">${smFavBtn(k, x.id, x.fav)}${taxjEsc(x.title)}</td><td>${fileCell(x)}</td><td>${verCell(x)}</td><td><div class="acc-memo">${taxjEsc(x.memo || '')}</div></td><td>${acts(x)}</td></tr>`
+    : `<tr><td><span class="ay-tag ${x.kind === '공문' ? 'gr' : x.kind === '예규·해석' ? 'rs' : x.kind === '기타' ? 'rm' : 'us'}">${taxjEsc(x.kind || '법령')}</span></td><td style="font-weight:700;">${smFavBtn(k, x.id, x.fav)}${taxjEsc(x.title)}</td><td style="font-size:12.5px;">${taxjEsc(x.docDate || '') || na}</td><td style="font-size:12.5px;">${taxjEsc(x.docNo || '') || na}</td>
         <td>${x.url ? `<a class="icon-btn" href="${escapeAttr(linkHref(x.url))}" target="_blank" rel="noopener" title="${escapeAttr(x.url)}" aria-label="링크 열기" style="color:var(--primary-dark); display:inline-flex;">${ICON_LINK}</a>` : ''}</td>
         <td>${fileCell(x)}</td><td>${verCell(x)}</td><td><div class="acc-memo">${taxjEsc(x.memo || '')}</div></td><td>${acts(x)}</td></tr>`;
   const sortFn = k === 'forms' ? (a, b) => String(a.title).localeCompare(String(b.title), 'ko') : (a, b) => String(b.docDate || '').localeCompare(String(a.docDate || '')) || String(a.title).localeCompare(String(b.title), 'ko');
@@ -14925,7 +14953,8 @@ function renderLib(k){
       ${seg}
       ${!all.length ? `<div class="empty">아직 등록한 ${L.unit}가 없어요. '분야 관리'로 분야를 만들고 '${L.name} 추가'로 넣어 주세요.</div>`
         : !list.length ? `<div class="empty">${q ? '검색과 맞는 항목이 없어요.' : '이 분야에는 아직 없어요.'}</div>`
-        : names.map(g => `
+        : (list.some(x => x.fav) ? `<div style="font-weight:800; font-size:13px; color:var(--primary-dark); margin:14px 0 4px;">★ 자주 찾는</div><div class="table-scroll"><table><thead>${head}</thead><tbody>${list.filter(x => x.fav).sort(sortFn).map(row).join('')}</tbody></table></div>` : '')   // [2026.12.03] 자주 찾는(★) 묶음을 맨 위에(분야 묶음에도 그대로 있음)
+        + names.map(g => `
         ${!L.sel && (names.length > 1 || g !== '기타') ? `<div style="font-weight:800; font-size:13px; color:var(--primary-dark); margin:14px 0 4px;">${taxjEsc(g)}</div>` : ''}
         <div class="table-scroll"><table><thead>${head}</thead><tbody>${groups[g].sort(sortFn).map(row).join('')}</tbody></table></div>`).join('')}
     </div>`;
