@@ -1011,7 +1011,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   /* [2026.10.20] "Today가 안 보임"(요청) - 큰 화면에서 홈 카드는 화면 높이를 나눠 쓰도록(flex:1 1 0) 되어 있어 팝업 안에서는 높이가 0으로 접혔음 → 팝업 안에서는 내용만큼 */
   .sm-fab-pop .wl-side .notice-card{ position:static; height:auto !important; max-height:none; overflow:visible; }
   .sm-fab-pop .wl-col2 > .card{ flex:none !important; height:auto !important; min-height:0; }
-  .sm-fab-pop .wl-today-card .wl-agenda{ flex:none !important; min-height:0; max-height:46vh; overflow-y:auto; }
+  .sm-fab-pop .wl-today-card .wl-agenda{ flex:none !important; min-height:240px; height:calc(100vh - 360px); max-height:none; overflow-y:auto; }   /* [2026.12.03] "플로팅 Today 세로폭 더 넓게 - 많이 써서"(요청) - 46vh → 화면 높이에 맞춰 길게(위 머리·아래 입력줄 자리만 빼고) */
+  .sm-fab-pop .wl-today-card:has(.wl-due) .wl-agenda, .sm-fab-pop .wl-today-card:has(.wl-plan) .wl-agenda{ height:calc(100vh - 460px); }
+  .sm-fab-pop .wl-today-card:has(.wl-due):has(.wl-plan) .wl-agenda{ height:calc(100vh - 560px); }   /* 마감·준비 띠가 있으면 그만큼 줄여서 창 밖 스크롤이 안 생기게 */
   @media (max-width:600px){ .sm-fab{ bottom:12px; } .sm-fab-pop{ left:8px; right:8px; bottom:68px; width:auto; max-height:calc(100vh - 76px); } }
   .wl-hist-agenda{ max-height:340px; }
   /* [2026.10.15] 홈 빠른 메모 */
