@@ -208,7 +208,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
     min-width:0;
     padding:28px 32px 60px;
   }
-  .page-head{ margin-bottom:22px; text-align:center; }
+  .page-head{ margin-bottom:22px; text-align:center; position:relative; }
+  .page-head .sm-gsave{ position:absolute; right:0; bottom:0; font-size:11.5px; }   /* [2026.12.03] 자동 저장 표시 - 제목 줄 오른쪽 아래 */
   .page-head:empty{ margin-bottom:0; }
   .page-head h1{
     font-size:22px;
@@ -2947,7 +2948,8 @@ function updatePageHead(){
   const msub = msubs.length ? `<div class="cl-subtabs works-subtabs sm-msub${SM_TOP_SUB.includes(pid) ? ' always' : ''}">${msubs.map(s => `<button class="cl-subtab ${subCur(pid) === s.label ? 'on' : ''}" onclick="${s.js || `goToSettingsSection('${s.anchor}')`}">${s.label}</button>`).join('')}</div>` : '';
   const html = (wt ? worksHeadHtml() : msub) + `<div class="underline-bar"></div><h1>${title}</h1>${sub ? `<div class="page-sub">${taxjEsc(sub)}</div>` : ''}`;   // [2026.11.02] works 화면은 위에 탭·하위메뉴
   if(el._html === html) return;   // [2026.10.16] 깜빡임(요청) - 같은 제목이면 다시 그리지 않음
-  el._html = html; el.innerHTML = html;
+  el._html = html; el.innerHTML = html + '<span class="vp-save sm-gsave" data-sv title="입력하면 자동으로 저장돼요"></span>';   // [2026.12.03] 모든 화면 자동 저장 표시(요청)
+  try{ smSavePaint(); }catch(e){}
 }
 
 let prevTab = null;
@@ -8996,6 +8998,16 @@ function vpSaveSet(st){
   vpSaveState = { st, at: new Date() };
   const el = document.getElementById('vpSaveBadge');
   if(el){ el.className = 'vp-save ' + st; el.textContent = vpSaveBadgeText(); }
+  smSavePaint();
+}
+// [2026.12.03] "개인웹에서도 자동으로 저장되는 곳 있으면 저장됨 표시"(요청) - 이 앱은 입력하면 모두 자동 저장(Google 시트)이라
+//   모든 화면 제목 줄 오른쪽에 같은 표시(저장 중… → 저장됨 시:분:초). 이번에 아무것도 안 바꿨으면 안 보임. 부가세 진행처럼 표 위에 따로 표시가 있는 화면은 그 표시만
+function smSavePaint(){
+  document.querySelectorAll('[data-sv]').forEach(el => {
+    const own = document.querySelector('.tab.active #vpSaveBadge');
+    const st = own ? '' : vpSaveState.st;
+    el.className = 'vp-save sm-gsave ' + st; el.textContent = st ? vpSaveBadgeText() : '';
+  });
 }
 function setSyncStatus(text){
   if(/저장 중/.test(text)) vpSaveSet('saving'); else if(/저장됨/.test(text)) vpSaveSet('saved'); else if(/저장 실패/.test(text)) vpSaveSet('fail'); else if(vpSaveState.st && /불러왔어요/.test(text)) vpSaveSet('reload');
