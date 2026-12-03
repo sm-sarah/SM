@@ -1812,6 +1812,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .vat-prog .vp-frz-last{ box-shadow:1px 0 0 var(--border); }
   .vat-prog thead th.vp-frz-last{ box-shadow:1px 0 0 var(--border), 0 1px 0 var(--border); }
   /* [2026.10.19] 부가세 진행 자동 저장 표시 */
+  .wl-sched{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:0 0 10px; border:1px dashed var(--border); border-radius:10px; background:#fffafc; }
+  .wl-sched-h{ flex:none; font-size:12px; font-weight:800; color:var(--muted); padding-top:3px; }
+  .wl-sched-b{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; } .wl-sched-b .cal-tasks{ display:flex; flex-wrap:wrap; gap:4px; } .wl-sched-b .cal-task{ width:auto; }
   .vp-save{ font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap; }
   .vp-save.pending, .vp-save.saving{ color:var(--amber); }
   .vp-save.saved{ color:var(--mint); }
@@ -4416,10 +4419,18 @@ function renderWorklistBody(){
 
   const dayTasks = tasks.filter(t => t.date === date);
   const left = dayTasks.filter(t => !t.done).length;
-  body.innerHTML = dayTasks.length ? `
+  // [2026.12.03] "신고일정 같은 거 투데이에 표시"(요청) - 먼스 달력의 그날 칩(신고 마감·세무일정·공휴일·근태·개인 일정)을 Today 맨 위에 같은 모양으로
+  let sched = '';
+  try{
+    const mk = (taxjCalMarks() || {})[date], dl = calendarDeadlines().filter(x => x.date === date);
+    const ch = dl.map(x => `<div class="cal-task cal-deadline ${CAL_DEADLINE_CLASS[x.domain] || ''}" title="${escapeAttr(x.label)}">${taxjEsc(x.label)}</div>`).join('');
+    const tj = taxjCalItemsHtml(mk, date), hol = mk && mk.hol ? `<span class="tj-att" style="color:var(--rose);">${taxjEsc(mk.hol)}</span>` : '';
+    if(ch || tj || hol) sched = `<div class="wl-sched"><span class="wl-sched-h">일정</span><div class="wl-sched-b">${hol ? `<div class="tj-atts">${hol}</div>` : ''}${tj}${ch ? `<div class="cal-tasks">${ch}</div>` : ''}</div></div>`;
+  }catch(e){ console.warn('Today 일정 표시 실패', e); }
+  body.innerHTML = sched + (dayTasks.length ? `
       <div class="wl-day-head" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${dayTasks.length}건 · 남은 일 ${left}건</span>${(left && date >= todayS) ? `<button class="btn ghost xs" onclick="postponeDayLeft('${date}')" title="이 날 남은 일을 모두 다음 날로">남은 일 ${date === todayS ? '내일로' : '다음 날로'} →</button>` : ''}</div>
       <ul class="task-list">${dayTasks.map(t => wlTaskItem(t)).join('')}</ul>`
-    : `<div class="empty">이 날은 등록된 할 일이 없어요.</div>`;
+    : `<div class="empty">이 날은 등록된 할 일이 없어요.</div>`);
 }
 
 let wlSwipeBound = false;
