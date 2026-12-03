@@ -14683,7 +14683,7 @@ function renderManuals(){
             </div>
             ${(sel.refs || []).length ? `<div class="mn-refs"><span class="mn-refs-l">참고 사이트</span>${sel.refs.map(r => `<a class="mn-ref" href="${escapeAttr(linkHref(r.url))}" target="_blank" rel="noopener" title="${escapeAttr(r.url)}">${taxjEsc(r.name)} ↗</a>`).join('')}</div>` : ''}
             <!-- [2026.10.22] "매뉴얼에 첨부파일 올리고 싶어"(요청) - 참고 사이트 줄과 같은 모양의 첨부 줄. 링크·서식처럼 내 드라이브 'SM_첨부파일'에 올림(여러 개·끌어다 놓기 가능) -->
-            <div class="mn-refs att-list" ondragover="if(Array.from(event.dataTransfer.types||[]).includes('Files')) event.preventDefault();" ondrop="manualUpTarget=${sel.id}; smDropFiles(event, manualUploadFiles);"><span class="mn-refs-l">첨부</span>${smFilesHtml(sel.files, f => `manualRemoveFile(${sel.id}, '${f.id}')`)}${sel._uploading ? `<span class="hint" style="margin:0;">올리는 중… (${sel._uploading})</span>` : `<button class="att-add" onclick="manualPickFiles(${sel.id})" title="파일 첨부 (여러 개 선택하거나 여기로 끌어다 놓기)">＋ 파일</button>`}${(sel.files || []).length > 1 ? `<button class="att-add" onclick="smPvOpen(manuals.find(m => m.id === ${sel.id}).files.slice(0, 4))" title="첨부파일을 한 화면에 나란히 열어 보기 (최대 4개 · 보기 창의 ＋비교로 바꿀 수 있어요)">▤ 모아 보기</button>` : ''}</div>
+            <div class="mn-refs att-list" ondragover="if(Array.from(event.dataTransfer.types||[]).includes('Files')) event.preventDefault();" ondrop="manualUpTarget=${sel.id}; smDropFiles(event, manualUploadFiles);"><span class="mn-refs-l">첨부</span>${smFilesHtml(sel.files, f => `manualRemoveFile(${sel.id}, '${f.id}')`)}${sel._uploading ? `<span class="hint" style="margin:0;">올리는 중… (${sel._uploading})</span>` : `<button class="att-add" onclick="manualPickFiles(${sel.id})" title="파일 첨부 (여러 개 선택하거나 여기로 끌어다 놓기)">＋ 파일</button>`}${(sel.files || []).filter(f => !/\.hwpx?$/i.test(f.orig || f.name || '')).length > 1 ? `<button class="att-add" onclick="smPvOpen(manuals.find(m => m.id === ${sel.id}).files.filter(f => !/\\.hwpx?$/i.test(f.orig || f.name || '')).slice(0, 4))" title="첨부파일을 한 화면에 나란히 열어 보기 (최대 4개 · 보기 창의 ＋비교로 바꿀 수 있어요)">▤ 모아 보기</button>` : ''}</div>
             <div class="mn-body">${smRtText(sel.body).trim() || /<table|<img/i.test(sel.body) ? smRtView(sel.body, 'manual') : '<div class="hint">내용이 비어 있어요. 연필 아이콘으로 적어 주세요.</div>'}</div>`
           : ''}
         </div>` : ''}
@@ -15376,22 +15376,29 @@ function smPvPane(doc, f, removable, onRemove){
         const wrap = doc.createElement('div'); wrap.className = 'sm-pv-pages';
         const boxes = pages.map(() => { const b = doc.createElement('div'); b.className = 'sm-pv-page'; wrap.appendChild(b); return b; });
         sc.innerHTML = ''; sc.appendChild(wrap);
-        let token = 0, rt = 0;
+        // [2026.12.03] "매뉴얼 미리보기에서 로딩되면서 멈춤"(요청) - 예전엔 확대·창 크기가 바뀔 때마다 모든 쪽을 한꺼번에 그려서 쪽 수가 많은 PDF(해설서 등)에서 멈췄음
+        //   → 화면에 보이는 쪽(위아래 600px 여유)만 그리고, 멀어진 쪽은 그림을 비워 메모리를 돌려받음. 확대하면 보이는 쪽부터 다시 그림(전 그림은 늘려 보여 둠)
+        let token = 0, rt = 0; const done = new Map();
+        const renderBox = i => {
+          if(done.get(i) === token) return; done.set(i, token);
+          const my = token, p = pages[i], v = p.getViewport({ scale }), dpr = Math.min(2, win.devicePixelRatio || 1);
+          const cv = doc.createElement('canvas'); cv.width = Math.floor(v.width * dpr); cv.height = Math.floor(v.height * dpr); cv.style.width = '100%'; cv.style.height = '100%';
+          const tl = doc.createElement('div'); tl.className = 'textLayer'; tl.style.setProperty('--scale-factor', String(scale));
+          p.render({ canvasContext: cv.getContext('2d'), viewport: v, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise.then(() => {
+            if(my !== token || !done.has(i)) return;
+            boxes[i].replaceChildren(cv, tl);
+            try{ lib.renderTextLayer({ textContentSource: p.streamTextContent(), container: tl, viewport: v, textDivs: [] }); }catch(e){}
+          }).catch(() => {});
+        };
+        const near = b => { const r = sc.getBoundingClientRect(), br = b.getBoundingClientRect(); return br.bottom > r.top - 600 && br.top < r.bottom + 600; };
+        try{ const io = new (win.IntersectionObserver || IntersectionObserver)(ents => ents.forEach(e => { const i = Number(e.target.dataset.i);
+            if(e.isIntersecting) renderBox(i); else if(!near(e.target)){ done.delete(i); e.target.replaceChildren(); } }), { root: sc, rootMargin: '600px 0px' });
+          boxes.forEach((b, i) => { b.dataset.i = i; io.observe(b); }); }catch(e){}
         draw = () => {
-          const my = ++token;
+          ++token;
           keepCenter(() => pages.forEach((p, i) => { const v = p.getViewport({ scale }); boxes[i].style.width = v.width + 'px'; boxes[i].style.height = v.height + 'px'; }));
           clearTimeout(rt);
-          rt = setTimeout(() => pages.forEach((p, i) => {
-            if(my !== token) return;
-            const v = p.getViewport({ scale }), dpr = win.devicePixelRatio || 1;
-            const cv = doc.createElement('canvas'); cv.width = Math.floor(v.width * dpr); cv.height = Math.floor(v.height * dpr); cv.style.width = v.width + 'px'; cv.style.height = v.height + 'px';
-            const tl = doc.createElement('div'); tl.className = 'textLayer'; tl.style.setProperty('--scale-factor', String(scale));
-            p.render({ canvasContext: cv.getContext('2d'), viewport: v, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise.then(() => {
-              if(my !== token) return;
-              boxes[i].replaceChildren(cv, tl);
-              try{ lib.renderTextLayer({ textContentSource: p.streamTextContent(), container: tl, viewport: v, textDivs: [] }); }catch(e){}
-            }).catch(() => {});
-          }), 60);
+          rt = setTimeout(() => boxes.forEach((b, i) => { if(near(b)) renderBox(i); }), 60);
         };
       }else if(direct.startsWith('image/')){
         blobUrl = URL.createObjectURL(new Blob([buf], { type: direct }));
