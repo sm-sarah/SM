@@ -13237,6 +13237,34 @@ function renderCalc(force){
   el._v = calcView;
   (CALC_RENDER[calcView] || (() => { el.innerHTML = ''; }))(el);
 }
+// [2026.12.03] "월 칸에 202610을 치면 이상하게 들어감"(요청) - 크롬의 연·월(일) 칸은 연도 자리에 6자리까지 받아서 '202610년 --월'이 됨.
+//   모든 월(type=month)·날짜(type=date) 칸에서 숫자를 이어 치면 앞 4자리 = 연, 다음 2자리 = 월(, 다음 2자리 = 일)로 나눠 넣음. 화살표·지우기 등 다른 키는 원래대로
+document.addEventListener('keydown', e => {
+  const t = e.target; if(!t || t.tagName !== 'INPUT' || (t.type !== 'month' && t.type !== 'date')) return;
+  if(e.ctrlKey || e.metaKey || e.altKey) return;
+  if(!/^[0-9]$/.test(e.key)){ if(!['Shift','Tab'].includes(e.key)) t._smBuf = ''; return; }
+  e.preventDefault();
+  let b = (t._smBuf || '') + e.key; const full = t.type === 'month' ? 6 : 8;
+  if(b.length > full) b = e.key;
+  t._smBuf = b;
+  const cur = (t.value || '').split('-'), now = new Date();
+  const y = b.length >= 4 ? b.slice(0, 4) : (cur[0] || String(now.getFullYear()));
+  let m = b.length >= 6 ? b.slice(4, 6) : b.length === 5 ? (Number(b[4]) > 1 ? '0' + b[4] : (cur[1] || '01')) : (cur[1] || pad2(now.getMonth() + 1));
+  if(b.length === 5 && Number(b[4]) > 1){ b = b.slice(0, 4) + '0' + b[4]; t._smBuf = b; }   // 3~9월은 한 자리만 쳐도 그 달로
+  if(Number(m) < 1 || Number(m) > 12) m = cur[1] || '01';
+  let v = `${y}-${m}`;
+  if(t.type === 'date'){
+    const last = new Date(Number(y), Number(m), 0).getDate();
+    let d = b.length >= 8 ? b.slice(6, 8) : b.length === 7 ? (Number(b[6]) > 3 ? '0' + b[6] : (cur[2] || '01')) : (cur[2] || '01');
+    if(b.length === 7 && Number(b[6]) > 3){ t._smBuf = b + ''; }
+    if(Number(d) < 1) d = '01'; if(Number(d) > last) d = pad2(last);
+    v += `-${d}`;
+  }
+  if(b.length < 4) return;   // 연도 4자리를 다 칠 때까지는 값을 안 바꿈
+  if(t.value !== v){ t.value = v; t.dispatchEvent(new Event('input', { bubbles:true })); }
+  if(b.length >= full) t.dispatchEvent(new Event('change', { bubbles:true }));
+}, true);
+['focusout', 'pointerdown'].forEach(ev => document.addEventListener(ev, e => { if(e.target && e.target.tagName === 'INPUT') e.target._smBuf = ''; }, true));   // 칸을 떠나거나 마우스로 누르면 처음부터
 // [2026.11.25] 계산기에서 엔터 = 다음 입력칸으로(요청 "엔터 치면 다음 항목 입력칸으로, 탭 기능처럼") · Shift+엔터 = 앞 칸
 //   날짜 칸 등은 칸을 떠날 때 화면을 다시 그리므로, 몇 번째 칸인지 기억해 두었다가 다시 찾아 옮김
 document.addEventListener('keydown', e => {
