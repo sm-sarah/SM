@@ -3924,18 +3924,21 @@ function smFabAddX(){
 }
 function smFabToggle(k){ if(smFabOpenK === k) smFabClose(); else smFabShow(k); }
 // [2026.12.03] 플로팅 창 크기 조절(요청 "자유롭게, 즐겨찾기·Today·메모 모두") - 창마다 { w, h } 기억(이 기기)
-function smFabSizes(){ try{ return JSON.parse(localStorage.getItem('sm_fab_size') || '{}') || {}; }catch(e){ return {}; } }
+function smFabSizes(){ try{ if(localStorage.getItem('sm_fab_size_v') !== '2'){ localStorage.removeItem('sm_fab_size'); localStorage.setItem('sm_fab_size_v', '2'); }   // [2026.12.03] 기본 높이를 바꿔서 예전에 정한 크기는 한 번 비움(세 창 높이 맞춤)
+  return JSON.parse(localStorage.getItem('sm_fab_size') || '{}') || {}; }catch(e){ return {}; } }
 function smFabSizeApply(pop, k){
   const z = parseFloat(getComputedStyle(pop).zoom) || 1, sz = smFabSizes()[k];
   const maxW = window.innerWidth / z - 20, maxH = window.innerHeight / z - 88;
   if(sz && sz.w) pop.style.width = Math.min(maxW, Math.max(320, sz.w)) + 'px'; else if(z === 1) pop.style.width = '';   // 다른 창에서 정한 크기가 남지 않게
-  if(sz && sz.h){ pop.style.height = Math.min(maxH, Math.max(220, sz.h)) + 'px'; pop.classList.add('sized'); } else { pop.style.height = ''; pop.classList.remove('sized'); }
+  // [2026.12.03] "플로팅 세 창 모두 화면 중간 정도 높이로 일치"(요청) - 끌어서 정한 크기가 없으면 세 창 다 화면 높이의 55%(같은 높이)
+  const defH = Math.round(Math.max(360, (window.innerHeight / z) * 0.55));
+  pop.style.height = Math.min(maxH, Math.max(220, (sz && sz.h) || defH)) + 'px'; pop.classList.add('sized');
 }
 function smFabRzWire(pop){
   if(pop.querySelector(':scope > .sm-fab-rz')) return;
   ['t','l','r','tl','tr'].forEach(d => {
     const h = document.createElement('div'); h.className = 'sm-fab-rz ' + d; h.title = '끌어서 크기 조절 · 두 번 누르면 원래 크기';
-    h.addEventListener('dblclick', () => { const all = smFabSizes(); delete all[smFabOpenK]; try{ localStorage.setItem('sm_fab_size', JSON.stringify(all)); }catch(e){} pop.style.width = ''; pop.style.height = ''; pop.classList.remove('sized'); });
+    h.addEventListener('dblclick', () => { const all = smFabSizes(); delete all[smFabOpenK]; try{ localStorage.setItem('sm_fab_size', JSON.stringify(all)); }catch(e){} smFabSizeApply(pop, smFabOpenK); });   // 원래 크기 = 기본(55%)
     h.addEventListener('pointerdown', e => {
       e.preventDefault(); h.setPointerCapture(e.pointerId);
       const z = parseFloat(getComputedStyle(pop).zoom) || 1, x0 = e.clientX, y0 = e.clientY;
