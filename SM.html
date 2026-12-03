@@ -1929,7 +1929,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-ci-kpair{ display:inline-flex; align-items:center; gap:4px; min-width:0; flex:0 1 auto; }
   .sm-ci-kpair .k{ font-size:10.5px; font-weight:800; color:var(--muted); flex:none; }
   .sm-ci-kpair .v{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .sm-ci-knote{ margin-left:auto; padding-left:6px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:500; color:var(--muted); }
+  /* [2026.12.03] "항목·내용 사이 가로 여백 균형"(요청) - 카드 너비 비율 1:2 → 1:1.25, 메모는 오른쪽 끝 대신 내용 바로 뒤(얇은 세로줄로 구분) */
+  .sm-ci-knote{ margin-left:14px; padding-left:12px; border-left:1px solid var(--border); min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:500; color:var(--muted); }
   .sm-ci-knote a{ color:var(--primary-dark); font-weight:700; }
   .sm-ci-kempty{ padding:14px; font-size:13px; color:var(--muted); text-align:center; }
   .sm-ci-krow:hover .sm-kcopy, .sm-ci-dl dd:hover .sm-kcopy{ opacity:1; }
@@ -12661,7 +12662,7 @@ function innerLink(u){ return `<a href="${escapeAttr(u)}" target="_blank" rel="n
 // 왼쪽 등록증 카드: [항목명, 값] 목록
 // [2026.10.16] Tax.J buildCiProfileSideHtml과 같은 짜임(명조 제목 + 영문 소제목 + 밑줄, 항목명 띠·세로 구분선·점선)(요청)
 function innerProfileCard(title, eyebrow, rows, empty){
-  return `<div class="sm-ci-side" style="flex:1 1 300px; min-width:280px;">
+  return `<div class="sm-ci-side" style="flex:1 1 360px; min-width:280px;">
     <div class="sm-ci-head"><div class="sm-ci-name">${taxjEsc(title)}</div><div class="sm-ci-eyebrow">${eyebrow}</div></div>
     ${rows.length ? `<dl class="sm-ci-dl">${rows.map(([k, v]) => `<dt>${taxjEsc(k)}</dt><dd>${v}</dd>`).join('')}</dl>`
       : `<div class="empty">${empty}</div>`}
@@ -12681,7 +12682,7 @@ function innerKeysCard(title, list, empty, doc, eyebrow){
     else val = pair('', it.content);
     return `<div class="sm-ci-krow"><div class="sm-ci-klabel" title="${escapeAttr(it.label || '')}">${taxjEsc(it.label || '')}</div><div class="sm-ci-kline">${val}${note}</div></div>`;
   }).join('');
-  return `<div class="sm-ci-keys${doc ? ' doc' : ''}" style="flex:2 1 460px; min-width:300px;">
+  return `<div class="sm-ci-keys${doc ? ' doc' : ''}" style="flex:1.25 1 420px; min-width:300px;">
     <div class="sm-ci-khead"><span class="t">${taxjEsc(title)}</span>${doc ? `<span class="e">${eyebrow || 'SHARED ACCOUNTS'}</span>` : ''}<span class="e" style="margin-left:auto; letter-spacing:0; font-size:11.5px;">${(list || []).length}건</span></div>
     ${rows || `<div class="sm-ci-kempty">${empty || '등록된 항목이 없어요.'}</div>`}
   </div>`;
