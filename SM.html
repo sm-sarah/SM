@@ -1704,6 +1704,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-rt-view td{ min-width:56px; } .sm-rt-view td:not(:only-child){ max-width:520px; }
   .sm-rt-ed h1, .sm-rt-ed h2, .sm-rt-ed h3, .sm-rt-view h1, .sm-rt-view h2, .sm-rt-view h3{ font-size:15.5px; font-weight:800; margin:10px 0 2px; color:var(--primary-dark); }
   .sm-rt-ed p, .sm-rt-view p{ margin:4px 0; }
+  .sm-rt-ed hr, .sm-rt-view hr{ border:none; border-top:2px solid #c9b3be; margin:14px 0; }   /* [2026.12.03] 구분선 */
   .cl-pop .sm-rt-ed{ min-height:80px; max-height:40vh; }
   .cl-pop .sm-rt-bar{ gap:0; padding:3px 4px; } .cl-pop .sm-rt-bar > button, .cl-pop .sm-rt-dd > button{ min-width:22px; padding:0 3px; } .cl-pop .sm-rt-sep{ margin:0 1px; }
   .mn-tbl-wrap{ overflow-x:auto; margin:6px 0; } .mn-tbl{ border-collapse:collapse; font-size:13px; } .mn-tbl th, .mn-tbl td{ border:1px solid var(--border); padding:5px 10px; text-align:left; vertical-align:top; } .mn-tbl th{ background:var(--primary-soft); font-weight:800; white-space:nowrap; }   /* [2026.11.17] 매뉴얼 표 */
@@ -14366,7 +14367,7 @@ function smRtFromTextarea(ta, legacy){
       <span class="sm-rt-sep"></span>
       <button type="button" data-c="insertUnorderedList" title="목록">•</button><button type="button" data-c="insertOrderedList" title="번호 목록">1.</button>
       <button type="button" data-c="justifyLeft" title="왼쪽 맞춤">⇤</button><button type="button" data-c="justifyCenter" title="가운데 맞춤">≡</button>
-      <button type="button" data-tbl="1" title="표 넣기 (3칸×3줄)">▦</button>
+      <button type="button" data-tbl="1" title="표 넣기 (3칸×3줄)">▦</button><button type="button" data-hr="1" title="구분선 넣기 (커서 자리에 가로줄)">―</button>
       <button type="button" data-c="removeFormat" title="서식 지우기">⌫</button>
       <span class="sm-rt-sep"></span><button type="button" data-clr="1" title="내용 전부 지우기 (Ctrl+Z로 되돌리기)">초기화</button>
     </div><div class="sm-rt-ed" contenteditable="true" spellcheck="false"></div>`;
@@ -14386,6 +14387,7 @@ function smRtFromTextarea(ta, legacy){
   box.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { box.querySelectorAll('[data-pal]').forEach(x => x.hidden = true); exec('hiliteColor', b.dataset.hc || 'transparent'); });
   // [2026.11.19] "여기 내용 초기화 버튼 있으면 좋겠어"(요청) - 편집칸 내용을 한 번에 비움. 전체 선택 후 지우기라 Ctrl+Z로 되돌릴 수 있음(저장 전이면 취소해도 원래대로)
   box.querySelector('[data-clr]').onclick = () => { ed.focus(); document.execCommand('selectAll'); document.execCommand('delete'); sync(); smToast('내용을 비웠어요. 되돌리려면 Ctrl+Z (저장 전이면 취소해도 원래대로)'); };
+  box.querySelector('[data-hr]').onclick = () => exec('insertHTML', '<hr><p><br></p>');   // [2026.12.03] 구분선(요청 "그림·내용 사이에 구분선 넣는 기능")
   box.querySelector('[data-tbl]').onclick = () => exec('insertHTML', `<table><tbody>${[0, 1, 2].map(r => `<tr>${[0, 1, 2].map(() => r ? '<td><br></td>' : '<th><br></th>').join('')}</tr>`).join('')}</tbody></table><br>`);
   ed.addEventListener('paste', e => {
     const cd = e.clipboardData; if(!cd) return;
