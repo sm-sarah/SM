@@ -1013,7 +1013,20 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-fab-pop .wl-col2 > .card{ flex:none !important; height:auto !important; min-height:0; }
   .sm-fab-pop .wl-today-card .wl-agenda{ flex:none !important; min-height:240px; height:calc(100vh - 360px); max-height:none; overflow-y:auto; }   /* [2026.12.03] "플로팅 Today 세로폭 더 넓게 - 많이 써서"(요청) - 46vh → 화면 높이에 맞춰 길게(위 머리·아래 입력줄 자리만 빼고) */
   .sm-fab-pop .wl-today-card:has(.wl-due) .wl-agenda, .sm-fab-pop .wl-today-card:has(.wl-plan) .wl-agenda{ height:calc(100vh - 460px); }
-  .sm-fab-pop .wl-today-card:has(.wl-due):has(.wl-plan) .wl-agenda{ height:calc(100vh - 560px); }   /* 마감·준비 띠가 있으면 그만큼 줄여서 창 밖 스크롤이 안 생기게 */
+  .sm-fab-pop .wl-today-card:has(.wl-due):has(.wl-plan) .wl-agenda{ height:calc(100vh - 560px); }
+  /* [2026.12.03] "플로팅 창(체크리스트·Today·Memo) 크기를 자유롭게 조절"(요청) - 위·왼쪽·오른쪽 가장자리와 위 두 모서리를 끌어서 크기 조절(창마다 따로 기억, 가장자리 두 번 누르면 원래 크기)
+     크기를 정하면 창 높이 고정 + 안의 카드가 그 높이를 채우고 목록(Today 목록·체크리스트·메모 목록)만 스크롤 */
+  .sm-fab-rz{ position:absolute; z-index:5; background:transparent; touch-action:none; }
+  .sm-fab-rz.t{ top:-4px; left:14px; right:14px; height:10px; cursor:ns-resize; }
+  .sm-fab-rz.l{ left:-4px; top:14px; bottom:14px; width:10px; cursor:ew-resize; } .sm-fab-rz.r{ right:-4px; top:14px; bottom:14px; width:10px; cursor:ew-resize; }
+  .sm-fab-rz.tl{ left:-4px; top:-4px; width:18px; height:18px; cursor:nwse-resize; } .sm-fab-rz.tr{ right:-4px; top:-4px; width:18px; height:18px; cursor:nesw-resize; }
+  .sm-fab-rz.t::after{ content:''; position:absolute; left:50%; top:3px; width:44px; height:4px; margin-left:-22px; border-radius:4px; background:rgba(190,100,140,.28); opacity:0; transition:opacity .15s; }
+  .sm-fab-pop:hover .sm-fab-rz.t::after{ opacity:1; }
+  .sm-fab-pop.sized{ display:flex; flex-direction:column; overflow:visible; }
+  .sm-fab-pop.sized > div:not(.sm-fab-rz){ flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  .sm-fab-pop.sized > div > .card, .sm-fab-pop.sized .wl-side .notice-card, .sm-fab-pop.sized .wl-col2 > .card{ flex:1 1 auto !important; min-height:0; height:auto !important; max-height:none; display:flex; flex-direction:column; overflow:auto !important; }
+  .sm-fab-pop.sized .wl-today-card{ overflow:hidden !important; }
+  .sm-fab-pop.sized .wl-today-card .wl-agenda{ flex:1 1 0 !important; height:auto !important; min-height:60px; }   /* 마감·준비 띠가 있으면 그만큼 줄여서 창 밖 스크롤이 안 생기게 */
   @media (max-width:600px){ .sm-fab{ bottom:12px; } .sm-fab-pop{ left:8px; right:8px; bottom:68px; width:auto; max-height:calc(100vh - 76px); } }
   .wl-hist-agenda{ max-height:340px; }
   /* [2026.10.15] 홈 빠른 메모 */
@@ -3894,6 +3907,7 @@ function smFabShow(k){
 
   } else wrap.innerHTML = `<div class="card" style="margin:0; position:relative;">${SM_FAB_TOPX.replace('sm-fab-topx"', 'sm-fab-topx" style="position:absolute; top:14px; right:14px;"')}<div class="empty" style="padding:18px;">${k === 'check' ? '이 달의 체크리스트가 없어요.' : '아직 불러오지 못했어요.'}</div></div>`;
   smFabOpenK = k;
+  try{ smFabSizeApply(pop, k); smFabRzWire(pop); }catch(e){ console.warn('플로팅 크기 조절', e); }
   if(k === 'memo' && el && !wlMemoOpen){ wlMemoOpen = true; renderWlMemo(); }   // 팝업에서는 바로 적을 수 있게 펼쳐서
   if(k === 'memo') setTimeout(() => { const t = document.getElementById('wlMemoInput'); if(t && pop.contains(t)) t.focus(); }, 0);
   document.querySelectorAll('.sm-fab-btn').forEach(b => b.classList.toggle('on', b.dataset.k === k));
@@ -3907,6 +3921,39 @@ function smFabAddX(){
   const top = pop.querySelector('.notice-top'); if(top && !top.querySelector('.sm-fab-topx')) top.insertAdjacentHTML('beforeend', SM_FAB_TOPX);
 }
 function smFabToggle(k){ if(smFabOpenK === k) smFabClose(); else smFabShow(k); }
+// [2026.12.03] 플로팅 창 크기 조절(요청 "자유롭게, 즐겨찾기·Today·메모 모두") - 창마다 { w, h } 기억(이 기기)
+function smFabSizes(){ try{ return JSON.parse(localStorage.getItem('sm_fab_size') || '{}') || {}; }catch(e){ return {}; } }
+function smFabSizeApply(pop, k){
+  const z = parseFloat(getComputedStyle(pop).zoom) || 1, sz = smFabSizes()[k];
+  const maxW = window.innerWidth / z - 20, maxH = window.innerHeight / z - 88;
+  if(sz && sz.w) pop.style.width = Math.min(maxW, Math.max(320, sz.w)) + 'px'; else if(z === 1) pop.style.width = '';   // 다른 창에서 정한 크기가 남지 않게
+  if(sz && sz.h){ pop.style.height = Math.min(maxH, Math.max(220, sz.h)) + 'px'; pop.classList.add('sized'); } else { pop.style.height = ''; pop.classList.remove('sized'); }
+}
+function smFabRzWire(pop){
+  if(pop.querySelector(':scope > .sm-fab-rz')) return;
+  ['t','l','r','tl','tr'].forEach(d => {
+    const h = document.createElement('div'); h.className = 'sm-fab-rz ' + d; h.title = '끌어서 크기 조절 · 두 번 누르면 원래 크기';
+    h.addEventListener('dblclick', () => { const all = smFabSizes(); delete all[smFabOpenK]; try{ localStorage.setItem('sm_fab_size', JSON.stringify(all)); }catch(e){} pop.style.width = ''; pop.style.height = ''; pop.classList.remove('sized'); });
+    h.addEventListener('pointerdown', e => {
+      e.preventDefault(); h.setPointerCapture(e.pointerId);
+      const z = parseFloat(getComputedStyle(pop).zoom) || 1, x0 = e.clientX, y0 = e.clientY;
+      const w0 = pop.offsetWidth, hh0 = pop.offsetHeight, maxW = window.innerWidth / z - 20, maxH = window.innerHeight / z - 88;   // offset* = 확대 전 크기(style과 같은 단위)
+      pop.classList.add('sized'); pop.style.height = hh0 + 'px';
+      const move = ev => {
+        const dx = (ev.clientX - x0) / z, dy = (ev.clientY - y0) / z;
+        if(/l|r/.test(d)){ const s = d.includes('l') ? -1 : 1; pop.style.width = Math.min(maxW, Math.max(320, w0 + s * dx * 2)) + 'px'; }   // 가운데 기준이라 양쪽으로 같이 늘어남
+        if(d.includes('t')) pop.style.height = Math.min(maxH, Math.max(220, hh0 - dy)) + 'px';   // 아래쪽은 고정, 위로 끌면 커짐
+      };
+      const up = () => {
+        h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up);
+        const all = smFabSizes(); all[smFabOpenK] = { w: parseFloat(pop.style.width) || null, h: parseFloat(pop.style.height) || null };
+        try{ localStorage.setItem('sm_fab_size', JSON.stringify(all)); }catch(e){}
+      };
+      h.addEventListener('pointermove', move); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+    });
+    pop.appendChild(h);
+  });
+}
 function smFabSync(){
   { const pb = document.getElementById('pcViewBtn'); if(pb && !pb.dataset.set){ pb.dataset.set = '1';   // [2026.10.20] PC 화면 보기 버튼 글자(지금 상태의 반대로 바꾸는 버튼)
       pb.innerHTML = window.SM_PC_VIEW ? '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>모바일 화면'
