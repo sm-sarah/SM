@@ -15209,16 +15209,24 @@ async function lgUtilPrint(){
       ${yms.map(k => `<tr><td class="c">${ym(k)}</td>${cols.map(c => `<td>${cnt(k, c) ? lgWon(sumOf(k, c)) : '-'}</td>`).join('')}<td><b>${lgWon(cols.reduce((a, c) => a + sumOf(k, c), 0))}</b></td></tr>`).join('')}
       <tr class="s"><td class="c">합계</td>${cols.map(c => `<td>${lgWon(yms.reduce((a, k) => a + sumOf(k, c), 0))}</td>`).join('')}<td>${lgWon(yms.reduce((a, k) => a + cols.reduce((b, c) => b + sumOf(k, c), 0), 0))}</td></tr></tbody></table>`;
   }
+  // [2026.12.04] "청구서 출력본은 더 귀염귀염하게"(요청) - 분홍 둥근 표·말랑한 제목(인쇄에서도 색이 나오게 print-color-adjust)
   const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${title}</title><style>
-    @page{ size:A4; margin:18mm 16mm; } *{ box-sizing:border-box; } body{ font-family:'Pretendard','Malgun Gothic',sans-serif; color:#111; font-size:12.5px; margin:0; }
-    h1{ text-align:center; font-size:20px; font-weight:600; letter-spacing:.12em; margin:0 auto 14px; padding-bottom:8px; width:fit-content; border-bottom:2px double #333; }
-    .per{ text-align:center; font-size:13px; margin:0 0 14px; } .unit{ text-align:right; font-size:10.5px; color:#444; margin:0 0 4px; }
-    table{ width:100%; border-collapse:collapse; margin-bottom:12px; } th, td{ border:1px solid #888; padding:8px 10px; vertical-align:middle; }
-    th{ background:#f2f2f2; font-weight:700; white-space:nowrap; } th small{ display:block; font-size:10.5px; font-weight:600; color:#555; margin-top:2px; }
-    td{ text-align:right; } td.l{ text-align:left; } td.c, th.c{ text-align:center; } tr.s td{ font-weight:800; font-size:13.5px; background:#fafafa; }
-    .note{ font-size:11px; color:#444; text-align:right; }
-  </style></head><body><h1>${title}</h1><div class="per">${period}</div><div class="unit">(단위: 원)</div>${body}
-    ${cols.includes('관리비') ? '<div class="note">※ 관리비는 전월 사용분이 당월에 청구돼요.</div>' : ''}</body></html>`;
+    @page{ size:A4; margin:16mm 15mm; } *{ box-sizing:border-box; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body{ font-family:'Pretendard','Malgun Gothic',sans-serif; color:#4a3a42; font-size:12.5px; margin:0; }
+    .top{ text-align:center; margin:0 0 18px; } .ico{ font-size:30px; line-height:1; }
+    h1{ display:inline-block; font-size:22px; font-weight:800; letter-spacing:.14em; color:#c7527f; margin:6px 0 0; padding:4px 18px 8px; background:linear-gradient(transparent 62%, #fde3ee 62%); }
+    .per{ display:inline-block; margin-top:10px; font-size:12px; font-weight:700; color:#b0567c; background:#fff2f7; border:1.5px solid #f6c6da; border-radius:999px; padding:4px 14px; }
+    .unit{ text-align:right; font-size:10.5px; color:#a08a95; margin:0 4px 5px; }
+    table{ width:100%; border-collapse:separate; border-spacing:0; border:1.5px solid #f3c6d7; border-radius:16px; overflow:hidden; margin-bottom:12px; }
+    th, td{ padding:9px 12px; vertical-align:middle; border-bottom:1px dashed #f6d3e1; } tr:last-child td{ border-bottom:none; }
+    th + th, td + td{ border-left:1px solid #fbe3ec; }
+    th{ background:#fde8f0; color:#b0567c; font-weight:800; white-space:nowrap; } th small{ display:block; font-size:10px; font-weight:600; color:#c98aa4; margin-top:2px; }
+    tbody tr:nth-child(even) td{ background:#fffafc; }
+    td{ text-align:right; } td.l{ text-align:left; } td.c, th.c{ text-align:center; }
+    tr.s td{ font-weight:800; font-size:14px; color:#c7527f; background:#fff0f6 !important; border-top:1.5px solid #f3c6d7; }
+    .note{ font-size:11px; color:#a08a95; text-align:right; margin-right:4px; } .foot{ text-align:center; margin-top:22px; font-size:12px; color:#d9a3b8; letter-spacing:.3em; }
+  </style></head><body><div class="top"><div class="ico">🏠💗</div><h1>${title}</h1><br><span class="per">${period}</span></div><div class="unit">(단위: 원)</div>${body}
+    ${cols.includes('관리비') ? '<div class="note">※ 관리비는 전월 사용분이 당월에 청구돼요.</div>' : ''}<div class="foot">♡ ♡ ♡</div></body></html>`;
   calcPrintHtml(html);
 }
 // [2026.12.04] 수입의 식대·네이버포인트·경비를 근태경비(회사웹 경비정산)에서 가져옴 - "경비 메뉴에서 가져올 수 있어? 26년 12월부터 연동"(요청)
