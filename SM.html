@@ -15029,16 +15029,18 @@ async function lgApplyFiles(ym, id, fv){
   finally{ window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); renderAll(); }
 }
 const LG_THEAD = `<thead><tr><th class="lg-ck"><span class="lg-ckh">완료</span></th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-pay">결제 · 메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청)
-const LG_GRPS = ['생활비', '카드대금', '보험료', '공과금', '저축', '투자'];   // 투자 추가(요청 2026.12.04)
+const LG_GRPS = ['생활비', '투자', '카드대금', '경비', '보험료', '공과금', '저축'];   // 사용자 분류 순서(요청 2026.12.04: 생활비·투자·카드대금·경비·보험료·공과금) + 저축
 // 분류: 직접 정한 값(grp) → 없으면 이름으로 짐작
 function lgGrp(r){
   if(r.grp && LG_GRPS.includes(r.grp)) return r.grp;
   const n = r.name || '';
+  if(/모임통장/.test(n)) return '생활비';
+  if(/증권|주식|투자|펀드|ETF|코인/i.test(n)) return '투자';
   if(/카드\s*대금|카드대금/.test(n)) return '카드대금';
   if(/보험|실비|실손/.test(n)) return '보험료';
-  if(/증권|주식|투자|펀드|ETF|코인/i.test(n)) return '투자';
-  if(/적금|청약|도약|모임통장|하나통장|토스통장|저축|예금|세이프박스/.test(n)) return '저축';
-  if(r.util || /관리비|월세|임대료|가스|인터넷|딜라이브|티비|TV|수도|전기/i.test(n)) return '공과금';
+  if(r.util || /관리비|월세|임대료|가스|인터넷|딜라이브|수도|전기/i.test(n)) return '공과금';
+  if(/통신비|쿠팡|티빙|웨이브|넷플릭스|유튜브|구독|교통비|스토리지/.test(n)) return '경비';
+  if(/적금|청약|도약|하나통장|토스통장|저축|예금|세이프박스/.test(n)) return '저축';
   return '생활비';
 }
 function lgDropGrp(e, g){
@@ -15252,7 +15254,7 @@ const lgIsSpecial = r => r.special === true || (r.special !== false && LG_SPECIA
 function lgYearHtml(){
   const L = lgData(), y = lgYm.slice(0, 4), ms = Array.from({ length:12 }, (_, i) => `${y}-${pad2(i + 1)}`);
   // "수입·지출은 순수하게, 저축 같은 건 빼고, 수입은 급여+기타 구별"(요청) - 적금 칸 전체와 저축·예금 이동(적금·청약·도약·예금·세이프박스·모임통장·증권계좌·만기·해지 등)은 빼고 셈
-  const SAVE = /적금|청약|도약|예금|세이프박스|모임통장|증권계좌|하나통장|토스통장|만기|해지|통장\s*입금|통장에\s*입금/, SAL = /(급여|월급|상여|성과급)(\s*\(.*\))?$/;   // 이름이 급여·상여로 끝나는 줄만(예: '이태원 급여·간이 신고 수수료'는 기타 수입)
+  const SAVE = /적금|청약|도약|예금|세이프박스|증권계좌|하나통장|토스통장|만기|해지|통장\s*입금|통장에\s*입금/, SAL = /(급여|월급|상여|성과급)(\s*\(.*\))?$/;   // 이름이 급여·상여로 끝나는 줄만(예: '이태원 급여·간이 신고 수수료'는 기타 수입)
   const pure = r => !SAVE.test(r.name || '') && !lgIsSpecial(r) && !(r.sec === 'fixed' && ['저축', '투자'].includes(lgGrp(r)));
   const calc = k => { const m = L.months[k]; if(!m) return null; const r = (m.rows || []).filter(pure), sm = l => l.reduce((a, x) => a + lgNum(x.amt), 0);
     const sp = (m.rows || []).filter(x => !SAVE.test(x.name || '') && lgIsSpecial(x)), spInL = sp.filter(x => x.sec === 'income'), spOutL = sp.filter(x => ['fixed', 'event', 'spend'].includes(x.sec)), spIn = sm(spInL), spOut = sm(spOutL);
@@ -15276,7 +15278,7 @@ function lgYearHtml(){
     <summary>📊 ${y}년 수입·지출 현황 <em>(${has.length}개월)</em></summary>
     <div class="table-scroll"><table class="cl-table lg-ytbl"><thead><tr><th></th>${ms.map((k, i) => `<th class="${k === lgYm ? 'now' : ''}" onclick="lgYm='${k}'; renderLedger();" title="${i + 1}월로 이동">${i + 1}월</th>`).join('')}<th>합계</th></tr></thead>
     <tbody>${line('급여', 'sal')}${line('부대수입', 'side')}${line('기타 수입', 'etc')}${line('수입 합계', 'inc')}${line('지출', 'out')}${line('수입−지출', 'left')}<tr class="lg-ysp-h"><th colspan="14">특수거래 <em>(빌려준 돈·받은 돈·보증금·큰 가족 간 이체 등 - 위 수입·지출에는 안 넣음)</em></th></tr>${line('입금', 'spIn')}${line('출금', 'spOut')}</tbody></table></div>
-    <div class="lg-ynote">적금 칸, 고정비의 저축·투자 분류, 저축·예금으로 옮긴 돈(적금·청약·예금·모임통장·증권계좌·만기·해지 등)은 빼고 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요.</div></details>`;
+    <div class="lg-ynote">적금 칸, 고정비의 저축·투자 분류, 저축·예금으로 옮긴 돈(적금·청약·예금·증권계좌·만기·해지 등)은 빼고 셌어요. 모임통장은 생활비로 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요.</div></details>`;
 }
 // [2026.12.04] 달 이름 누르면 달력 팝업(요청) - 연도 ◀ ▶ + 1~12월, 기록이 있는 달은 점 표시
 function lgMonthPop(el){
