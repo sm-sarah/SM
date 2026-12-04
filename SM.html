@@ -2839,6 +2839,7 @@ var calcSaves = {}, cellFiles = {}, myEvents = [], starLog = {};   // [2026.11.1
 let calcView = (() => { try{ const v = localStorage.getItem('sm_calc_view'); return CALC_VIEWS.some(x => x[0] === v) ? v : CALC_VIEWS[0][0]; }catch(e){ return CALC_VIEWS[0][0]; } })();
 const TABS = [
   {id:'home',     label:'홈'},
+  {id:'accounts', label:'계정', c:0},   // [2026.12.04] "내부 › 개인계정은 따로 대메뉴로, 홈 밑에 '계정'"(요청)
   // [2026.10.15] "To do 메뉴 삭제하고 내용을 홈으로"(요청) - To do 메뉴를 없애고 홈을 누르면 To do 화면(체크리스트·Today)이 나옴. 예전 홈(요약·달력)은 안 보임
   // [2026.11.02] "계정은 내부 › 회사정보 위 '개인계정'으로, 법령 대메뉴는 삭제(매뉴얼에서 활용), 검토표는 설정 › 기본설정 위 '검토표 계산식'으로"(요청)
   //   계정·검토표 화면(tab-accounts·tab-review)과 법령 자료는 그대로 두고 왼쪽 메뉴 자리만 옮김(NAV_PARENT). c = 아이콘 색(옮기기 전 자리 색 그대로)
@@ -2857,7 +2858,7 @@ const TABS = [
   {id:'settings', label:'설정', c:4},
 ];
 // 다른 대메뉴의 하위메뉴로 옮긴 화면: 화면 id → [대메뉴 id, 하위메뉴 이름]
-const NAV_PARENT = { accounts:['inner','개인계정'], review:['settings','검토표 계산식'] };
+const NAV_PARENT = { review:['settings','검토표 계산식'] };   // [2026.12.04] 계정은 대메뉴로 다시 뺌(요청)
 const WORKS_TABS = [['clients','거래처'], ['close','결산'], ['pay','원천세'], ['vat','부가세'], ['corp','법인세'], ['indiv','종소세'], ['pclients','개인거래처']];   // [2026.11.23] 개인거래처(요청 - 회사와 상관없이 내가 따로 맡은 거래처, 회사 메뉴와 같은 구성)
 const P_VIEWS = [['list','거래처현황'], ['close','결산'], ['pay','원천세'], ['vat','부가세'], ['corp','법인세'], ['indiv','종소세']];   // [2026.11.23] 개인거래처 하위메뉴 - 회사 works 메뉴와 같은 구성(요청)
 let pView = 'list';
@@ -2915,7 +2916,6 @@ const NAV_SUBMENUS = {
   ],
   // [2026.10.13] 내부 메뉴(요청 - 회사정보·팀정보·세무일정)
   inner: [
-    {js:"switchTab('accounts')", label:'개인계정'},   // [2026.11.02] 계정 메뉴를 여기로(요청)
     {js:"setInnerView('corp')",  label:'회사정보'},
     {js:"setInnerView('team')",  label:'팀정보'},
   ],
@@ -14299,11 +14299,11 @@ function renderSettings(){
         <div id="taxPlanBox">${taxPlanTableHtml()}</div>
       </div>
 
-      <div class="settings-block" id="settings-password"><!-- [2026.11.02] 설정 › 비밀번호(요청) - 내부 › 개인계정 보관함 비밀번호 바꾸기 -->
+      <div class="settings-block" id="settings-password"><!-- [2026.11.02] 설정 › 비밀번호(요청) - 계정 보관함 비밀번호 바꾸기 -->
         <div class="row">
           <div>
             <h3>보관함 비밀번호</h3>
-            <div class="hint">내부 › 개인계정 보관함의 비밀번호를 바꿔요(4자 이상). 잊으면 보관함을 열 수 없어요.</div>
+            <div class="hint">계정 보관함의 비밀번호를 바꿔요(4자 이상). 잊으면 보관함을 열 수 없어요.</div>
           </div>
           <div class="ctrl">
             <button class="btn" onclick="accChangeMaster()">비밀번호 바꾸기</button>
@@ -16411,7 +16411,7 @@ async function accUnlock(){
 }
 // [2026.11.02] "보관함 비밀번호 변경은 설정 › 비밀번호에서, 4자리 이상"(요청) - 잠겨 있으면 지금 비밀번호로 먼저 풀고 새 비밀번호로 다시 암호화
 async function accChangeMaster(){
-  if(!accountVault && !accountKey) return smAlert('보관함이 아직 없어요', '내부 › 개인계정에서 보관함을 먼저 만들어 주세요.');
+  if(!accountVault && !accountKey) return smAlert('보관함이 아직 없어요', '계정 메뉴에서 보관함을 먼저 만들어 주세요.');
   const locked = !accountKey;
   const fields = (locked ? [{ label:'지금 비밀번호', type:'password', value:'' }] : []).concat([
     { label:'새 비밀번호 (4자 이상)', type:'password', value:'' },
