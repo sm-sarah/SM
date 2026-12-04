@@ -1559,6 +1559,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-col-gear{ position:absolute; left:100%; top:50%; transform:translateY(-50%); margin-left:1px; display:inline-flex; color:var(--muted-soft); opacity:0; transition:opacity .12s; pointer-events:none; }
   th:hover .sm-col-gear{ opacity:1; }
   .pay-yr-todo{ display:inline-block; width:30px; height:18px; border-radius:6px; background:#efe2e9; vertical-align:middle; }
+  .pay-yr-todo.has{ width:auto; min-width:30px; padding:0 6px; font-size:10.5px; font-weight:700; line-height:18px; color:#8b6b7b; white-space:nowrap; }
   .pay-yr-tr{ display:inline-block; font-size:10.5px; font-weight:800; color:#8f7b87; background:#f1e6ec; border-radius:999px; padding:1px 7px; }
   /* [2026.10.20] "부가세 총괄도 한 화면에 다 나오게 글자 크기 줄여줘"(요청) - 표 글자·칸 여백만 줄임(칸 구성·색은 그대로) */
   /* [2026.11.02] "부가세 총괄만 글자가 작아 보임"(요청) - 글자 크기는 다른 works 표와 같게(줄였던 11.5px 되돌림), 칸 여백만 조금 좁게 둠 */
@@ -8640,7 +8641,7 @@ async function pItEdit(cid, ym, onlyLane){
     <div class="pit-top">
       <label>신고대상 <select class="pit-app"><option value="1" ${t.applicable ? 'selected' : ''}>대상 (급여 있음)</option><option value="0" ${t.applicable ? '' : 'selected'}>급여 없음 (미대상)</option></select></label>
       <label>지급시기 <select class="pit-timing"><option value="same" ${timing === 'same' ? 'selected' : ''}>당월지급</option><option value="next" ${timing === 'next' ? 'selected' : ''}>익월지급</option><option value="both" ${timing === 'both' ? 'selected' : ''}>당월·익월 둘 다</option></select></label>
-      <label title="이 달 신고대상·지급시기를 그해 12월까지 같게"><input type="checkbox" class="pit-rest"> 12월까지 같게</label>
+      <label title="이 달 신고대상·지급시기·급여 종류·급여명세서 해당 없음을 그해 12월까지 같게 (날짜·메모는 이 달만)"><input type="checkbox" class="pit-rest"> 12월까지 같게</label>
       <label title="이전 세무사무실에서 처리한 달 - 급여는 있지만 우리가 입력할 게 없을 때. 칸에 '이관'으로 보이고 완료로 셈"><input type="checkbox" class="pit-tr" ${E.transfer ? 'checked' : ''}> 이관</label>
     </div>
     ${t.auto ? `<div class="hint" style="margin:0 0 8px; text-align:left;">이 달 신고대상은 아직 따로 정하지 않아서 신고구분(${taxjEsc(pItBase(c, ym))}${pPayRecAt(c, ym) && pPayRecAt(c, ym).pay ? ' · ' + taxjEsc(pPayRecAt(c, ym).pay) + '지급' : ''})대로 보여요.</div>` : ''}
@@ -8689,6 +8690,19 @@ async function pItEdit(cid, ym, onlyLane){
   });
   if(!Object.keys(e).length) delete ST[cid];
   if(!Object.keys(ST).length) delete I.st[ym];
+  // [2026.12.04] "12월까지 같게 했는데 반영이 안 돼"(요청) - 신고대상·지급시기에 더해 급여 종류·급여명세서 '해당 없음'·지방세 '원천세와 동일'도 12월까지 같게(날짜·메모는 달마다 달라서 그대로)
+  if(snap.rest) months.slice(1).forEach(m => {
+    const S2 = I.st[m] = I.st[m] || {}, e2 = S2[cid] = S2[cid] || {};
+    Object.entries(snap.lanes).forEach(([ln, v]) => {
+      const o = Object.assign({}, e2[ln] || {});
+      if((v.payKinds || []).length) o.payKinds = v.payKinds.slice(); else delete o.payKinds;
+      if(v.payslipNA){ o.payslipNA = true; delete o.payslip; } else delete o.payslipNA;
+      if(v.localSame) o.localSame = true; else delete o.localSame;
+      if(Object.keys(o).length) e2[ln] = o; else delete e2[ln];
+    });
+    if(!Object.keys(e2).length) delete S2[cid];
+    if(!Object.keys(S2).length) delete I.st[m];
+  });
   pItSave();
 }
 function pItReadDlg(W){
@@ -8713,7 +8727,7 @@ function pItCell(c, ym, lane){
   if(E.transfer) return { transfer:true };
   let L = pItLanes(c, ym); if(lane){ if(!L.includes(lane)) return { none:true }; L = [lane]; }
   const done = L.every(k => (E[k] || {}).payroll), any = L.some(k => (E[k] || {}).payroll || (E[k] || {}).payslip);
-  return { lanes:L, done, any, dates: L.map(k => (E[k] || {}).payroll).filter(Boolean) };
+  return { lanes:L, done, any, dates: L.map(k => (E[k] || {}).payroll).filter(Boolean), kinds: [...new Set(L.flatMap(k => (E[k] || {}).payKinds || []))] };
 }
 function pItPayrollHtml(){
   if(!pItYear) pItYear = pItMonth().slice(0, 4);
@@ -8732,7 +8746,9 @@ function pItPayrollHtml(){
         if(x.off) return `<td class="pay-yr${cc}" ${on} title="급여 없음(미대상) · 눌러서 바꾸기"><span style="color:#d4c6cd;">-</span></td>`;
         if(x.transfer) return `<td class="pay-yr${cc}" ${on} title="이관 - 이전 세무사무실에서 처리 · 급여 있음"><span class="pay-yr-tr">이관</span></td>`;
         if(x.done) return `<td class="pay-yr${cc}" ${on} title="급여마감 ${escapeAttr(x.dates.join(', '))}"><span class="pay-chk">✓</span></td>`;
-        return `<td class="pay-yr${cc}" ${on} title="급여 있음 - 급여마감 전 · 눌러서 입력"><span class="pay-yr-todo"></span></td>`;
+        // [2026.12.04] "급여종류도 안 떠"(요청) - 급여 있음(마감 전) 칸에 적어 둔 급여 종류를 작게 보여줌
+        const kl = (x.kinds || []).filter(k => k !== '없음').map(pKindLab);
+        return `<td class="pay-yr${cc}" ${on} title="급여 있음 - 급여마감 전${kl.length ? ' · 급여 종류: ' + escapeAttr(kl.join(', ')) : ''} · 눌러서 입력"><span class="pay-yr-todo${kl.length ? ' has' : ''}">${kl.length ? taxjEsc(kl[0]) + (kl.length > 1 ? `+${kl.length - 1}` : '') : ''}</span></td>`;
       }).join('') + '</tr>').join('');
   }).filter(Boolean);
   return `<div class="toolbar" style="display:grid; grid-template-columns:1fr auto 1fr; align-items:center;"><div><button class="btn primary" onclick="pAddClientDlg('pay')">거래처 추가</button></div>
