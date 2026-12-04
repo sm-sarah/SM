@@ -14959,25 +14959,25 @@ async function lgCash(){
   if(!r) return; Object.assign(lgData().cash, { amt: String(r[0] || '').trim(), date: String(r[1] || '').trim() }); renderAll();
 }
 // [2026.12.04] 현금 사용내역 - "현금은 현금 사용내역이 따로 관리되면 좋겠어"(요청)
-//   ledger.cash = { amt(시작 금액), date(기준 날짜), log:[{ id, date:'YYYY-MM-DD', io:'in'|'out', amt, memo }] } · 지금 현금 = 시작 금액 + 들어옴 − 나감
+//   ledger.cash = { amt(시작 금액), date(기준 날짜), log:[{ id, date:'YYYY-MM-DD', io:'in'|'out', amt, memo }] } · 지금 현금 = 시작 금액 + 입금 − 출금
 let lgCashOpen = false;
 function lgCashNow(){ const c = lgData().cash; return lgNum(c.amt) + (c.log || []).reduce((a, x) => a + (x.io === 'in' ? 1 : -1) * lgNum(x.amt), 0); }
 async function lgCashAdd(io, id){
   const c = lgData().cash, x = id ? (c.log || []).find(z => z.id === id) : null;
-  const r = await smForm(x ? '현금 내역 수정' : io === 'in' ? '현금 들어옴' : '현금 나감', [
+  const r = await smForm(x ? '현금 내역 수정' : io === 'in' ? '현금 입금' : '현금 출금', [
     { label:'날짜', type:'date', value: x ? x.date : todayStr() },
-    { label:'구분', options:['나감', '들어옴'], value: (x ? x.io : io) === 'in' ? '들어옴' : '나감' },
+    { label:'구분', options:['출금', '입금'], value: (x ? x.io : io) === 'in' ? '입금' : '출금' },
     { label:'금액', fmt:'money', value: x ? x.amt : '' },
     { label:'내용', value: x ? x.memo : '', placeholder: '예: 어머님 생신 용돈, 오빠 현금 교환' },
   ], { okText: x ? '저장' : '추가', icon:'💵' });
   if(!r || !String(r[2] || '').trim()) return;
-  const o = { date: String(r[0] || todayStr()), io: r[1] === '들어옴' ? 'in' : 'out', amt: String(r[2]).trim(), memo: String(r[3] || '').trim() };
+  const o = { date: String(r[0] || todayStr()), io: r[1] === '입금' ? 'in' : 'out', amt: String(r[2]).trim(), memo: String(r[3] || '').trim() };
   if(x) Object.assign(x, o); else (c.log = c.log || []).push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }, o));
   lgCashOpen = true; renderAll();
 }
 async function lgCashDel(id){
   const c = lgData().cash, x = (c.log || []).find(z => z.id === id); if(!x) return;
-  if(!(await smConfirm('이 현금 내역을 삭제할까요?', `${x.date.replace(/-/g, '.')} · ${x.io === 'in' ? '들어옴' : '나감'} ${lgWon(lgNum(x.amt))}원${x.memo ? ' · ' + x.memo : ''}`, { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  if(!(await smConfirm('이 현금 내역을 삭제할까요?', `${x.date.replace(/-/g, '.')} · ${x.io === 'in' ? '입금' : '출금'} ${lgWon(lgNum(x.amt))}원${x.memo ? ' · ' + x.memo : ''}`, { tone:'danger', icon:'!', okText:'삭제' }))) return;
   c.log = c.log.filter(z => z.id !== id); renderAll();
 }
 function lgCashHtml(){
@@ -14985,13 +14985,13 @@ function lgCashHtml(){
   const c = lgData().cash, log = (c.log || []).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
   let bal = lgNum(c.amt);
   const rows = log.map(x => { bal += (x.io === 'in' ? 1 : -1) * lgNum(x.amt); return `<tr>
-      <td>${x.date.replace(/-/g, '.')}</td><td><span class="lg-tag ${x.io === 'in' ? 'on' : ''}">${x.io === 'in' ? '들어옴' : '나감'}</span></td>
+      <td>${x.date.replace(/-/g, '.')}</td><td><span class="lg-tag ${x.io === 'in' ? 'on' : ''}">${x.io === 'in' ? '입금' : '출금'}</span></td>
       <td class="${x.io === 'in' ? '' : 'lg-out'}">${x.io === 'in' ? '+' : '−'}${lgWon(lgNum(x.amt))}</td><td class="lg-cmemo">${taxjEsc(x.memo || '') || '<span class="cl-na">-</span>'}</td><td><b>${lgWon(bal)}</b></td>
       <td><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgCashAdd('', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgCashDel('${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td></tr>`; }).reverse().join('');
   return `<div class="lg-sec lg-cashbox">
     <div class="lg-sec-h"><b>💵 현금 사용내역</b><span class="lg-sum">지금 ${lgWon(lgCashNow())}원</span><span class="lg-cnt">시작 ${lgWon(lgNum(c.amt))}원${c.date ? ' (' + taxjEsc(c.date) + ')' : ''} <button class="btn ghost xs" onclick="lgCash()">시작 금액</button></span>
-      <button class="att-add" onclick="lgCashAdd('in')">＋ 들어옴</button><button class="att-add" style="margin-left:0;" onclick="lgCashAdd('out')">＋ 나감</button><button class="icon-btn" onclick="lgCashOpen=false; renderLedger();" title="닫기" aria-label="닫기">✕</button></div>
-    ${log.length ? `<table class="cl-table lg-ctbl"><thead><tr><th>날짜</th><th>구분</th><th>금액</th><th>내용</th><th>잔액</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="lg-empty">아직 현금 내역이 없어요. ＋ 들어옴 / ＋ 나감으로 적어 주세요.</div>'}
+      <button class="att-add" onclick="lgCashAdd('in')">＋ 입금</button><button class="att-add" style="margin-left:0;" onclick="lgCashAdd('out')">＋ 출금</button><button class="icon-btn" onclick="lgCashOpen=false; renderLedger();" title="닫기" aria-label="닫기">✕</button></div>
+    ${log.length ? `<table class="cl-table lg-ctbl"><thead><tr><th>날짜</th><th>구분</th><th>금액</th><th>내용</th><th>잔액</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="lg-empty">아직 현금 내역이 없어요. ＋ 입금 / ＋ 출금으로 적어 주세요.</div>'}
   </div>`;
 }
 async function lgMemo(){
@@ -15066,17 +15066,26 @@ function lgImportPick(){
 }
 async function lgImport(d){
   const L = lgData(), yms = Object.keys(d.months).sort();
+  const cl = (d.cash && d.cash.log) || [], have = new Set((L.cash.log || []).map(x => x.id)), cnew = cl.filter(x => x && x.id && !have.has(x.id));   // [2026.12.04] 현금 사용내역도 가져옴(같은 번호는 건너뜀)
+  // 시작 금액 바꾸기: 지금 내역이 없거나, 지금 시작 금액 = 파일 내역의 마지막 잔액이고 지금 내역이 모두 그 뒤 날짜일 때만(잔액이 두 번 세지지 않게)
+  const cEnd = d.cash ? lgNum(d.cash.amt) + cl.reduce((a, x) => a + (x.io === 'in' ? 1 : -1) * lgNum(x.amt), 0) : 0, cLast = cl.map(x => x.date).sort().pop() || '';
+  const cRebase = !!(cnew.length && d.cash.amt && (!(L.cash.log || []).length || (lgNum(L.cash.amt) === cEnd && (L.cash.log || []).every(x => x.date > cLast))));
   const fresh = yms.filter(k => !L.months[k]), imgs = (d.images || []).filter(im => { const mo = L.months[im.ym] || d.months[im.ym]; return !((mo && mo.files) || []).some(f => f.name === im.name); });
-  if(!fresh.length && !imgs.length){ smAlert('새로 가져올 게 없어요', `파일의 ${yms.length}개월이 이미 모두 들어 있어요.`); return; }
-  const msg = [`${yms[0].replace('-', '.')} ~ ${yms[yms.length - 1].replace('-', '.')} 중 ${fresh.length}개월을 새로 넣어요.`];
+  if(!fresh.length && !imgs.length && !cnew.length){ smAlert('새로 가져올 게 없어요', '파일 내용이 이미 모두 들어 있어요.'); return; }
+  const msg = [];
+  if(yms.length) msg.push(`${yms[0].replace('-', '.')} ~ ${yms[yms.length - 1].replace('-', '.')} 중 ${fresh.length}개월을 새로 넣어요.`);
+  if(cnew.length) msg.push(`현금 사용내역 ${cnew.length}건을 넣어요.${cRebase ? ` 시작 금액은 ${lgWon(lgNum(d.cash.amt))}원(${d.cash.date || ''})으로 바뀌어요.` : ' 지금 시작 금액·내역과 이어지지 않아서 시작 금액은 그대로 둬요(잔액을 확인해 주세요).'}`);
   if(yms.length > fresh.length) msg.push(`이미 있는 ${yms.length - fresh.length}개월은 건드리지 않아요.`);
   if(imgs.length) msg.push(`사진 ${imgs.length}장은 내 드라이브(SM_첨부파일)에 올려 그 달 첨부로 붙여요.`);
   if(!(await smConfirm('예전 가계부를 가져올까요?', msg.join('\n'), { okText:'가져오기', icon:'⤓' }))) return;
   fresh.forEach(k => { const m = d.months[k]; L.months[k] = { rows: (m.rows || []).map(r => Object.assign({ done:false, files:[] }, r)), memo: m.memo || '', src: m.src || '', files: [] }; });
-  if(!(L.cash && L.cash.amt) && d.cash) L.cash = d.cash;
+  if(cnew.length){ if(cRebase){ L.cash.amt = d.cash.amt; L.cash.date = d.cash.date || ''; } L.cash.log = (L.cash.log || []).concat(cnew.map(x => Object.assign({}, x))); }
+  else if(!(L.cash && L.cash.amt) && d.cash && !cl.length) L.cash = d.cash;
   if(!L.yearly.length && d.yearly) L.yearly = d.yearly;
-  if(fresh.length){ lgYm = yms[yms.length - 1]; renderAll(); }
-  if(!imgs.length) { smToast(`${fresh.length}개월을 가져왔어요.`); return; }
+  if(fresh.length){ lgYm = yms[yms.length - 1]; }
+  if(cnew.length) lgCashOpen = true;
+  if(fresh.length || cnew.length) renderAll();
+  if(!imgs.length) { smToast([fresh.length ? `${fresh.length}개월` : '', cnew.length ? `현금 내역 ${cnew.length}건` : ''].filter(Boolean).join(' · ') + '을 가져왔어요.'); return; }
   if(!smUploadReady()){ smToast('가계부는 넣었어요. 사진은 Google 연결 뒤 가져오기를 한 번 더 누르면 올라가요.'); return; }
   window.smUploadingN = (window.smUploadingN || 0) + 1; let ok = 0;
   try{
@@ -15222,7 +15231,7 @@ function lgYearHtml(){
   return `<details class="lg-year" ${lgYearOpen ? 'open' : ''} ontoggle="lgYearOpen = this.open">
     <summary>📊 ${y}년 수입·지출 현황 <em>(${has.length}개월)</em></summary>
     <div class="table-scroll"><table class="cl-table lg-ytbl"><thead><tr><th></th>${ms.map((k, i) => `<th class="${k === lgYm ? 'now' : ''}" onclick="lgYm='${k}'; renderLedger();" title="${i + 1}월로 이동">${i + 1}월</th>`).join('')}<th>합계</th></tr></thead>
-    <tbody>${line('급여', 'sal')}${line('부대수입', 'side')}${line('기타 수입', 'etc')}${line('수입 합계', 'inc')}${line('지출', 'out')}${line('수입−지출', 'left')}<tr class="lg-ysp-h"><th colspan="14">특수거래 <em>(빌려준 돈·받은 돈·보증금·큰 가족 간 이체 등 - 위 수입·지출에는 안 넣음)</em></th></tr>${line('들어옴', 'spIn')}${line('나감', 'spOut')}</tbody></table></div>
+    <tbody>${line('급여', 'sal')}${line('부대수입', 'side')}${line('기타 수입', 'etc')}${line('수입 합계', 'inc')}${line('지출', 'out')}${line('수입−지출', 'left')}<tr class="lg-ysp-h"><th colspan="14">특수거래 <em>(빌려준 돈·받은 돈·보증금·큰 가족 간 이체 등 - 위 수입·지출에는 안 넣음)</em></th></tr>${line('입금', 'spIn')}${line('출금', 'spOut')}</tbody></table></div>
     <div class="lg-ynote">적금 칸과 저축·예금으로 옮긴 돈(적금·청약·예금·모임통장·증권계좌·만기·해지 등)은 빼고 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요.</div></details>`;
 }
 function renderLedger(){
