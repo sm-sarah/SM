@@ -1077,6 +1077,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .acc-site a:hover{ color:var(--primary-dark); text-decoration:underline; }
   .acc-secret{ font-family:ui-monospace,Consolas,monospace; letter-spacing:.02em; }
   .acc-cell{ display:inline-flex; align-items:center; gap:6px; }
+  /* [2026.12.04] "ID가 길면 제목행이 틀어짐 - 잘라서 보여줘도 됨(복사 있음)"(요청) - 긴 ID는 …로 줄이고 마우스를 올리면 전체 */
+  .acc-secret.acc-id{ display:inline-block; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; vertical-align:middle; }
   .acc-memo{ font-size:12.5px; color:var(--muted); white-space:pre-wrap; word-break:break-word; }
   .wl-mcal-more{ font-size:10.5px; font-weight:700; color:var(--primary-dark); padding:0 5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   @media (max-width:1300px){
@@ -16635,7 +16637,7 @@ function renderAccounts(){
   const row = a => `
           <tr>
             <td class="acc-site">${escapeAttr(a.site || '-')}</td>
-            <td><span class="acc-cell"><span class="acc-secret">${a.user ? escapeAttr(a.user) : '<span style="color:#d4c6cd;">-</span>'}</span>${a.user ? cp(a, 'user') : ''}</span></td>
+            <td><span class="acc-cell"><span class="acc-secret acc-id"${a.user ? ` title="${escapeAttr(a.user)}"` : ''}>${a.user ? escapeAttr(a.user) : '<span style="color:#d4c6cd;">-</span>'}</span>${a.user ? cp(a, 'user') : ''}</span></td>
             <td><span class="acc-cell">${a.pw ? `<span class="acc-secret">${accountShown.has(a.id) ? escapeAttr(a.pw) : '••••••••'}</span><button type="button" class="sm-kcopy" onclick="accToggle(${a.id})" title="${accountShown.has(a.id) ? '숨기기' : '보기'}" aria-label="보기">${eye(accountShown.has(a.id))}</button>${cp(a, 'pw')}` : '<span style="color:#d4c6cd;">-</span>'}</span></td>
             <td>${a.url ? `<a class="icon-btn" href="${escapeAttr(accHref(a.url))}" target="_blank" rel="noopener noreferrer" title="${escapeAttr(a.url)}" aria-label="사이트 열기" style="color:var(--primary-dark); display:inline-flex;">${ICON_LINK}</a>` : ''}</td>
             <td><div class="acc-memo">${escapeAttr(a.memo || '')}</div></td>
