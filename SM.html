@@ -12812,10 +12812,13 @@ function innerTeamHtml(docs){
   if(String(ti.webUrl || '').trim()) rows.push(['웹주소', innerLink(ti.webUrl)]);
   if(String(ti.note || '').trim()) rows.push(['메모', taxjEsc(ti.note)]);
   const members = (ci.team || []).filter(p => p && p.person && (p.items || []).length);
-  return `<div style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch; justify-content:center;">
+  // [2026.12.04] "배치가 이상해"(요청) - 위 카드 두 장과 팀원별 정보를 한 묶음으로 가운데 정렬(팀원별 정보 왼쪽 끝을 위 카드 왼쪽 끝에 맞춤)
+  return `<div style="display:flex; justify-content:center;"><div style="width:fit-content; max-width:100%;">
+    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch;">
       ${innerProfileCard(ti.teamName || '팀명 미등록', 'TEAM PROFILE', rows, '회사웹 설정 › 팀정보에 등록된 내용이 없어요.')}
       ${innerKeysCard('팀 공용정보', ci.teamGeneral || [], '등록된 항목이 없어요.', true)}</div>
-    ${members.length ? `<div style="font-weight:800; margin:16px 0 8px;">팀원별 정보</div><div style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch;">${members.map(p => innerKeysCard(`${p.person}${p.title ? ' · ' + p.title : ''}`, p.items, '')).join('')}</div>` : ''}`;
+    ${members.length ? `<div style="font-weight:800; margin:16px 0 8px;">팀원별 정보</div><div style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch;">${members.map(p => innerKeysCard(`${p.person}${p.title ? ' · ' + p.title : ''}`, p.items, '')).join('')}</div>` : ''}
+  </div></div>`;
 }
 // ── 세무일정 (Tax.J getTaxScheduleForMonth와 같은 계산) ──
 const INNER_TAX_ANNUAL = [
