@@ -2026,7 +2026,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   table.cl-table tr.lg-now td{ background:rgba(236,123,166,.07); }
   table.lg-util{ margin-top:6px; } table.lg-util td, table.lg-util th{ text-align:right; } table.lg-util td:first-child, table.lg-util th:first-child{ text-align:left; }
   table.lg-util tr.lg-total td{ border-top:2px solid #f3dbe5; font-weight:700; }
-  .lg-uh{ font-style:normal; font-size:11px; font-weight:500; color:var(--muted); }   /* 공과금 표: 관리비는 전월 사용분이 당월에 청구됨을 표시 */
+  .lg-uh{ font-style:normal; font-size:11px; font-weight:500; color:var(--muted); } .lg-uh.lg-um{ font-size:9.5px; }   /* 금액 옆 (N월분)은 더 작게(요청) */   /* 공과금 표: 관리비는 전월 사용분이 당월에 청구됨을 표시 */
   .lg-plus{ color:var(--muted-soft); font-size:11px; font-weight:400; }   /* 빈 금액 = 다른 표의 빈 칸(＋)과 같은 모양 */
   .lg-empty{ padding:10px 4px; font-size:12.5px; color:#b9a9b1; }
   .lg-memo{ padding:10px 4px; font-size:13.5px; line-height:1.7; }
@@ -15165,7 +15165,7 @@ function renderLedger(){
       </div>
       <div class="lg-duo"><div class="lg-sec">
         <div class="lg-sec-h"><b>공과금</b><span class="lg-sum">${lgWon(rows.filter(r => r.util).reduce((s, r) => s + lgNum(r.amt), 0))}원</span><span class="lg-cnt">최근 6개월</span><button class="att-add" onclick="lgUtilPrint()" title="공과금 청구서 출력 (당월·3개월·6개월·연도)">🖨 청구서</button></div>
-        ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number(lgPrevYm(k).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh">${use}월분</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
+        ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number(lgPrevYm(k).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh lg-um">(${use}월분)</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
           ${ums.length > 1 ? `<tr class="lg-total"><td>합계</td>${unames.map(n => `<td>${lgWon(ums.reduce((s, [, rs]) => s + rs.filter(r => uk(r.name) === n).reduce((a, r) => a + lgNum(r.amt), 0), 0))}</td>`).join('')}<td><b>${lgWon(ums.reduce((s, [, rs]) => s + rs.reduce((a, r) => a + lgNum(r.amt), 0), 0))}</b></td></tr>` : ''}</tbody></table>`
           : '<div class="lg-empty">고정비 줄을 고칠 때 \'공과금에 넣기\'를 예로 하면 여기에 모여요.</div>'}
       </div>
