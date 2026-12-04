@@ -1926,6 +1926,11 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-ci-dl dt:last-of-type, .sm-ci-dl dd:last-of-type{ border-bottom:none; }
   .sm-ci-dl a{ color:var(--primary-dark); font-weight:700; }
   .sm-ci-keys{ overflow:hidden; }
+  /* [2026.12.04] 내부 › 팀정보 카드 격자 - 카드 끝선·간격을 맞춤(요청 "삐뚤삐뚤") */
+  .sm-team-grid{ display:grid; grid-template-columns:auto minmax(0,1fr); gap:14px; max-width:1180px; margin:0 auto; align-items:stretch; }
+  .sm-team-grid > .sm-ci-side, .sm-team-grid > .sm-ci-keys{ min-width:0 !important; max-width:none !important; width:auto; }
+  .sm-team-sub{ grid-column:1 / -1; font-weight:800; margin:6px 0 -4px; }
+  @media (max-width:820px){ .sm-team-grid{ grid-template-columns:minmax(0,1fr); } }
   .sm-ci-keys.doc{ padding:20px 20px 12px; display:flex; flex-direction:column; }
   .sm-ci-keys.doc > .sm-ci-krow{ flex:1 1 auto; max-height:72px; }   /* [2026.12.03] "옆 카드보다 줄이 적어 아래가 텅 빔 - 균형"(요청) - 같은 높이로 늘어난 카드 안에서 줄 간격을 고르게 나눠 아래 빈 덩어리가 안 생기게(줄당 최대 72px) */
   .sm-ci-keys.doc .sm-ci-khead{ display:flex; align-items:baseline; gap:8px; padding-bottom:10px; margin:0 0 4px; border-bottom:1px solid var(--border); }
@@ -1936,7 +1941,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-ci-krow{ display:grid; grid-template-columns:120px minmax(0,1fr); align-items:stretch; border-bottom:1px dashed var(--border); }
   .sm-ci-krow:last-child{ border-bottom:none; }
   .sm-ci-klabel{ background:#fbf1f6; border-right:1px solid #f0d9e4; padding:9px 10px 9px 14px; color:#a8406b; font-weight:800; font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; display:flex; align-items:center; }
-  .sm-ci-kline{ display:flex; align-items:center; gap:10px; min-width:0; padding:8px 4px 8px 12px; white-space:nowrap; font-size:13px; font-weight:600; color:var(--text); }
+  .sm-ci-kline{ display:flex; align-items:center; gap:10px; min-width:0; padding:8px 14px 8px 12px; white-space:nowrap; font-size:13px; font-weight:600; color:var(--text); }
   .sm-ci-kpair{ display:inline-flex; align-items:center; gap:4px; min-width:0; flex:0 1 auto; }
   .sm-ci-kpair .k{ font-size:10.5px; font-weight:800; color:var(--muted); flex:none; }
   .sm-ci-kpair .v{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -12862,12 +12867,13 @@ function innerTeamHtml(docs){
   if(String(ti.note || '').trim()) rows.push(['메모', taxjEsc(ti.note)]);
   const members = (ci.team || []).filter(p => p && p.person && (p.items || []).length);
   // [2026.12.04] "배치가 이상해"(요청) - 위 카드 두 장과 팀원별 정보를 한 묶음으로 가운데 정렬(팀원별 정보 왼쪽 끝을 위 카드 왼쪽 끝에 맞춤)
-  return `<div style="display:flex; justify-content:center;"><div style="width:fit-content; max-width:100%;">
-    <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch;">
+  // [2026.12.04] "네모박스 배열이 삐뚤삐뚤 - 균형 있게"(요청) - 한 격자(2칸)에 위 카드 두 장과 팀원 카드를 같이 넣어 왼쪽·오른쪽 끝과 칸 사이 간격을 맞춤
+  //   왼쪽 칸 = 내용 길이만큼(프로필 카드·왼쪽 팀원 카드 중 넓은 쪽), 오른쪽 칸 = 남는 너비
+  return `<div class="sm-team-grid">
       ${innerProfileCard(ti.teamName || '팀명 미등록', 'TEAM PROFILE', rows, '회사웹 설정 › 팀정보에 등록된 내용이 없어요.')}
-      ${innerKeysCard('팀 공용정보', ci.teamGeneral || [], '등록된 항목이 없어요.', true)}</div>
-    ${members.length ? `<div style="font-weight:800; margin:16px 0 8px;">팀원별 정보</div><div style="display:flex; gap:12px; flex-wrap:wrap; align-items:stretch;">${members.map(p => innerKeysCard(`${p.person}${p.title ? ' · ' + p.title : ''}`, p.items, '')).join('')}</div>` : ''}
-  </div></div>`;
+      ${innerKeysCard('팀 공용정보', ci.teamGeneral || [], '등록된 항목이 없어요.', true)}
+    ${members.length ? `<div class="sm-team-sub">팀원별 정보</div>${members.map(p => innerKeysCard(`${p.person}${p.title ? ' · ' + p.title : ''}`, p.items, '')).join('')}` : ''}
+  </div>`;
 }
 // ── 세무일정 (Tax.J getTaxScheduleForMonth와 같은 계산) ──
 const INNER_TAX_ANNUAL = [
