@@ -2038,6 +2038,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-head:has(> span:only-child){ justify-content:flex-end; }
   #tab-ledger table.lg-tbl tr.lg-grp td{ background:#fdf6f9; text-align:left !important; padding:6px 12px; font-size:12.5px; border-top:1px solid #f3dbe5; }
   #tab-ledger table.lg-tbl tr.lg-grp b{ color:var(--primary-dark); margin-right:8px; } #tab-ledger table.lg-tbl tr.lg-grp span{ font-weight:700; margin-right:8px; } #tab-ledger table.lg-tbl tr.lg-grp em{ font-style:normal; color:var(--muted); font-size:11.5px; }
+  .sm-sync-warn{ margin:0 0 10px; padding:8px 12px; border-radius:10px; background:#fff6e5; color:#8a6d1e; font-size:12.5px; font-weight:600; }
+  tr.pay-half-sep td{ text-align:left !important; font-weight:800; background:#fdf6f9; padding:10px 14px !important; border-top:2px solid #f3dbe5; }   /* [2026.12.04] 원천세 신고현황: 반기 거래처 구분 줄 */
   .lg-mpick{ cursor:pointer; border-radius:8px; padding:2px 6px; } .lg-mpick:hover{ background:#fbe7ef; color:var(--primary-dark); }
   .lg-mpop{ padding:10px; width:228px; } .lg-mpop-h{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; } .lg-mpop-h button{ border:none; background:none; cursor:pointer; color:var(--muted); font-size:13px; padding:2px 8px; }
   .lg-mpop-g{ display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; } .lg-mpop-g button{ position:relative; border:1px solid var(--border); background:#fff; border-radius:9px; padding:7px 0; font-size:12.5px; cursor:pointer; font-family:inherit; }
@@ -8139,7 +8141,18 @@ function renderClients(){
           <!-- [2026.11.02] "설명은 마우스를 올릴 때, 마지막 가져오기는 표(카드) 밖 오른쪽 아래 작은 글씨로"(요청) - 설명은 엑셀 아이콘 title로 옮김 -->
         </div>
       </div>
-      ${clientsView !== 'regular' ? renderReadonlyClientTable(clientsView === 'other' ? clientsOther : clientsTerminated, clientsView === 'terminated') : `
+      ${(() => {   // [2026.12.04] "기타거래처 회사웹에 등록된 게 연동이 안 돼, 연동 안 되는 게 있으면 안 돼"(요청) - 회사웹 자료가 받아져 있으면 기타·해지거래처는 그 자료로 바로 보여줌(보기 전용이라 저장본을 덮지 않음)
+        const live = taxjClientsList().length ? taxjLiveClientRows() : null;
+        if(clientsView === 'regular'){
+          if(!live) return '';
+          const key = c => String(c.biz || '').replace(/[^0-9]/g, '') || taxjNormName(c.name);
+          const mine = new Set(clients.filter(c => c.source).map(key)), theirs = new Set(live.reg.map(key));
+          const add = live.reg.filter(c => !mine.has(key(c))), gone = clients.filter(c => c.source && !theirs.has(key(c)));
+          return add.length || gone.length ? `<div class="sm-sync-warn">회사웹 기장거래처와 다른 곳이 있어요${add.length ? ` · 새로 생김 ${add.length}곳(${add.slice(0, 3).map(c => taxjEsc(c.name)).join(', ')}${add.length > 3 ? ' 등' : ''})` : ''}${gone.length ? ` · 회사웹에 없음 ${gone.length}곳(${gone.slice(0, 3).map(c => taxjEsc(c.name)).join(', ')}${gone.length > 3 ? ' 등' : ''})` : ''} <button class="btn ghost xs" onclick="importTaxjLiveClients()">회사웹과 맞추기</button></div>` : '';
+        }
+        return renderReadonlyClientTable(clientsView === 'other' ? (live ? live.other : clientsOther) : (live ? live.term : clientsTerminated), clientsView === 'terminated');
+      })()}
+      ${clientsView !== 'regular' ? '' : `
       <!-- [2026.11.23] 거래처 추가 입력칸은 개인거래처 › 거래처현황으로 옮김(요청 - "회사 거래처랑 섞여 있는 것 같아서") -->
       <div class="table-scroll">
       <table class="cl-table">
@@ -8771,9 +8784,9 @@ function pItStatusHtml(){
         <button class="sm-tool-ic" onclick="pAddCol('pay')" title="항목 추가" aria-label="항목 추가">${ICON_PLUS}</button>
         <button class="sm-tool-ic" onclick="pBulkCols('pay')" title="항목 일괄 변경" aria-label="항목 일괄 변경">${ICON_COLS_BULK}</button>
       </div></div>
-    ${rows.length ? `<div class="table-scroll" style="margin-top:8px;"><table style="width:100%;">${thead}<tbody>${rows.join('')}</tbody></table></div>`
+    <!-- [2026.12.04] 반기 거래처 줄도 같은 표 안에 구분 줄로 이어 붙임(칸 폭이 위아래 같게, 회사 신고현황과 같이) -->
+    ${rows.length || halfRows.length ? `<div class="table-scroll" style="margin-top:8px;"><table style="width:100%;">${thead}<tbody>${rows.length ? rows.join('') : `<tr><td colspan="${13 + ((head || '').match(/<th/g) || []).length}">${`<div class="empty">${q ? '검색 결과가 없어요.' : halfView ? `${pPerLabel('pay', per)} 귀속 반기 거래처가 없어요.` : `${pYmLabel(ym)} 귀속 신고대상이 없어요.`}</div>`}</td></tr>`}${halfRows.length ? `<tr class="pay-half-sep"><td colspan="${13 + ((head || '').match(/<th/g) || []).length}" title="반기 신고 거래처 - 이 달은 신고 없이 급여 작업만 해요(신고는 6·12월 귀속)">반기 거래처 · 이번 달 급여작업</td></tr>${halfRows.join('')}` : ''}</tbody></table></div>`
       : `<div class="empty">${q ? '검색 결과가 없어요.' : halfView ? `${pPerLabel('pay', per)} 귀속 반기 거래처가 없어요.` : `${pYmLabel(ym)} 귀속 신고대상이 없어요.`}</div>`}
-    ${halfRows.length ? `<div class="hint" style="margin-top:18px; font-weight:800; text-align:left;" title="반기 신고 거래처 - 이 달은 신고 없이 급여 작업만 해요(신고는 6·12월 귀속)">반기 거래처 · 이번 달 급여작업</div><div class="table-scroll" style="margin-top:6px;"><table style="width:100%;">${thead}<tbody>${halfRows.join('')}</tbody></table></div>` : ''}
     ${unsetN ? `<div class="hint" style="margin-top:12px; text-align:center;">신고구분 미등록 ${unsetN}곳은 여기 안 나와요 - <a href="javascript:void(0)" onclick="setPItView('overview')" style="font-weight:800; color:var(--primary-dark); text-decoration:none;">총괄</a>에서 '신고'를 눌러 매월·반기와 시작 귀속월을 등록해 주세요.</div>` : ''}
     <div class="hint" style="margin-top:10px; text-align:center;">칸을 누르면 그 달 입력 창(신고대상·지급시기·단계 날짜·급여종류·메모)이 떠요.${halfView ? ' 반기 보기는 6·12월 귀속과 같은 기록이에요.' : halfN ? ' 반기 거래처는 6·12월 귀속(또는 상반기·하반기 보기)에서 신고해요.' : ''}</div>`;
 }
@@ -11115,7 +11128,7 @@ function taxjLiveRerender(){
     if(!taxjLiveRenderPending){ taxjLiveRenderPending = true; document.addEventListener('focusout', () => { taxjLiveRenderPending = false; setTimeout(taxjLiveRerender, 50); }, { once:true }); }
     return;
   }
-  const fn = { vat: renderVat, pay: renderPay, corp: renderCorp, indiv: renderIndiv, attend: renderAttend, inner: renderInner, taxj: renderTaxjFull, ledger: renderLedger }[activeTab];   // [2026.12.04] 가계부(근태경비 연동 금액)
+  const fn = { vat: renderVat, pay: renderPay, corp: renderCorp, indiv: renderIndiv, attend: renderAttend, inner: renderInner, taxj: renderTaxjFull, ledger: renderLedger, clients: renderClients }[activeTab];   // [2026.12.04] 가계부(근태경비 연동 금액)
   if(fn) try{ fn(); }catch(e){ console.error(e); }
 }
 // 첫 화면에서 조용히 다시 연결(전에 연결한 적이 있고, 회사 로그인이 기억돼 있을 때만 - 로그인 창은 띄우지 않음)
@@ -12584,9 +12597,9 @@ function payStatusHtml(docs){
       </div>
     </div>
     <!-- [2026.11.03] 진행현황 칩 줄(신고대상~진행률)은 뺌(요청) -->
-    ${rows.length ? `<div class="table-scroll" style="margin-top:8px;"><table>${thead}<tbody>${rows.join('')}</tbody></table></div>`
-      : `<div class="empty">${q ? '검색 결과가 없어요.' : fileView ? `${new Date(yy, mm, 1).getMonth() + 1}월 신고대상이 없어요.` : `${yy}년 ${mm}월 귀속 신고대상이 없어요.`}</div>`}
-    ${halfRows.length ? `<div class="hint" style="margin-top:18px; font-weight:800;" title="반기 신고 거래처 - 이 달은 신고 없이 급여 작업만 해요(신고는 6·12월 귀속)">반기 거래처 · 이번 달 급여작업</div><div class="table-scroll" style="margin-top:6px;"><table>${thead}<tbody>${halfRows.join('')}</tbody></table></div>` : ''}`;
+    <!-- [2026.12.04] "제목행 라인이 다 동일하게"(요청) - 반기 거래처 줄을 따로 표로 그리지 않고 같은 표 안에 구분 줄을 두고 이어 붙임(칸 폭이 위아래 같게) -->
+    ${rows.length || halfRows.length ? `<div class="table-scroll" style="margin-top:8px;"><table>${thead}<tbody>${rows.length ? rows.join('') : `<tr><td colspan="${11 + payCustomCols.length}">${`<div class="empty">${q ? '검색 결과가 없어요.' : fileView ? `${new Date(yy, mm, 1).getMonth() + 1}월 신고대상이 없어요.` : `${yy}년 ${mm}월 귀속 신고대상이 없어요.`}</div>`}</td></tr>`}${halfRows.length ? `<tr class="pay-half-sep"><td colspan="${11 + payCustomCols.length}" title="반기 신고 거래처 - 이 달은 신고 없이 급여 작업만 해요(신고는 6·12월 귀속)">반기 거래처 · 이번 달 급여작업</td></tr>${halfRows.join('')}` : ''}</tbody></table></div>`
+      : `<div class="empty">${q ? '검색 결과가 없어요.' : fileView ? `${new Date(yy, mm, 1).getMonth() + 1}월 신고대상이 없어요.` : `${yy}년 ${mm}월 귀속 신고대상이 없어요.`}</div>`}`;
 }
 
 // ── 2-1. 급여현황 ── [2026.11.03] "올해 한 번이라도 급여가 있었던 거래처를 연간 표로"(요청)
