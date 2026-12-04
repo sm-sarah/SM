@@ -2031,6 +2031,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-empty{ padding:10px 4px; font-size:12.5px; color:#b9a9b1; }
   .lg-memo{ padding:10px 4px; font-size:13.5px; line-height:1.7; }
   .lg-mfiles{ padding:6px 2px 0; }
+  .lg-cashbox{ margin:0 0 16px; padding:12px 14px; border:1px solid var(--border); border-radius:14px; background:#fffafc; } .lg-cashbox .lg-sec-h .att-add:first-of-type{ margin-left:auto; }
+  #tab-ledger table.lg-ctbl{ width:100%; } #tab-ledger table.lg-ctbl td.lg-out{ color:#e2445c; } #tab-ledger table.lg-ctbl td.lg-cmemo{ white-space:normal; }
   .lg-year{ margin:0 0 14px; } .lg-year summary{ cursor:pointer; font-weight:800; font-size:14px; padding:2px 2px 8px; } .lg-year summary em{ font-style:normal; font-weight:500; font-size:12px; color:var(--muted); }
   #tab-ledger table.lg-ytbl{ width:100%; table-layout:fixed; font-size:12.5px; } #tab-ledger table.lg-ytbl td{ text-align:right; } #tab-ledger table.lg-ytbl th:first-child{ width:84px; } #tab-ledger table.lg-ytbl th:last-child{ width:112px; } #tab-ledger table.lg-ytbl :is(td,th){ padding-left:6px; padding-right:8px; }
   #tab-ledger table.lg-ytbl thead th{ cursor:pointer; } #tab-ledger table.lg-ytbl thead th:first-child, #tab-ledger table.lg-ytbl thead th:last-child{ cursor:default; } #tab-ledger table.lg-ytbl thead th.now{ background:var(--primary); color:#fff; }
@@ -14949,8 +14951,44 @@ async function lgAmt(id){
 }
 async function lgCash(){
   const c = lgData().cash;
-  const r = await smForm('현금', [{ label:'금액', fmt:'money', value: c.amt || '' }, { label:'기준 날짜', value: c.date || '', placeholder:'예: 07.21' }], { okText:'저장', icon:'✎' });
-  if(!r) return; lgData().cash = { amt: String(r[0] || '').trim(), date: String(r[1] || '').trim() }; renderAll();
+  const r = await smForm('현금 시작 금액', [{ label:'금액', fmt:'money', value: c.amt || '' }, { label:'기준 날짜', value: c.date || '', placeholder:'예: 07.21' }], { okText:'저장', icon:'✎' });
+  if(!r) return; Object.assign(lgData().cash, { amt: String(r[0] || '').trim(), date: String(r[1] || '').trim() }); renderAll();
+}
+// [2026.12.04] 현금 사용내역 - "현금은 현금 사용내역이 따로 관리되면 좋겠어"(요청)
+//   ledger.cash = { amt(시작 금액), date(기준 날짜), log:[{ id, date:'YYYY-MM-DD', io:'in'|'out', amt, memo }] } · 지금 현금 = 시작 금액 + 들어옴 − 나감
+let lgCashOpen = false;
+function lgCashNow(){ const c = lgData().cash; return lgNum(c.amt) + (c.log || []).reduce((a, x) => a + (x.io === 'in' ? 1 : -1) * lgNum(x.amt), 0); }
+async function lgCashAdd(io, id){
+  const c = lgData().cash, x = id ? (c.log || []).find(z => z.id === id) : null;
+  const r = await smForm(x ? '현금 내역 수정' : io === 'in' ? '현금 들어옴' : '현금 나감', [
+    { label:'날짜', type:'date', value: x ? x.date : todayStr() },
+    { label:'구분', options:['나감', '들어옴'], value: (x ? x.io : io) === 'in' ? '들어옴' : '나감' },
+    { label:'금액', fmt:'money', value: x ? x.amt : '' },
+    { label:'내용', value: x ? x.memo : '', placeholder: '예: 어머님 생신 용돈, 오빠 현금 교환' },
+  ], { okText: x ? '저장' : '추가', icon:'💵' });
+  if(!r || !String(r[2] || '').trim()) return;
+  const o = { date: String(r[0] || todayStr()), io: r[1] === '들어옴' ? 'in' : 'out', amt: String(r[2]).trim(), memo: String(r[3] || '').trim() };
+  if(x) Object.assign(x, o); else (c.log = c.log || []).push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5) }, o));
+  lgCashOpen = true; renderAll();
+}
+async function lgCashDel(id){
+  const c = lgData().cash, x = (c.log || []).find(z => z.id === id); if(!x) return;
+  if(!(await smConfirm('이 현금 내역을 삭제할까요?', `${x.date.replace(/-/g, '.')} · ${x.io === 'in' ? '들어옴' : '나감'} ${lgWon(lgNum(x.amt))}원${x.memo ? ' · ' + x.memo : ''}`, { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  c.log = c.log.filter(z => z.id !== id); renderAll();
+}
+function lgCashHtml(){
+  if(!lgCashOpen) return '';
+  const c = lgData().cash, log = (c.log || []).slice().sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  let bal = lgNum(c.amt);
+  const rows = log.map(x => { bal += (x.io === 'in' ? 1 : -1) * lgNum(x.amt); return `<tr>
+      <td>${x.date.replace(/-/g, '.')}</td><td><span class="lg-tag ${x.io === 'in' ? 'on' : ''}">${x.io === 'in' ? '들어옴' : '나감'}</span></td>
+      <td class="${x.io === 'in' ? '' : 'lg-out'}">${x.io === 'in' ? '+' : '−'}${lgWon(lgNum(x.amt))}</td><td class="lg-cmemo">${taxjEsc(x.memo || '') || '<span class="cl-na">-</span>'}</td><td><b>${lgWon(bal)}</b></td>
+      <td><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgCashAdd('', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgCashDel('${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td></tr>`; }).reverse().join('');
+  return `<div class="lg-sec lg-cashbox">
+    <div class="lg-sec-h"><b>💵 현금 사용내역</b><span class="lg-sum">지금 ${lgWon(lgCashNow())}원</span><span class="lg-cnt">시작 ${lgWon(lgNum(c.amt))}원${c.date ? ' (' + taxjEsc(c.date) + ')' : ''} <button class="btn ghost xs" onclick="lgCash()">시작 금액</button></span>
+      <button class="att-add" onclick="lgCashAdd('in')">＋ 들어옴</button><button class="att-add" style="margin-left:0;" onclick="lgCashAdd('out')">＋ 나감</button><button class="icon-btn" onclick="lgCashOpen=false; renderLedger();" title="닫기" aria-label="닫기">✕</button></div>
+    ${log.length ? `<table class="cl-table lg-ctbl"><thead><tr><th>날짜</th><th>구분</th><th>금액</th><th>내용</th><th>잔액</th><th></th></tr></thead><tbody>${rows}</tbody></table>` : '<div class="lg-empty">아직 현금 내역이 없어요. ＋ 들어옴 / ＋ 나감으로 적어 주세요.</div>'}
+  </div>`;
 }
 async function lgMemo(){
   const mo = lgMonth(lgYm, false);
@@ -15204,8 +15242,9 @@ function renderLedger(){
       ${lgYearHtml()}
       <div class="cl-head lg-head">
         <div class="lg-mon"><button class="icon-btn" onclick="lgGo(-1)" title="지난달" aria-label="지난달">◀</button><b>${y}년 ${m}월</b><button class="icon-btn" onclick="lgGo(1)" title="다음 달" aria-label="다음 달">▶</button>${lgYm !== curYm ? '<button class="btn ghost xs" onclick="lgGo(0)">이번 달</button>' : ''}</div>
-        <span style="display:inline-flex; align-items:center; gap:6px;"><button class="icon-btn" onclick="lgImportPick()" title="예전 가계부 가져오기" aria-label="예전 가계부 가져오기">⤓</button><button class="lg-cash" onclick="lgCash()" title="현금 고치기">💵 현금 <b>${L.cash.amt ? lgWon(lgNum(L.cash.amt)) + '원' : '-'}</b>${L.cash.date ? ` <em>(${taxjEsc(L.cash.date)})</em>` : ''}</button></span>
+        <span style="display:inline-flex; align-items:center; gap:6px;"><button class="icon-btn" onclick="lgImportPick()" title="예전 가계부 가져오기" aria-label="예전 가계부 가져오기">⤓</button><button class="lg-cash" onclick="lgCashOpen=!lgCashOpen; renderLedger();" title="현금 사용내역 보기">💵 현금 <b>${L.cash.amt || (L.cash.log || []).length ? lgWon(lgCashNow()) + '원' : '-'}</b>${(L.cash.log || []).length ? ` <em>(${(L.cash.log || []).map(x => x.date).sort().pop().slice(5).replace('-', '.')})</em>` : L.cash.date ? ` <em>(${taxjEsc(L.cash.date)})</em>` : ''}</button></span>
       </div>
+      ${lgCashHtml()}
       <div class="lg-tiles">
         <div class="lg-tile"><div class="lg-tl">수입</div><div class="lg-tn">${lgWon(inc)}<span>원</span></div></div>
         <div class="lg-tile"><div class="lg-tl">지출 <em>(고정비·경조사·지출)</em></div><div class="lg-tn">${lgWon(out)}<span>원</span></div></div>
