@@ -2016,10 +2016,11 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-sec-h b{ font-size:14.5px; } .lg-sum{ font-size:13.5px; font-weight:800; color:var(--primary-dark); } .lg-sum em{ font-style:normal; color:var(--muted); font-weight:500; font-size:12px; }
   .lg-cnt{ font-size:12px; color:var(--muted); } .lg-sec-h .att-add{ margin-left:auto; }
   #tab-ledger table.lg-tbl{ width:100%; table-layout:fixed; } #tab-ledger table.lg-tbl td{ border-top:1px solid #f5e8ee; }   /* 칸 폭을 고정해 모든 칸(수입·고정비·지출…)의 세로줄이 맞게 */
-  #tab-ledger table.lg-tbl td.lg-ck{ width:34px; padding-right:0; } #tab-ledger table.lg-tbl td.lg-name{ width:26%; font-weight:600; white-space:normal; }
-  #tab-ledger table.lg-tbl td.lg-amt{ width:14%; font-weight:700; cursor:pointer; } #tab-ledger table.lg-tbl td.lg-amt:hover{ color:var(--primary-dark); }
-  #tab-ledger table.lg-tbl td.lg-day{ width:9%; color:var(--muted); } #tab-ledger table.lg-tbl td.lg-pay{ color:var(--muted); white-space:normal; } #tab-ledger table.lg-tbl td.lg-att{ width:21%; white-space:normal; } #tab-ledger table.lg-tbl td.lg-act{ width:70px; }
+  #tab-ledger table.lg-tbl :is(td,th).lg-ck{ width:34px; padding-right:0; } #tab-ledger table.lg-tbl :is(td,th).lg-name{ width:26%; font-weight:600; white-space:normal; }
+  #tab-ledger table.lg-tbl :is(td,th).lg-amt{ width:14%; font-weight:700; cursor:pointer; } #tab-ledger table.lg-tbl td.lg-amt:hover{ color:var(--primary-dark); }
+  #tab-ledger table.lg-tbl :is(td,th).lg-day{ width:9%; color:var(--muted); } #tab-ledger table.lg-tbl :is(td,th).lg-pay{ color:var(--muted); white-space:normal; } #tab-ledger table.lg-tbl :is(td,th).lg-att{ width:21%; white-space:normal; } #tab-ledger table.lg-tbl :is(td,th).lg-act{ width:70px; }
   #tab-ledger table.lg-tbl td.lg-att .att-chip{ max-width:100%; }
+  #tab-ledger table.lg-tbl th{ font-weight:700; }   /* 제목행 글씨는 굵기만 보통 제목 굵기로 */
   table.lg-tbl tr.lg-done td.lg-name, table.lg-tbl tr.lg-done td.lg-amt{ color:#b9a9b1; text-decoration:line-through; }
   .lg-tag{ display:inline-block; margin-left:6px; padding:1px 7px; border-radius:8px; font-size:10.5px; font-weight:800; background:#f7f1f4; color:var(--muted); vertical-align:middle; }
   .lg-tag.on{ background:var(--primary); color:#fff; }
@@ -14962,10 +14963,11 @@ async function lgApplyFiles(ym, id, fv){
   }catch(e){ console.error(e); smAlert('첨부하지 못했어요', String(e && e.message || e), { tone:'danger' }); }
   finally{ window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); renderAll(); }
 }
+const LG_THEAD = `<thead><tr><th class="lg-ck"></th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-pay">결제 · 메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청)
 function lgRowsHtml(sec, rows, check){
   const cell = t => taxjEsc(t || '') || '<span class="cl-na">-</span>';
   if(!rows.length) return `<div class="lg-empty">아직 없어요.</div>`;
-  return `<table class="cl-table lg-tbl"><tbody>${rows.map(x => `<tr class="${x.done ? 'lg-done' : ''}">
+  return `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${rows.map(x => `<tr class="${x.done ? 'lg-done' : ''}">
       <td class="lg-ck">${check ? `<input type="checkbox" ${x.done ? 'checked' : ''} onchange="lgToggle('${x.id}')" title="${x.done ? '완료 취소' : '완료(나감)'}">` : ''}</td>
       <td class="lg-name">${taxjEsc(x.name)}${x.util ? '<span class="lg-tag">공과금</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
       <td class="lg-amt" onclick="lgAmt('${x.id}')" title="눌러서 금액 고치기">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">금액 입력</span>'}</td>
@@ -15070,7 +15072,7 @@ function renderLedger(){
       ${LG_SECS.map(([k, t, S]) => sec(k, t, S)).join('')}
       <div class="lg-sec">
         <div class="lg-sec-h"><b>고정비 · 연지출</b><span class="lg-sum">${lgWon(yearly.reduce((s, r) => s + lgNum(r.amt), 0))}원 <em>/ 년</em></span><button class="att-add" onclick="lgAdd('yearly')">＋ 추가</button></div>
-        ${yearly.length ? `<table class="cl-table lg-tbl"><tbody>${yearly.map(x => `<tr class="${yMon(x.day) === m ? 'lg-now' : ''}">
+        ${yearly.length ? `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${yearly.map(x => `<tr class="${yMon(x.day) === m ? 'lg-now' : ''}">
           <td class="lg-ck"></td><td class="lg-name">${taxjEsc(x.name)}${yMon(x.day) === m ? '<span class="lg-tag on">이번 달</span>' : ''}</td>
           <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day">${x.day ? '(' + taxjEsc(x.day) + ')' : ''}</td>
           <td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
