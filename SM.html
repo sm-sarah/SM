@@ -2031,6 +2031,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-empty{ padding:10px 4px; font-size:12.5px; color:#b9a9b1; }
   .lg-memo{ padding:10px 4px; font-size:13.5px; line-height:1.7; }
   .lg-mfiles{ padding:6px 2px 0; }
+  .lg-duo{ display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:0 32px; align-items:start; }   /* [2026.12.04] 공과금·메모 나란히 - "여백이 너무 커"(요청) */
+  .lg-duo table.lg-util{ width:100%; }
+  @media (max-width:1100px){ .lg-duo{ grid-template-columns:1fr; } }
   .lg-src{ margin-top:8px; font-size:12.5px; } .lg-src summary{ cursor:pointer; color:var(--muted); font-weight:700; padding:4px 2px; }
   .lg-src pre{ white-space:pre-wrap; font-family:inherit; font-size:12.5px; line-height:1.6; background:#fbf7f9; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin:6px 0 0; max-height:420px; overflow:auto; }
   @media (max-width:760px){ .lg-tiles{ grid-template-columns:repeat(2, 1fr); } table.lg-tbl td.lg-pay{ display:none; } }
@@ -15072,6 +15075,54 @@ function lgCtx(e, sec, id){
   pop.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => { ev.stopPropagation(); closeDatePopClose(); act[b.dataset.a](); });
   setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
 }
+const lgUtilKey = n => /관리비/.test(n) ? '관리비' : /가스/.test(n) ? '가스비' : /월세|임대료/.test(n) ? '월세' : /인터넷/.test(n) ? '인터넷' : /딜라이브|티비|TV/i.test(n) ? '티비' : n;
+// [2026.12.04] 공과금 청구서 출력 - "당월·3개월·6개월·연도 선택해서 출력, 관리비 청구서처럼"(요청). 이자계산 내역서와 같은 인쇄 모양(숨은 창에서 인쇄)
+async function lgUtilPrint(){
+  const L = lgData(), has = k => ((L.months[k] || {}).rows || []).some(r => r.util);
+  const years = [...new Set(Object.keys(L.months).filter(has).map(k => k.slice(0, 4)))].sort().reverse();
+  if(!years.length) return smAlert('출력할 공과금이 없어요', "고정비 줄에서 '공과금에 넣기'를 예로 해 주세요.");
+  const m = Number(lgYm.slice(5));
+  const f = await smForm('공과금 청구서 출력', [
+    { label:'기간', options:[`당월 (${m}월)`, `최근 3개월 (${Number(lgPrevYm(lgYm, 2).slice(5))}~${m}월)`, `최근 6개월 (${Number(lgPrevYm(lgYm, 5).slice(5))}~${m}월)`, '연도 전체'], value:`당월 (${m}월)` },
+    { label:'연도 (연도 전체일 때)', options: years.map(y => y + '년'), value: (years.includes(lgYm.slice(0, 4)) ? lgYm.slice(0, 4) : years[0]) + '년' },
+    { label:'제목', value:'공과금 청구서' },
+  ], { okText:'출력', icon:'🖨' });
+  if(!f) return;
+  const pick = String(f[0]), yy = String(f[1]).slice(0, 4);
+  let yms = pick.startsWith('당월') ? [lgYm] : pick.startsWith('최근 3') ? [2, 1, 0].map(i => lgPrevYm(lgYm, i)) : pick.startsWith('최근 6') ? [5, 4, 3, 2, 1, 0].map(i => lgPrevYm(lgYm, i)) : Array.from({ length:12 }, (_, i) => `${yy}-${pad2(i + 1)}`);
+  yms = yms.filter(has);
+  if(!yms.length) return smAlert('출력할 공과금이 없어요', '고른 기간에 공과금으로 표시한 줄이 없어요.');
+  const rowsOf = k => L.months[k].rows.filter(r => r.util), e = taxjEsc, ym = k => `${k.slice(0, 4)}.${k.slice(5)}`;
+  const ORDER = ['관리비', '월세', '인터넷', '티비', '가스비'];
+  const cols = [...new Set(yms.flatMap(k => rowsOf(k).map(r => lgUtilKey(r.name))))].sort((a, b) => (ORDER.indexOf(a) + 1 || 99) - (ORDER.indexOf(b) + 1 || 99));
+  const sumOf = (k, c) => rowsOf(k).filter(r => lgUtilKey(r.name) === c && r.amt !== '' && r.amt != null).reduce((a, r) => a + lgNum(r.amt), 0);
+  const cnt = (k, c) => rowsOf(k).some(r => lgUtilKey(r.name) === c && r.amt !== '' && r.amt != null);
+  const title = e(String(f[2] || '').trim() || '공과금 청구서');
+  const period = yms.length === 1 ? `${ym(yms[0])} 청구분` : `${ym(yms[0])} ~ ${ym(yms[yms.length - 1])} 청구분 (${yms.length}개월)`;
+  let body;
+  if(yms.length === 1){
+    const k = yms[0], use = Number(lgPrevYm(k).slice(5)), rs = rowsOf(k).slice().sort((a, b) => (ORDER.indexOf(lgUtilKey(a.name)) + 1 || 99) - (ORDER.indexOf(lgUtilKey(b.name)) + 1 || 99));
+    const tot = rs.reduce((a, r) => a + lgNum(r.amt), 0);
+    body = `<table><thead><tr><th class="c">항목</th><th class="c">사용기간 · 비고</th><th class="c">금액</th></tr></thead><tbody>
+      ${rs.map(r => { const c = lgUtilKey(r.name), note = c === '관리비' ? `${use}월 사용분 (전월 1일~말일)` : (/~/.test(r.pay || '') ? (r.pay.match(/[\d.]+\s*~\s*[\d.]+/) || [''])[0] : c === '가스비' ? '두 달에 한 번' : ''); return `<tr><td class="l">${e(r.name)}</td><td class="l">${e(note)}</td><td>${r.amt !== '' && r.amt != null ? lgWon(lgNum(r.amt)) : '-'}</td></tr>`; }).join('')}
+      <tr class="s"><td class="l" colspan="2">합계</td><td>${lgWon(tot)}</td></tr></tbody></table>`;
+  } else {
+    body = `<table><thead><tr><th class="c">청구월</th>${cols.map(c => `<th class="c">${e(c)}${c === '관리비' ? '<small>(전월분)</small>' : ''}</th>`).join('')}<th class="c">합계</th></tr></thead><tbody>
+      ${yms.map(k => `<tr><td class="c">${ym(k)}</td>${cols.map(c => `<td>${cnt(k, c) ? lgWon(sumOf(k, c)) : '-'}</td>`).join('')}<td><b>${lgWon(cols.reduce((a, c) => a + sumOf(k, c), 0))}</b></td></tr>`).join('')}
+      <tr class="s"><td class="c">합계</td>${cols.map(c => `<td>${lgWon(yms.reduce((a, k) => a + sumOf(k, c), 0))}</td>`).join('')}<td>${lgWon(yms.reduce((a, k) => a + cols.reduce((b, c) => b + sumOf(k, c), 0), 0))}</td></tr></tbody></table>`;
+  }
+  const html = `<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>${title}</title><style>
+    @page{ size:A4; margin:18mm 16mm; } *{ box-sizing:border-box; } body{ font-family:'Pretendard','Malgun Gothic',sans-serif; color:#111; font-size:12.5px; margin:0; }
+    h1{ text-align:center; font-size:20px; font-weight:600; letter-spacing:.12em; margin:0 auto 14px; padding-bottom:8px; width:fit-content; border-bottom:2px double #333; }
+    .per{ text-align:center; font-size:13px; margin:0 0 14px; } .unit{ text-align:right; font-size:10.5px; color:#444; margin:0 0 4px; }
+    table{ width:100%; border-collapse:collapse; margin-bottom:12px; } th, td{ border:1px solid #888; padding:8px 10px; vertical-align:middle; }
+    th{ background:#f2f2f2; font-weight:700; white-space:nowrap; } th small{ display:block; font-size:10.5px; font-weight:600; color:#555; margin-top:2px; }
+    td{ text-align:right; } td.l{ text-align:left; } td.c, th.c{ text-align:center; } tr.s td{ font-weight:800; font-size:13.5px; background:#fafafa; }
+    .note{ font-size:11px; color:#444; text-align:right; }
+  </style></head><body><h1>${title}</h1><div class="per">${period}</div><div class="unit">(단위: 원)</div>${body}
+    ${cols.includes('관리비') ? '<div class="note">※ 관리비는 전월 사용분이 당월에 청구돼요.</div>' : ''}</body></html>`;
+  calcPrintHtml(html);
+}
 function renderLedger(){
   const el = document.getElementById('tab-ledger'); if(!el) return;
   const L = lgData(), mo = lgMonth(lgYm, false), rows = mo.rows || [], m = Number(lgYm.slice(5)), y = lgYm.slice(0, 4);
@@ -15087,7 +15138,7 @@ function renderLedger(){
   // 공과금: 공과금으로 표시한 고정비 줄 - 이 달까지 최근 6개월
   const ums = []; for(let i = 5; i >= 0; i--){ const k = lgPrevYm(lgYm, i), mm = L.months[k] || (k === lgYm ? mo : null); if(mm && (mm.rows || []).some(r => r.util)) ums.push([k, mm.rows.filter(r => r.util)]); }
   // 달마다 이름이 조금씩 달라도(도시가스·가스요금·가스비, 관리비(10월분) 등) 같은 칸으로 모음
-  const uk = n => /관리비/.test(n) ? '관리비' : /가스/.test(n) ? '가스비' : /월세|임대료/.test(n) ? '월세' : /인터넷/.test(n) ? '인터넷' : /딜라이브|티비|TV/i.test(n) ? '티비' : n;
+  const uk = lgUtilKey;
   const unames = [...new Set(ums.flatMap(([, rs]) => rs.map(r => uk(r.name))))];
   const yearly = L.yearly.slice().sort((a, b) => (parseFloat(a.day) || 99) - (parseFloat(b.day) || 99));
   const yMon = d => parseInt(String(d || '').split(/[.\-/]/)[0], 10);
@@ -15112,8 +15163,8 @@ function renderLedger(){
           <td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
           <td class="lg-act"><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgEdit('yearly', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgDel('yearly', '${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td></tr>`).join('')}</tbody></table>` : '<div class="lg-empty">아직 없어요.</div>'}
       </div>
-      <div class="lg-sec">
-        <div class="lg-sec-h"><b>공과금</b><span class="lg-sum">${lgWon(rows.filter(r => r.util).reduce((s, r) => s + lgNum(r.amt), 0))}원</span><span class="lg-cnt">고정비에서 '공과금'으로 표시한 줄 · 최근 6개월</span></div>
+      <div class="lg-duo"><div class="lg-sec">
+        <div class="lg-sec-h"><b>공과금</b><span class="lg-sum">${lgWon(rows.filter(r => r.util).reduce((s, r) => s + lgNum(r.amt), 0))}원</span><span class="lg-cnt">최근 6개월</span><button class="att-add" onclick="lgUtilPrint()" title="공과금 청구서 출력 (당월·3개월·6개월·연도)">🖨 청구서</button></div>
         ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number(lgPrevYm(k).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh">${use}월분</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
           ${ums.length > 1 ? `<tr class="lg-total"><td>합계</td>${unames.map(n => `<td>${lgWon(ums.reduce((s, [, rs]) => s + rs.filter(r => uk(r.name) === n).reduce((a, r) => a + lgNum(r.amt), 0), 0))}</td>`).join('')}<td><b>${lgWon(ums.reduce((s, [, rs]) => s + rs.reduce((a, r) => a + lgNum(r.amt), 0), 0))}</b></td></tr>` : ''}</tbody></table>`
           : '<div class="lg-empty">고정비 줄을 고칠 때 \'공과금에 넣기\'를 예로 하면 여기에 모여요.</div>'}
@@ -15123,7 +15174,7 @@ function renderLedger(){
         ${mo.memo ? `<div class="lg-memo">${taxjEsc(mo.memo).replace(/\n/g, '<br>')}</div>` : '<div class="lg-empty">이 달 메모가 없어요.</div>'}
         ${(mo.files || []).length ? `<div class="att-list lg-mfiles">${smFilesHtml(mo.files, f => `lgRemoveMonthFile('${f.id}')`)}</div>` : ''}
         ${mo.src ? `<details class="lg-src"><summary>원문 보기 (예전 가계부 파일에서 가져온 그대로)</summary><pre>${taxjEsc(mo.src)}</pre></details>` : ''}
-      </div>
+      </div></div>
     </div>`;
 }
 
