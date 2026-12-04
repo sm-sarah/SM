@@ -2033,6 +2033,13 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-empty{ padding:10px 4px; font-size:12.5px; color:#b9a9b1; }
   .lg-memo{ padding:10px 4px; font-size:13.5px; line-height:1.7; }
   .lg-mfiles{ padding:6px 2px 0; }
+  #tab-ledger table.lg-tbl tbody tr{ cursor:grab; } #tab-ledger table.lg-tbl tr.lg-dropb td{ box-shadow:inset 0 2px 0 var(--primary); } #tab-ledger table.lg-tbl tr.lg-dropa td{ box-shadow:inset 0 -2px 0 var(--primary); }   /* 줄 끌어 옮기기 */
+  .lg-mpick{ cursor:pointer; border-radius:8px; padding:2px 6px; } .lg-mpick:hover{ background:#fbe7ef; color:var(--primary-dark); }
+  .lg-mpop{ padding:10px; width:228px; } .lg-mpop-h{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; } .lg-mpop-h button{ border:none; background:none; cursor:pointer; color:var(--muted); font-size:13px; padding:2px 8px; }
+  .lg-mpop-g{ display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; } .lg-mpop-g button{ position:relative; border:1px solid var(--border); background:#fff; border-radius:9px; padding:7px 0; font-size:12.5px; cursor:pointer; font-family:inherit; }
+  .lg-mpop-g button:hover{ border-color:var(--primary); } .lg-mpop-g button.on{ background:var(--primary); border-color:var(--primary); color:#fff; font-weight:800; }
+  .lg-mpop-g button i{ position:absolute; top:4px; right:5px; width:4px; height:4px; border-radius:50%; background:var(--primary); } .lg-mpop-g button.on i{ background:#fff; }
+  .lg-head + .lg-year, .lg-cashbox + .lg-year{ margin-top:4px; }
   .lg-cashbox{ margin:0 0 16px; padding:12px 14px; border:1px solid var(--border); border-radius:14px; background:#fffafc; } .lg-cashbox .lg-sec-h .att-add:first-of-type{ margin-left:auto; }
   #tab-ledger table.lg-ctbl{ width:100%; } #tab-ledger table.lg-ctbl td.lg-out{ color:#e2445c; } #tab-ledger table.lg-ctbl td.lg-cmemo{ white-space:normal; }
   .lg-year{ margin:0 0 14px; } .lg-year summary{ cursor:pointer; font-weight:800; font-size:14px; padding:2px 2px 8px; } .lg-year summary em{ font-style:normal; font-weight:500; font-size:12px; color:var(--muted); }
@@ -14925,7 +14932,7 @@ async function lgAdd(sec){
   if(!r || !String(r[0] || '').trim()) return;
   const { o, files } = lgRead(sec, r), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   if(sec === 'yearly') lgData().yearly.push(Object.assign({ id }, o));
-  else lgMonth(lgYm, true).rows.push(Object.assign({ id, key:id, sec, done:false, files:[] }, o));
+  else { const mo = lgMonth(lgYm, true), same = mo.rows.filter(r => r.sec === sec); mo.rows.push(Object.assign({ id, key:id, sec, done:false, files:[] }, same.some(r => r.ord != null) ? { ord: same.length } : {}, o)); }
   renderAll();
   if(files) lgApplyFiles(lgYm, id, files);
 }
@@ -15019,7 +15026,7 @@ const LG_THEAD = `<thead><tr><th class="lg-ck"></th><th class="lg-name">항목</
 function lgRowsHtml(sec, rows, check){
   const cell = t => taxjEsc(t || '') || '<span class="cl-na">-</span>';
   if(!rows.length) return `<div class="lg-empty">아직 없어요.</div>`;
-  return `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${rows.map(x => `<tr class="${x.done ? 'lg-done' : ''}" oncontextmenu="lgCtx(event, '${sec}', '${x.id}')">
+  return `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${rows.map(x => `<tr class="${x.done ? 'lg-done' : ''}" oncontextmenu="lgCtx(event, '${sec}', '${x.id}')" draggable="true" ondragstart="lgDragS(event, '${sec}', '${x.id}')" ondragover="lgDragO(event, '${sec}')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDrop(event, '${sec}', '${x.id}')" ondragend="lgDragId=null">
       <td class="lg-ck">${check ? `<input type="checkbox" ${x.done ? 'checked' : ''} onchange="lgToggle('${x.id}')" title="${x.done ? '완료 취소' : '완료(나감)'}">` : ''}</td>
       <td class="lg-name">${taxjEsc(x.name)}${x.auto ? `<span class="lg-tag on" title="근태경비 › 경비정산 ${Number(lgPrevYm(lgYm).slice(5))}월분에서 자동으로 가져온 금액 (직접 고치면 그 금액으로 고정)">근태경비</span>` : ''}${x.util ? '<span class="lg-tag">공과금</span>' : ''}${sec !== 'save' && lgIsSpecial(x) ? '<span class="lg-tag sp" title="특수거래 - 연간 수입·지출에서 따로 표시">특수</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
       <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="lg-plus">＋</span>'}</td>
@@ -15216,23 +15223,58 @@ function lgYearHtml(){
   const SAVE = /적금|청약|도약|예금|세이프박스|모임통장|증권계좌|하나통장|토스통장|만기|해지|통장\s*입금|통장에\s*입금/, SAL = /(급여|월급|상여|성과급)(\s*\(.*\))?$/;   // 이름이 급여·상여로 끝나는 줄만(예: '이태원 급여·간이 신고 수수료'는 기타 수입)
   const pure = r => !SAVE.test(r.name || '') && !lgIsSpecial(r);
   const calc = k => { const m = L.months[k]; if(!m) return null; const r = (m.rows || []).filter(pure), sm = l => l.reduce((a, x) => a + lgNum(x.amt), 0);
-    const sp = (m.rows || []).filter(x => !SAVE.test(x.name || '') && lgIsSpecial(x)), spIn = sm(sp.filter(x => x.sec === 'income')), spOut = sm(sp.filter(x => ['fixed', 'event', 'spend'].includes(x.sec)));
+    const sp = (m.rows || []).filter(x => !SAVE.test(x.name || '') && lgIsSpecial(x)), spInL = sp.filter(x => x.sec === 'income'), spOutL = sp.filter(x => ['fixed', 'event', 'spend'].includes(x.sec)), spIn = sm(spInL), spOut = sm(spOutL);
     // 식대·경비는 쓴 만큼 돌려받는 경비청구라 수입이 아님 → 수입에서 빼고 지출에서도 그만큼 뺌(카드값에 이미 들어 있어서). 네이버포인트는 부대수입(요청 2026.12.04)
     const inc = r.filter(x => x.sec === 'income'), REIM = /^(식대|경비)$/, SIDE = /네이버\s*포인트/;
     const reim = sm(inc.filter(x => REIM.test(x.name || ''))), side = sm(inc.filter(x => SIDE.test(x.name || '')));
     const sal = sm(inc.filter(x => SAL.test(x.name || ''))), etc = sm(inc.filter(x => !SAL.test(x.name || '') && !REIM.test(x.name || '') && !SIDE.test(x.name || '')));
-    const out = sm(r.filter(x => ['fixed', 'event', 'spend'].includes(x.sec))) - reim;
-    return { sal, side, etc, inc: sal + side + etc, out, left: sal + side + etc - out, spIn, spOut }; };
+    const outL = r.filter(x => ['fixed', 'event', 'spend'].includes(x.sec)), out = sm(outL) - reim;
+    // [2026.12.04] 칸에 마우스를 올리면 무엇이 들어갔는지 팝업(요청) - 항목 이름·금액 목록
+    const tip = (l, more) => { const v = l.filter(x => lgNum(x.amt)).sort((a, b) => lgNum(b.amt) - lgNum(a.amt)); if(!v.length && !more) return '';
+      return v.slice(0, 15).map(x => `${x.name}  ${lgWon(lgNum(x.amt))}`).join('\n') + (v.length > 15 ? `\n… 외 ${v.length - 15}건` : '') + (more ? '\n' + more : ''); };
+    const salL = inc.filter(x => SAL.test(x.name || '')), sideL = inc.filter(x => SIDE.test(x.name || '')), etcL = inc.filter(x => !SAL.test(x.name || '') && !REIM.test(x.name || '') && !SIDE.test(x.name || ''));
+    const tips = { sal: tip(salL), side: tip(sideL), etc: tip(etcL), inc: tip(salL.concat(sideL, etcL)), out: tip(outL, reim ? `(경비청구로 돌려받은 식대·경비 −${lgWon(reim)})` : ''), left: `수입 ${lgWon(sal + side + etc)} − 지출 ${lgWon(out)}`, spIn: tip(spInL), spOut: tip(spOutL) };
+    return { sal, side, etc, inc: sal + side + etc, out, left: sal + side + etc - out, spIn, spOut, tips }; };
   const c = ms.map(calc), has = c.filter(Boolean);
   if(!has.length) return '';
   const tot = k => has.reduce((a, x) => a + x[k], 0);
-  const cell = (x, k) => x ? `<td class="${k === 'left' && x[k] < 0 ? 'neg' : ''}">${lgWon(x[k])}</td>` : '<td><span class="cl-na">-</span></td>';
+  const cell = (x, k) => x ? `<td class="${k === 'left' && x[k] < 0 ? 'neg' : ''}"${x.tips[k] ? ` title="${taxjEsc(x.tips[k])}"` : ''}>${lgWon(x[k])}</td>` : '<td><span class="cl-na">-</span></td>';
   const line = (lab, k) => `<tr><th style="white-space:nowrap;">${lab}</th>${c.map(x => cell(x, k)).join('')}<td class="tot ${k === 'left' && tot(k) < 0 ? 'neg' : ''}">${lgWon(tot(k))}</td></tr>`;
   return `<details class="lg-year" ${lgYearOpen ? 'open' : ''} ontoggle="lgYearOpen = this.open">
     <summary>📊 ${y}년 수입·지출 현황 <em>(${has.length}개월)</em></summary>
     <div class="table-scroll"><table class="cl-table lg-ytbl"><thead><tr><th></th>${ms.map((k, i) => `<th class="${k === lgYm ? 'now' : ''}" onclick="lgYm='${k}'; renderLedger();" title="${i + 1}월로 이동">${i + 1}월</th>`).join('')}<th>합계</th></tr></thead>
     <tbody>${line('급여', 'sal')}${line('부대수입', 'side')}${line('기타 수입', 'etc')}${line('수입 합계', 'inc')}${line('지출', 'out')}${line('수입−지출', 'left')}<tr class="lg-ysp-h"><th colspan="14">특수거래 <em>(빌려준 돈·받은 돈·보증금·큰 가족 간 이체 등 - 위 수입·지출에는 안 넣음)</em></th></tr>${line('입금', 'spIn')}${line('출금', 'spOut')}</tbody></table></div>
     <div class="lg-ynote">적금 칸과 저축·예금으로 옮긴 돈(적금·청약·예금·모임통장·증권계좌·만기·해지 등)은 빼고 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요.</div></details>`;
+}
+// [2026.12.04] 달 이름 누르면 달력 팝업(요청) - 연도 ◀ ▶ + 1~12월, 기록이 있는 달은 점 표시
+function lgMonthPop(el){
+  closeDatePopClose();
+  const L = lgData(); let yy = Number(lgYm.slice(0, 4));
+  const pop = document.createElement('div'); pop.id = 'closeDatePop'; pop.className = 'cl-pop lg-mpop';
+  const draw = () => {
+    pop.innerHTML = `<div class="lg-mpop-h"><button type="button" data-y="-1" aria-label="이전 해">◀</button><b>${yy}년</b><button type="button" data-y="1" aria-label="다음 해">▶</button></div>
+      <div class="lg-mpop-g">${Array.from({ length:12 }, (_, i) => { const k = `${yy}-${pad2(i + 1)}`; return `<button type="button" data-m="${k}" class="${k === lgYm ? 'on' : ''}">${i + 1}월${L.months[k] ? '<i></i>' : ''}</button>`; }).join('')}</div>`;
+    pop.querySelectorAll('[data-y]').forEach(b => b.onclick = e => { e.stopPropagation(); yy += Number(b.dataset.y); draw(); });
+    pop.querySelectorAll('[data-m]').forEach(b => b.onclick = e => { e.stopPropagation(); closeDatePopClose(); lgYm = b.dataset.m; renderLedger(); });
+  };
+  draw(); document.body.appendChild(pop);
+  const r = el.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left)) + 'px'; pop.style.top = (r.bottom + 6) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
+}
+// [2026.12.04] 줄 순서 바꾸기 - "항목들도 위아래 위치 변경 가능하게"(요청). 줄을 끌어다 놓으면 그 칸 순서(ord)가 저장되고 다음 달에도 그대로 이어짐
+//   순서를 한 번도 안 바꾼 칸은 예전처럼 날짜순
+let lgDragId = null, lgDragSec = '';
+function lgSorted(list){ return list.some(r => r.ord != null) ? list.slice().sort((a, b) => (a.ord ?? 999) - (b.ord ?? 999)) : list.slice().sort((a, b) => (parseFloat(a.day) || 99) - (parseFloat(b.day) || 99)); }
+function lgDragS(e, sec, id){ if(e.target.closest && e.target.closest('button, input')){ e.preventDefault(); return; } lgDragId = id; lgDragSec = sec; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', id); }catch(err){} }
+function lgDragO(e, sec){ if(!lgDragId || sec !== lgDragSec) return; e.preventDefault(); const tr = e.currentTarget, r = tr.getBoundingClientRect(), up = e.clientY < r.top + r.height / 2; tr.classList.toggle('lg-dropb', up); tr.classList.toggle('lg-dropa', !up); }
+function lgDrop(e, sec, id){
+  const tr = e.currentTarget, up = tr.classList.contains('lg-dropb'); tr.classList.remove('lg-dropb', 'lg-dropa');
+  if(!lgDragId || sec !== lgDragSec || lgDragId === id){ lgDragId = null; return; }
+  e.preventDefault();
+  const mo = lgMonth(lgYm, true), list = lgSorted(mo.rows.filter(r => r.sec === sec)), from = list.findIndex(r => r.id === lgDragId); if(from < 0) return;
+  const [it] = list.splice(from, 1); let to = list.findIndex(r => r.id === id); if(to < 0) return; if(!up) to++;
+  list.splice(to, 0, it); list.forEach((r, i) => { r.ord = i; });
+  lgDragId = null; renderAll();
 }
 function renderLedger(){
   try{ if(lgAttendSync()) scheduleGoogleSave(); }catch(e){ console.warn('가계부 근태경비 연동', e); }
@@ -15241,7 +15283,7 @@ function renderLedger(){
   const inc = lgSum(rows, 'income'), out = lgSum(rows, 'fixed') + lgSum(rows, 'event') + lgSum(rows, 'spend'), sav = lgSum(rows, 'save');
   const curYm = (() => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}`; })();
   const sec = (k, title, S) => {
-    const list = rows.filter(r => r.sec === k).sort((a, b) => (parseFloat(a.day) || 99) - (parseFloat(b.day) || 99));
+    const list = lgSorted(rows.filter(r => r.sec === k));
     const done = S.check ? list.filter(r => r.done).length : 0;
     return `<div class="lg-sec">
       <div class="lg-sec-h"><b>${title}</b><span class="lg-sum">${lgWon(lgSum(rows, k))}원</span>${S.check && list.length ? `<span class="lg-cnt">완료 ${done}/${list.length}</span>` : ''}<button class="att-add" onclick="lgAdd('${k}')">＋ 추가</button></div>
@@ -15256,12 +15298,12 @@ function renderLedger(){
   const yMon = d => parseInt(String(d || '').split(/[.\-/]/)[0], 10);
   el.innerHTML = `
     <div class="card lg-card">
-      ${lgYearHtml()}
       <div class="cl-head lg-head">
-        <div class="lg-mon"><button class="icon-btn" onclick="lgGo(-1)" title="지난달" aria-label="지난달">◀</button><b>${y}년 ${m}월</b><button class="icon-btn" onclick="lgGo(1)" title="다음 달" aria-label="다음 달">▶</button>${lgYm !== curYm ? '<button class="btn ghost xs" onclick="lgGo(0)">이번 달</button>' : ''}</div>
+        <div class="lg-mon"><button class="icon-btn" onclick="lgGo(-1)" title="지난달" aria-label="지난달">◀</button><b class="lg-mpick" onclick="lgMonthPop(this)" title="달 고르기">${y}년 ${m}월</b><button class="icon-btn" onclick="lgGo(1)" title="다음 달" aria-label="다음 달">▶</button>${lgYm !== curYm ? '<button class="btn ghost xs" onclick="lgGo(0)">이번 달</button>' : ''}</div>
         <span style="display:inline-flex; align-items:center; gap:6px;"><button class="icon-btn" onclick="lgImportPick()" title="예전 가계부 가져오기" aria-label="예전 가계부 가져오기">⤓</button><button class="lg-cash" onclick="lgCashOpen=!lgCashOpen; renderLedger();" title="현금 사용내역 보기">💵 현금 <b>${L.cash.amt || (L.cash.log || []).length ? lgWon(lgCashNow()) + '원' : '-'}</b>${(L.cash.log || []).length ? ` <em>(${(L.cash.log || []).map(x => x.date).sort().pop().slice(5).replace('-', '.')})</em>` : L.cash.date ? ` <em>(${taxjEsc(L.cash.date)})</em>` : ''}</button></span>
       </div>
       ${lgCashHtml()}
+      ${lgYearHtml()}
       <div class="lg-tiles">
         <div class="lg-tile"><div class="lg-tl">수입</div><div class="lg-tn">${lgWon(inc)}<span>원</span></div></div>
         <div class="lg-tile"><div class="lg-tl">지출 <em>(고정비·경조사·지출)</em></div><div class="lg-tn">${lgWon(out)}<span>원</span></div></div>
