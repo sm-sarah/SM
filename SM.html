@@ -2026,6 +2026,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   table.cl-table tr.lg-now td{ background:rgba(236,123,166,.07); }
   table.lg-util{ margin-top:6px; } table.lg-util td, table.lg-util th{ text-align:right; } table.lg-util td:first-child, table.lg-util th:first-child{ text-align:left; }
   table.lg-util tr.lg-total td{ border-top:2px solid #f3dbe5; font-weight:700; }
+  .lg-plus{ color:var(--muted-soft); font-size:11px; font-weight:400; }   /* 빈 금액 = 다른 표의 빈 칸(＋)과 같은 모양 */
   .lg-empty{ padding:10px 4px; font-size:12.5px; color:#b9a9b1; }
   .lg-memo{ padding:10px 4px; font-size:13.5px; line-height:1.7; }
   .lg-mfiles{ padding:6px 2px 0; }
@@ -14966,10 +14967,10 @@ const LG_THEAD = `<thead><tr><th class="lg-ck"></th><th class="lg-name">항목</
 function lgRowsHtml(sec, rows, check){
   const cell = t => taxjEsc(t || '') || '<span class="cl-na">-</span>';
   if(!rows.length) return `<div class="lg-empty">아직 없어요.</div>`;
-  return `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${rows.map(x => `<tr class="${x.done ? 'lg-done' : ''}">
+  return `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${rows.map(x => `<tr class="${x.done ? 'lg-done' : ''}" oncontextmenu="lgCtx(event, '${sec}', '${x.id}')">
       <td class="lg-ck">${check ? `<input type="checkbox" ${x.done ? 'checked' : ''} onchange="lgToggle('${x.id}')" title="${x.done ? '완료 취소' : '완료(나감)'}">` : ''}</td>
       <td class="lg-name">${taxjEsc(x.name)}${x.util ? '<span class="lg-tag">공과금</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
-      <td class="lg-amt" onclick="lgAmt('${x.id}')" title="눌러서 금액 고치기">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">금액 입력</span>'}</td>
+      <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="lg-plus">＋</span>'}</td>
       <td class="lg-day">${x.day ? '(' + taxjEsc(x.day) + ')' : ''}</td>
       <td class="lg-pay">${cell(x.pay)}</td>
       <td class="lg-att">${(x.files || []).length ? `<div class="att-list">${smFilesHtml(x.files, f => `lgRemoveFile('${x.id}', '${f.id}')`)}</div>` : ''}</td>
@@ -15036,6 +15037,39 @@ async function lgImport(d){
     smToast(`가져왔어요 · 사진 ${ok}장 첨부`);
   }catch(e){ console.error(e); smAlert('사진을 다 올리지 못했어요', `${ok}/${imgs.length}장까지 올렸어요. 가져오기를 한 번 더 누르면 남은 사진만 올려요.\n${String(e && e.message || e)}`, { tone:'danger' }); }
   finally{ window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); renderAll(); }
+}
+// [2026.12.04] 줄 오른쪽 클릭 메뉴 - "마우스 오른쪽 클릭 시 기능도 넣어줘"(요청). 다른 표의 오른쪽 클릭 창과 같은 모양(cl-pop sm-quick)
+function lgPrevAmt(x){
+  const L = lgData(), k = x.key || x.id;
+  for(const ym of Object.keys(L.months).filter(m => m < lgYm).sort().reverse()){
+    const r = (L.months[ym].rows || []).find(z => (z.key || z.id) === k && z.sec === x.sec) || (L.months[ym].rows || []).find(z => z.name === x.name && z.sec === x.sec);
+    if(r && r.amt !== '' && r.amt != null) return { ym, amt: r.amt };
+  }
+  return null;
+}
+function lgCtx(e, sec, id){
+  e.preventDefault(); e.stopPropagation();
+  const x = lgMonth(lgYm, false).rows.find(z => z.id === id); if(!x) return;
+  closeDatePopClose();
+  const S = (LG_SECS.find(z => z[0] === sec) || [])[2] || {}, pv = lgPrevAmt(x);
+  const pop = document.createElement('div'); pop.id = 'closeDatePop'; pop.className = 'cl-pop sm-quick';
+  pop.innerHTML = `<div class="cl-pop-row">
+      <button type="button" data-a="amt">금액 입력</button>
+      ${pv ? `<button type="button" data-a="prev" title="${Number(pv.ym.slice(5))}월 금액">지난달 ${lgWon(lgNum(pv.amt))}</button>` : ''}
+      <button type="button" data-a="zero">0원</button>
+      ${x.amt !== '' && x.amt != null ? '<button type="button" data-a="clear" title="금액 비우기">✕</button>' : ''}
+    </div><div class="cl-pop-row">
+      ${S.check ? `<button type="button" data-a="done">${x.done ? '완료 취소' : '✓ 완료'}</button>` : ''}
+      <button type="button" data-a="edit">수정</button><button type="button" data-a="del">삭제</button>
+    </div>`;
+  document.body.appendChild(pop);
+  const pw = pop.offsetWidth, ph = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, e.clientX)) + 'px';
+  pop.style.top = (e.clientY + ph + 8 > window.innerHeight ? e.clientY - ph - 4 : e.clientY + 4) + 'px';
+  const setAmt = v => { const y = lgMonth(lgYm, true).rows.find(z => z.id === id); if(y){ y.amt = v; renderAll(); } };
+  const act = { amt: () => lgAmt(id), prev: () => setAmt(String(pv.amt)), zero: () => setAmt('0'), clear: () => setAmt(''), done: () => lgToggle(id), edit: () => lgEdit(sec, id), del: () => lgDel(sec, id) };
+  pop.querySelectorAll('[data-a]').forEach(b => b.onclick = ev => { ev.stopPropagation(); closeDatePopClose(); act[b.dataset.a](); });
+  setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
 }
 function renderLedger(){
   const el = document.getElementById('tab-ledger'); if(!el) return;
