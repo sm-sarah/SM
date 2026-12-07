@@ -1329,6 +1329,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   /* [2026.11.16] 지급명세서 제출 대상의 마감·제출일 - 칸 전체가 아니라 날짜·글자에만, 골드는 진행 중처럼 보여서 핑크(요청), 머리글 핑크 #fdebf2와 구분되게 한 단계 진하게 */
   .sb-v, td.sb-on > .cl-dt{ display:inline-block; background:#f1edfa; border-radius:6px; padding:1px 7px; font-size:11px; line-height:1.5; }   /* [2026.11.16] 아주 연한 보라 + 글자 작게(머리글보다 커서 튀어 보임 - 요청) */
   td.sb-on > .cl-dt{ height:auto; min-width:0; }
+  .cl-dt .smc-dcm-m, .cl-dt .sm-mpeek, .sm-mpeek{ font-size:14px; font-weight:800; color:var(--primary-dark); opacity:1; }   /* [2026.12.07] 메모 있음 표시 📝 → *(요청) */
   .smc-dcm{ display:inline-flex; align-items:center; gap:2px; white-space:nowrap; } .smc-dcm > input{ margin:0; } .smc-dcm .cl-dt{ min-width:38px; } .smc-dcm-m{ font-size:11px; margin-left:2px; }   /* [2026.11.16] 날짜+체크+메모 칸 */
   .cl-hist[data-chc]{ margin-top:16px; }   /* 창 닫기 ×와 겹치지 않게 */
   .cl-ch-act{ display:inline-flex; gap:2px; } .cl-ch-act button{ border:none; background:none; color:var(--muted-soft); cursor:pointer; font-size:11.5px; padding:0 2px; } .cl-ch-act button:hover{ color:var(--primary-dark); } .cl-ch-act button[data-chdel]:hover{ color:var(--rose); }   /* [2026.11.16] 회차 수정·삭제 */
@@ -1339,6 +1340,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .rd-na-row{ margin-top:4px; } .rd-na.on{ background:var(--primary-soft); border-color:var(--primary); color:var(--primary-dark); font-weight:800; }   /* [2026.11.16] 미해당 버튼 */
   .cl-pop-row.cl-pop-btns{ justify-content:center !important; gap:8px; }   /* [2026.11.16] 저장·닫기 아래 가운데 */
   .rd-pane[hidden]{ display:none !important; }
+  .cl-pop-row.rd-modes button{ padding:4px 6px; } .cl-pop-row.rd-mons{ display:grid; grid-template-columns:repeat(6, 1fr); } .cl-pop-row.rd-mons button{ padding:4px 0; } .cl-pop-row.rd-mons button.on{ background:var(--primary-soft); }   /* [2026.12.07] 기간 - 월 고르기(방법 버튼 6개가 한 줄에 들어가게) */
   .rd-modes button.on{ background:var(--primary-soft); border-color:var(--primary); color:var(--primary-dark); font-weight:800; }   /* [2026.11.16] 기간 고르는 방법 */
   .cl-hist-row.editing{ background:var(--primary-soft); border-radius:6px; }
   .cl-ch-ed{ font-weight:800; color:var(--primary-dark); flex:1; } .cl-ch-new{ font:inherit; font-size:11.5px; border:1px solid var(--border); background:#fff; border-radius:7px; padding:2px 8px; cursor:pointer; }
@@ -6302,7 +6304,7 @@ function closeChFill(pop, v){
   if(v && typeof v === 'object' && !Array.isArray(v)){
     const q = c => pop.querySelector(c), set = (c, x) => { const e = q(c); if(e) e.value = x || ''; };
     if(q('.rd-mo')) set('.rd-mo', v.mo);
-    if(q('.cl-r-a')){ const [a, b] = String(v.r || '').split('~'); set('.cl-r-a', a); set('.cl-r-b', b); }
+    if(q('.cl-r-a')){ const [a, b] = String(v.r || '').split('~'); set('.cl-r-a', a); set('.cl-r-b', b); q('.cl-r-a').dispatchEvent(new Event('change')); }
     set('.rd-d', v.d); set('.rd-m', v.m); if(q('.rd-ck')) q('.rd-ck').checked = !!v.ck;
     const m = q('.rd-m'); if(m) m.dispatchEvent(new Event('input'));
     return;
@@ -6395,7 +6397,7 @@ function smMemoShort(parts, m){
   const head = parts.filter(Boolean).map(taxjEsc).join(' · ');
   if(!m) return head;
   if(m.length <= SM_MEMO_SHORT) return [head, taxjEsc(m)].filter(Boolean).join(' · ');
-  return `${head}<span class="sm-mpeek" data-t="${escapeAttr(m)}" title="${escapeAttr(m)}">📝</span>`;
+  return `${head}<span class="sm-mpeek" data-t="${escapeAttr(m)}" title="${escapeAttr(m)}">*</span>`;
 }
 document.addEventListener('click', e => {
   const el = e.target && e.target.closest ? e.target.closest('.sm-mpeek') : null; if(!el) return;
@@ -7224,7 +7226,7 @@ function smcTd(s, k, col, val, tdCls){
   if(smcIsIcon(col)) return `${td}<button type="button" class="cl-dt vp-memo${has || AF.length ? ' has' : ''}${icSub ? ' has-sub' : ''}" ${at} title="${escapeAttr((has ? (t === 'memo' ? smRtText(val) : smcFmt(t, val, y)) : AF.length ? '' : '입력') + smAttTip(AF))}" onclick="smcPop(this)">${AF.length ? ICON_CL_CLIP + (AF.length > 1 ? `<span class="vt-ic-n">${AF.length}</span>` : '') : has ? (/^(date|month|range|rangedate|monthdate)$/.test(t) ? ICON_CL_CAL : ICON_MEMO_DOC) : ''}${icSub ? `<span class="cl-ic-sub">${taxjEsc(icSub)}</span>` : ''}</button></td>`;
   if(t === 'select'){ const opts = col.opts || [], sv = has ? String(val) : ''; return `<td><select class="vp-in" style="min-width:84px;" ${at} onchange="smcSet(this, this.value)"><option value=""></option>${(sv && !opts.includes(sv) ? [sv] : []).concat(opts).map(o => `<option ${o === sv ? 'selected' : ''}>${taxjEsc(o)}</option>`).join('')}</select></td>`; }
   if(t === 'monthdate' && !smcIsIcon(col)){ const o = smcMd(val), y2 = S.year(); return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y2) : '입력')}" onclick="smcPop(this)">${has ? `${smMemoShort([o.mo ? smcFmt('month', o.mo, y2) : ''], o.m)}${o.d ? `<span class="rd-dd">✓${taxjEsc(smcFmt('date', o.d, y2))}</span>` : ''}` : ''}</button></td>`; }   // [2026.11.11] 월+처리날짜
-  if(t === 'dcm' && !smcIsIcon(col)){ const o = smcDcm(val); return `${td}<span class="smc-dcm"><input type="checkbox" ${o.ck ? 'checked' : ''} ${at} title="체크" onchange="smcDcmCheck(this)"><button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y) : '날짜·메모 입력')}" onclick="smcPop(this)">${o.d ? taxjEsc(smcFmt('date', o.d, y)) : ''}${o.m ? `<span class="smc-dcm-m" title="${escapeAttr(o.m)}">📝</span>` : ''}</button></span></td>`; }   // [2026.11.16] 날짜+체크+메모
+  if(t === 'dcm' && !smcIsIcon(col)){ const o = smcDcm(val); return `${td}<span class="smc-dcm"><input type="checkbox" ${o.ck ? 'checked' : ''} ${at} title="체크" onchange="smcDcmCheck(this)"><button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y) : '날짜·메모 입력')}" onclick="smcPop(this)">${o.d ? taxjEsc(smcFmt('date', o.d, y)) : ''}${o.m ? `<span class="smc-dcm-m" title="${escapeAttr(o.m)}">*</span>` : ''}</button></span></td>`; }   // [2026.11.16] 날짜+체크+메모
   if(t === 'rangedate'){ const o = smcRd(val), y2 = S.year(); return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y2) : '입력')}" onclick="smcPop(this)">${has ? `${smMemoShort([o.r ? smcFmt('range', o.r, y2) : ''], o.m)}${o.d ? `<span class="rd-dd">✓${taxjEsc(smcFmt('date', o.d, y2))}</span>` : ''}` : ''}</button></td>`; }
   if(t === 'text' || t === 'num') return `<td class="note-cell"><input type="text" value="${escapeAttr(smcFmt(t, val, y))}" ${at}${t === 'num' ? ' inputmode="numeric" data-fmt="money"' : ''} onchange="smcText(this)" style="width:100%;${t === 'num' ? ' text-align:right;' : ''}"></td>`;
   return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? String(val) : '입력')}" onclick="smcPop(this)">${taxjEsc(smcFmt(t, val, y))}</button></td>`;
@@ -7258,7 +7260,8 @@ function smcRdPop(btn){
   const edit = () => {
     const o = smcRd(S.get(k, c)), [a0, b0] = o.r ? o.r.split('~') : ['', ''], has = !!(o.r || o.m || o.d);
     pop.innerHTML = `${closePopX()}${hist()}<div class="rd-lab">기간</div>
-      <div class="cl-pop-row rd-modes"><button type="button" data-md="q">분기</button><button type="button" data-md="h">반기</button><button type="button" data-md="cur">1.1~당월</button><button type="button" data-md="prev">1.1~전월</button><button type="button" data-md="dir">직접</button></div>
+      <div class="cl-pop-row rd-modes"><button type="button" data-md="mo">월</button><button type="button" data-md="q">분기</button><button type="button" data-md="h">반기</button><button type="button" data-md="cur">1.1~당월</button><button type="button" data-md="prev">1.1~전월</button><button type="button" data-md="dir">직접</button></div>
+      <div class="cl-pop-row rd-pane rd-mons" data-pane="mo" hidden>${Array.from({ length:12 }, (_, i) => `<button type="button" data-mon="${i + 1}">${i + 1}월</button>`).join('')}</div>
       <div class="cl-pop-row rd-pane" data-pane="q" hidden>${['1분기','2분기','3분기','4분기'].map((n, i) => `<button type="button" data-qn="${i + 1}">${n}</button>`).join('')}</div>
       <div class="cl-pop-row rd-pane" data-pane="h" hidden><button type="button" data-qh="1,2">상반기</button><button type="button" data-qh="3,4">하반기</button></div>
       <div class="cl-pop-range"><input type="date" class="cl-r-a" value="${smcIso(a0) ? a0 : ''}" title="시작일"><span>~</span><input type="date" class="cl-r-b" value="${smcIso(b0) ? b0 : ''}" title="끝 날짜"></div>
@@ -7276,12 +7279,23 @@ function smcRdPop(btn){
     pop.querySelectorAll('[data-qh]').forEach(b => b.onclick = () => { const h = b.dataset.qh.split(',').map(Number); qs = b.classList.contains('on') ? new Set() : new Set(h); qApply(); });
     [ia, ib].forEach(i => i.addEventListener('change', () => { const q = smcRdQs(`${ia.value}~${ib.value}`, y); qs = new Set(q ? Array.from({ length: q[1] - q[0] + 1 }, (_, j) => q[0] + j) : []); qPaint(); }));   // 날짜를 직접 고치면 맞는 분기만 켜짐
     qPaint();
+    // [2026.12.07] "1월~12월 각각 클릭해서 입력"(요청) - 한 달을 누르면 그 달 1일~말일, 다른 달을 더 누르면 그 달까지 이어짐(1월·3월 = 1/1~3/31). 고른 맨 앞·뒤 달을 다시 누르면 빠지고, 가운데 달을 누르면 그 달만
+    const p2 = n => String(n).padStart(2, '0'), mEnd = n => `${y}-${p2(n)}-${p2(new Date(Number(y), n, 0).getDate())}`;
+    const mCur = () => { const A = ia.value, B = ib.value; return A.slice(0, 4) === String(y) && B.slice(0, 4) === String(y) && A.slice(8) === '01' && A < B && B === mEnd(Number(B.slice(5, 7))) ? [Number(A.slice(5, 7)), Number(B.slice(5, 7))] : null; };
+    const mPaint = () => { const c0 = mCur(); pop.querySelectorAll('[data-mon]').forEach(b => b.classList.toggle('on', !!c0 && +b.dataset.mon >= c0[0] && +b.dataset.mon <= c0[1])); };
+    pop.querySelectorAll('[data-mon]').forEach(b => b.onclick = () => {
+      const n = +b.dataset.mon, c0 = mCur(); let nx = [n, n];
+      if(c0){ const [f, t] = c0; nx = n < f ? [n, t] : n > t ? [f, n] : f === t ? null : n === f ? [f + 1, t] : n === t ? [f, t - 1] : [n, n]; }
+      ia.value = nx ? `${y}-${p2(nx[0])}-01` : ''; ib.value = nx ? mEnd(nx[1]) : '';
+      ia.dispatchEvent(new Event('change'));   // 분기·반기·월 버튼 표시를 같이 맞춤
+    });
+    [ia, ib].forEach(i => i.addEventListener('change', mPaint));
     // [2026.11.16] "분기/반기/직접/1.1~당월·전월로 설정, 분기는 분기 버튼을 눌러야 다시 분기를 고를 수 있게"(요청) - 분기·반기 버튼을 누르면 그 줄이 열림(다시 누르면 닫힘)
     const md = m => { pop.querySelectorAll('[data-md]').forEach(b => b.classList.toggle('on', b.dataset.md === m)); pop.querySelectorAll('[data-pane]').forEach(p => p.hidden = p.dataset.pane !== m); place(); };
     const ymd = t => `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
     pop.querySelectorAll('[data-md]').forEach(b => b.onclick = () => {
       const m = b.dataset.md, open = b.classList.contains('on');
-      if(m === 'q' || m === 'h') return md(open ? '' : m);
+      if(m === 'q' || m === 'h' || m === 'mo'){ mPaint(); return md(open ? '' : m); }
       if(m === 'dir'){ md('dir'); ia.focus(); return; }
       const now = new Date(), end = m === 'cur' ? new Date(now.getFullYear(), now.getMonth() + 1, 0) : new Date(now.getFullYear(), now.getMonth(), 0);
       ia.value = `${end.getFullYear()}-01-01`; ib.value = ymd(end); md(m);
