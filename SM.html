@@ -1180,6 +1180,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .notice-item:hover .row-actions{ opacity:1; }
   .notice-item .row-actions .icon-btn{ width:24px; height:24px; }
   .notice-item .row-actions svg{ width:14px; height:14px; }
+  /* [2026.12.07] 체크리스트·Today 줄 끌어서 순서 바꾸기(요청) - 끄는 동안만 */
+  .wl-row-drag{ opacity:.55; background:var(--primary-soft) !important; }
+  body.wl-row-dragging, body.wl-row-dragging *{ cursor:grabbing !important; user-select:none !important; }
   .notice-add{ margin-top:10px; font-family:inherit; font-size:13px; font-weight:700; color:var(--primary-dark);
     background:transparent; border:1px dashed var(--border); border-radius:10px; padding:8px 14px; cursor:pointer; width:100%; }
   .notice-add:hover{ background:var(--primary-soft); }
@@ -3788,6 +3791,99 @@ async function carryChecklistToNextMonth(month){
   worklistSelMonth = next;
   renderAll();
 }
+// [2026.12.07] "체크리스트도 건별로 이월"(요청) - 줄에 마우스를 올리면 나오는 이월 아이콘. 남는 표시·넘어가는 방식은 위 일괄 이월과 같고 보던 달은 그대로.
+//   건별은 12월 → 1월(다음 해)도 됨. 다음 달에 같은 내용이 '남은 일'로 있을 때만 중복으로 안 넣음(작년 1월에 끝낸 같은 항목 때문에 안 넘어가는 일이 없게)
+function checklistNextMonth(month){ return `${parseInt(month, 10) % 12 + 1}월`; }
+async function carryChecklistItem(month, idx){
+  const item = worklistChecklist[month] && worklistChecklist[month][idx];
+  if(!item || item.done || item.carriedTo || isNaN(parseInt(month, 10))) return;
+  const next = checklistNextMonth(month);
+  if(!(await smConfirm(`${next}로 이월할까요?`, item.text, { icon:'→', okText:'이월' }))) return;
+  if(!(worklistChecklist[month] || []).includes(item)) return;   // 확인하는 사이 목록이 새로 불려 왔으면 그만둠
+  const dst = (worklistChecklist[next] = worklistChecklist[next] || []);
+  const key = (item.text || '').trim();
+  const dup = dst.some(x => !x.done && !x.carriedTo && (x.text || '').trim() === key);
+  item.carriedTo = next;
+  pushHist(item, '다음 달로 이월', [{ label:'월', from:month, to:next }]);
+  if(!dup){
+    const moved = JSON.parse(JSON.stringify(item));
+    delete moved.carriedTo; delete moved.origText;
+    moved.source = 'user'; moved.movedFrom = month; moved.done = false;
+    if(moved.id != null) moved.id = Date.now() + Math.random();
+    dst.push(moved);
+  }
+  wlRenderKeep();
+}
+// 체크리스트 칸 스크롤 위치를 지키며 다시 그리고 저장
+function wlRenderKeep(){
+  const sel = '#tab-worklist .notice-card, #smFabPop .notice-card, #smFabPop', keep = [...document.querySelectorAll(sel)].map(x => x.scrollTop);
+  renderAll();
+  document.querySelectorAll(sel).forEach((x, i) => { if(keep[i]) x.scrollTop = keep[i]; });
+}
+// [2026.12.07] "목록 눌러서 마우스로 끌어올리면 위치 바꿀 수 있게"(요청) - 체크리스트·Today 줄을 누른 채 끌면 순서 변경(저장됨). Esc = 취소.
+//   체크리스트는 중요(★)가 늘 위라 ★끼리·일반끼리만 바뀜. 조금(5px)이라도 끌기 전엔 예전처럼 누르기(체크)
+let wlRowDrag = null;
+document.addEventListener('pointerdown', e => {
+  if(wlRowDrag || e.button !== 0 || e.pointerType === 'touch' || !e.target.closest) return;
+  if(e.target.closest('button, input, a, textarea, select')) return;
+  const row = e.target.closest('#noticeItems > [data-wlrow], #worklistAgenda > .task-list > [data-wlrow]');
+  if(!row || worklistSearch.trim() && row.tagName === 'LI') return;
+  const box = row.parentNode, isChk = row.tagName !== 'LI', month = worklistSelMonth;
+  const rows = () => [...box.children].filter(x => x.dataset.wlrow != null && x.dataset.wlgrp === row.dataset.wlgrp);
+  const before = rows(), src = isChk ? worklistChecklist[month] : tasks;
+  const itemOf = new Map(before.map(x => [x, isChk ? src[Number(x.dataset.wlrow)] : src.find(t => String(t.id) === x.dataset.wlrow)]));
+  let sc = box; while(sc && sc !== document.body && !(/(auto|scroll)/.test(getComputedStyle(sc).overflowY) && sc.scrollHeight > sc.clientHeight)) sc = sc.parentElement;
+  if(!sc || sc === document.body) sc = document.scrollingElement;
+  const x0 = e.clientX, y0 = e.clientY; let y = y0, on = false, raf = 0;
+  const place = () => {
+    const others = rows().filter(x => x !== row);
+    const nx = others.find(x => { const b = x.getBoundingClientRect(); return y < b.top + b.height / 2; });
+    if(nx){ if(row.nextElementSibling !== nx) box.insertBefore(row, nx); }
+    else if(others.length){ const last = others[others.length - 1]; if(last.nextElementSibling !== row) last.after(row); }
+  };
+  const tick = () => {   // 칸 위·아래 끝에 가까이 끌면 자동 스크롤
+    const b = sc === document.scrollingElement ? { top:0, bottom:window.innerHeight } : sc.getBoundingClientRect();
+    const d = y < b.top + 36 ? -8 : y > Math.min(b.bottom, window.innerHeight) - 36 ? 8 : 0;
+    if(d){ sc.scrollTop += d; place(); }
+    raf = requestAnimationFrame(tick);
+  };
+  const move = ev => {
+    if(!row.isConnected || !ev.buttons) return end(false);
+    y = ev.clientY;
+    if(!on){
+      if(Math.hypot(ev.clientX - x0, y - y0) < 5) return;
+      on = true; row.classList.add('wl-row-drag'); document.body.classList.add('wl-row-dragging');
+      try{ getSelection().removeAllRanges(); }catch(err){}
+      raf = requestAnimationFrame(tick);
+    }
+    ev.preventDefault(); place();
+  };
+  const noSel = ev => ev.preventDefault();
+  const up = () => end(true);
+  const cancel = () => end(false);
+  const key = ev => { if(ev.key === 'Escape' && on){ ev.preventDefault(); ev.stopPropagation(); end(false); } };
+  function end(ok){
+    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', cancel);
+    document.removeEventListener('selectstart', noSel); document.removeEventListener('keydown', key, true); window.removeEventListener('blur', cancel);
+    cancelAnimationFrame(raf); wlRowDrag = null;
+    row.classList.remove('wl-row-drag'); document.body.classList.remove('wl-row-dragging');
+    if(!on) return;
+    // 끌고 나서 손을 뗄 때 생기는 '누르기'로 체크되지 않게
+    const eat = ev => { ev.stopPropagation(); ev.preventDefault(); };
+    document.addEventListener('click', eat, true); setTimeout(() => document.removeEventListener('click', eat, true), ok ? 0 : 400);
+    const after = rows();
+    if(!row.isConnected || after.every((x, i) => x === before[i])) return;
+    const cur = isChk ? worklistChecklist[month] : tasks, items = after.map(x => itemOf.get(x));
+    if(ok && cur === src && after.length === before.length){
+      const at = items.map(t => cur.indexOf(t)).sort((a, b) => a - b);
+      if(at[0] >= 0){ at.forEach((p, i) => { cur[p] = items[i]; }); wlRenderKeep(); return; }
+    }
+    renderWorklist();   // 취소 - 원래 순서로
+  }
+  wlRowDrag = row;
+  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', cancel);
+  document.addEventListener('selectstart', noSel); document.addEventListener('keydown', key, true); window.addEventListener('blur', cancel);
+});
 // 요청 배경(2026.10.08): 체크리스트도 줄바꿈된 목록을 붙여넣으면 한 줄씩 건별로 등록되게 함.
 async function addChecklistItem(month){
   const r = await smForm(`${month} 체크리스트 추가`, [{ label:'항목 (여러 줄이면 한 줄씩 따로 등록)', type:'textarea', placeholder:'예: 부가세 안내문 발송\n목록을 붙여넣어도 돼요', rows:4 }], { okText:'추가', wide:true });
@@ -3891,11 +3987,11 @@ function renderWorklist(){
       <div class="notice-count">${doneN} / ${items.length} 완료</div>` : ''}
       <div class="notice-items" id="noticeItems">
         ${checklistSearch.trim() ? checklistSearchHtml() : allItems.map((item, idx) => ({ item, idx })).sort((a, b) => (!!a.item.carriedTo - !!b.item.carriedTo) || (!!b.item.important - !!a.item.important) || (a.idx - b.idx)).map(({ item, idx }) => `
-          <div class="notice-item ${item.done ? 'done' : ''} ${item.important ? 'imp' : ''}${item.carriedTo ? ' carried' : ''}">
+          <div class="notice-item ${item.done ? 'done' : ''} ${item.important ? 'imp' : ''}${item.carriedTo ? ' carried' : ''}"${item.carriedTo ? '' : ` data-wlrow="${idx}" data-wlgrp="${item.important ? 'imp' : 'nor'}"`}>
             <input type="checkbox" ${item.done ? 'checked' : ''} ${item.carriedTo ? `disabled title="${escapeAttr(item.carriedTo)}로 이월한 항목 - ${escapeAttr(item.carriedTo)}에서 체크해요"` : ''} onchange="toggleWorklistCheck('${m}', ${idx})">
             <button type="button" class="notice-star ${item.important ? 'on' : ''}" onclick="toggleChecklistImportant('${m}', ${idx})" title="${item.important ? '중요 해제' : '중요 - 맨 위로'}" aria-label="중요">${item.important ? '★' : '☆'}</button>
             <span class="notice-text" onclick="${item.carriedTo ? `selectWorklistMonth('${escapeAttr(item.carriedTo)}')` : `toggleWorklistCheck('${m}', ${idx})`}">${item.text}${item.carriedTo ? ` <span class="notice-carry to" title="눌러서 ${escapeAttr(item.carriedTo)}로">→ ${taxjEsc(item.carriedTo)}로 이월</span>` : item.movedFrom ? ` <span class="notice-carry" title="${escapeAttr(item.movedFrom)}에서 넘어온 항목">${taxjEsc(item.movedFrom)}에서 이월</span>` : ''}</span>
-            ${actionIcons(`editChecklistItem('${m}', ${idx})`, `showChecklistHistory('${m}', ${idx})`, `deleteChecklistItem('${m}', ${idx})`)}
+            ${actionIcons(`editChecklistItem('${m}', ${idx})`, `showChecklistHistory('${m}', ${idx})`, `deleteChecklistItem('${m}', ${idx})`).replace('<span class="row-actions">', '<span class="row-actions">' + ((!item.done && !item.carriedTo) ? `<button class="icon-btn" onclick="carryChecklistItem('${m}', ${idx})" title="${checklistNextMonth(m)}로 이월" aria-label="다음 달로 이월">${ICON_POSTPONE}</button>` : ''))}
           </div>`).join('') || '<div class="empty" style="padding:10px 0;">이 달의 체크리스트가 없어요.</div>'}
       </div>
       ${checklistSearch.trim() ? '' : `<button class="notice-add" onclick="addChecklistItem('${m}')">+ 항목 추가</button>`}
@@ -4329,7 +4425,7 @@ function wlTaskItem(t, opts = {}){
   const todayS = todayStr();
   const canCarry = !t.done && t.date < todayS;
   return `
-    <li class="${t.done ? 'done' : ''}">
+    <li class="${t.done ? 'done' : ''}" data-wlrow="${t.id}">
       ${opts.carryPick ? `<input type="checkbox" class="carry-pick" ${carryPicked.has(t.id) ? 'checked' : ''} onchange="toggleCarryPick(${t.id})" title="넘길 일로 고르기">` : `<input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})">`}
       ${opts.showDate ? `<span class="task-date" style="cursor:pointer;" onclick="setWorklistDay('${t.date}')" title="이 날짜로 이동">${shortDate(t.date)}</span>` : ''}
       <span class="task-text">${t.text}${t.movedFrom ? `<span class="wl-dot moved" data-tip="${shortDate(t.movedFrom)}에서 넘어옴"></span>` : ''}${t.postponedFrom ? `<span class="wl-dot postponed" data-tip="${shortDate(t.postponedFrom)}에서 미룸"></span>` : ''}${opts.carryPick ? '' : `<button type="button" class="wl-note-add" onclick="noteTask(${t.id})" title="특이사항 ${t.note ? '수정' : '적기'}" aria-label="특이사항">${ICON_PLUS}</button>`}${t.note ? `<span class="task-note">${escapeAttr(t.note)}</span>` : ''}</span>
@@ -16917,6 +17013,7 @@ async function pollGoogleSheetForUpdates(){
   if(saveTimer || savingNow) return;
   if(smVerifyUntil > Date.now()) return;   // [2026.11.11] 방금 저장한 걸 확인하는 동안은 다시 읽지 않음(동시 저장이면 합쳐야 해서)
   if(isEditingNow()) return;
+  if(wlRowDrag) return;   // [2026.12.07] 체크리스트·Today 줄을 끄는 동안은 다시 읽지 않음
   if(smModalOpen() || document.getElementById('closeDatePop')) return;   // [2026.11.12] 표 칸의 작은 창(메모·날짜·★)이 열려 있어도 기다림 - 그 사이 표를 새로 그리면 창이 옛 칸을 고쳐서 화면에 안 보이던 위험   // [2026.11.03] 팝업에 입력하는 중에는 다시 읽지 않음(열린 팝업이 고치는 항목이 바뀌어 저장이 사라지던 문제)
   if(window.smUploadingN > 0) return;   // [2026.10.21] 파일을 올리는 동안은 시트를 다시 읽지 않음(아래 libUpload 주석 참고)
   if(hasUnsavedChanges()){ scheduleGoogleSave(); return; }   // 저장 안 된 변경이 있으면 덮어쓰지 않고 먼저 저장 시도
