@@ -1043,6 +1043,19 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .wl-memo-day.shut{ color:var(--muted); }
   .wl-memo-day .wl-memo-caret{ background:none !important; padding:0 !important; font-size:10px; color:inherit !important; width:10px; }
   .wl-memo-day span{ font-size:11px; font-weight:700; color:var(--muted); background:#f3eef1; border-radius:999px; padding:0 7px; }
+  /* [2026.12.07] "메모 검색 버튼을 누르면 이상해짐"(요청) - 검색칸이 제목을 밀고 붙던 것 → 검색칸이 오른쪽 칸 안에 맞게 줄어듦 */
+  #wlMemo .notice-top:has(input.sm-sx.open){ grid-template-columns:minmax(0,1fr) auto minmax(140px,1fr); }
+  #wlMemo .notice-top:has(input.sm-sx.open) .search-wrap{ justify-self:stretch !important; min-width:0; padding-left:12px; }
+  #wlMemo .notice-top .search-wrap.open > input.sm-sx.open{ flex:0 1 170px; width:auto; min-width:0; box-sizing:border-box; transition:none; }
+  /* [2026.12.07] 메모 첨부(요청) */
+  .wl-memo-files{ display:flex; flex-wrap:wrap; gap:8px; align-items:flex-end; margin-top:6px; }
+  .wl-memo-file{ display:flex; flex-direction:column; gap:4px; align-items:flex-start; max-width:100%; min-width:0; }
+  .wl-memo-th{ width:130px; height:100px; padding:0; border:1px solid var(--border); border-radius:8px; background:#fff; overflow:hidden; cursor:zoom-in; font:inherit; font-size:11px; color:var(--muted-soft); }
+  .wl-memo-th:hover{ border-color:var(--primary); }
+  .wl-memo-th img{ display:block; width:100%; height:100%; object-fit:cover; object-position:top; }
+  .wl-memo-file:has(.wl-memo-th) .att-chip{ max-width:130px; box-sizing:border-box; }
+  .wl-memo-file:has(.wl-memo-th) .att-chip a{ min-width:0; flex:1; }
+  .wl-memo-new.drop, .wl-memo-item.drop{ outline:2px dashed var(--primary); outline-offset:2px; border-radius:8px; }
   .wl-memo-text{ font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.5; }
   .wl-memo-text mark{ background:#fde68a; border-radius:2px; padding:0 1px; }
   .wl-memo-meta{ display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--muted); margin-bottom:2px; }
@@ -4556,43 +4569,124 @@ function renderWlHistory(){
 // [2026.10.15] "홈에 메모장 - 급하게 메모, 목록도 기록되고 검색도"(요청) - 적으면 날짜·시간과 함께 목록에 쌓이고(최신 위), 검색·수정·삭제
 let wlMemoSearch = '', wlMemoOpen = false;   // [2026.10.16] 평소엔 접힘(요청)
 function wlMemoNow(){ const d = new Date(); return `${todayStr()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
-function wlMemoAdd(){
-  const ta = document.getElementById('wlMemoInput'); if(!ta) return;
-  const text = ta.value.trim(); if(!text) return;
+// [2026.12.07] "메모도 첨부파일, 이미지·PDF는 미리보기로"(요청) - 새 메모는 고른 파일을 모아 두었다가(wlMemoPending) 저장할 때 드라이브(SM_첨부파일)에 올림, 적어 둔 메모는 📎로 바로 추가.
+//   이미지·PDF(첫 쪽)는 메모 안에 작은 그림, 누르면 크게 보기. 적던 글(wlMemoDraft)은 파일을 고르는 사이 화면이 다시 그려져도 남김
+let wlMemoPending = [], wlMemoBusy = false;
+const wlMemoDraft = { text:'', title:'' };
+document.addEventListener('input', e => { const t = e.target; if(!t) return; if(t.id === 'wlMemoInput') wlMemoDraft.text = t.value; else if(t.id === 'wlMemoTitle') wlMemoDraft.title = t.value; });
+function wlMemoTake(files){
+  files = Array.from(files || []); if(!files.length || wlMemoBusy) return;
+  const big = files.find(f => f.size > 50 * 1024 * 1024); if(big) return smAlert('파일이 너무 커요', `${big.name}: 50MB 이하만 올릴 수 있어요.`);
+  wlMemoPending.push(...files); wlMemoOpen = true; renderWlMemo();
+  const t = document.getElementById('wlMemoInput'); if(t) t.focus();
+}
+function wlMemoUnpick(i){ if(wlMemoBusy) return; wlMemoPending.splice(i, 1); renderWlMemo(); }
+function wlMemoPick(id){ if(wlMemoBusy || !smUploadReady()) return; smFileInput('wlMemoFileInput', inp => id ? wlMemoAttach(id, inp.files) : wlMemoTake(inp.files)); }
+function wlMemoDrag(e, el, on){ if(!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes('Files')) return; if(on) e.preventDefault(); if(on || !el.contains(e.relatedTarget)) el.classList.toggle('drop', on); }
+function wlMemoDrop(e, el, id){ el.classList.remove('drop'); smDropFiles(e, x => id ? wlMemoAttach(id, x.files) : wlMemoTake(x.files)); }
+function wlMemoPaste(e){
+  const cd = e.clipboardData, fs = Array.from((cd && cd.files) || []); if(!fs.length || cd.getData('text/plain')) return;   // 엑셀·워드에서 복사한 글은 글로
+  e.preventDefault(); if(!smUploadReady()) return;
+  wlMemoTake(fs.map((f, i) => f.name && f.name !== 'image.png' ? f : new File([f], `캡처_${todayStr()}_${pad2(new Date().getHours())}${pad2(new Date().getMinutes())}${fs.length > 1 ? '_' + (i + 1) : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type })));
+}
+// 파일들을 드라이브에 올림. 하나라도 실패하면 알리고 null(먼저 올라간 것은 휴지통으로)
+async function wlMemoUpload(files){
+  wlMemoBusy = true; window.smUploadingN = (window.smUploadingN || 0) + 1;
+  smToast(`파일 ${files.length}개 올리는 중...`, 60000);
+  const up = [];
+  try{ for(const f of files) up.push(await smDriveUpload(f)); smToast('파일을 올렸어요', 1800); return up; }
+  catch(e){ console.error(e); smToast('', 1); up.forEach(x => smDriveTrash(x.id)); smAlert('올리지 못했어요', String(e && e.message || e), { tone:'danger' }); return null; }
+  finally{ wlMemoBusy = false; window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); }
+}
+async function wlMemoAttach(id, files){
+  files = Array.from(files || []); if(!files.length || wlMemoBusy || !smUploadReady()) return;
+  const big = files.find(f => f.size > 50 * 1024 * 1024); if(big) return smAlert('파일이 너무 커요', `${big.name}: 50MB 이하만 올릴 수 있어요.`);
+  const up = await wlMemoUpload(files); if(!up) return;
+  const m = quickMemos.find(x => x.id === id); if(!m){ up.forEach(x => smDriveTrash(x.id)); return; }
+  (m.files = m.files || []).push(...up); renderWlMemo(); scheduleGoogleSave();
+}
+async function wlMemoFileDel(id, fid){
+  let m = quickMemos.find(x => x.id === id), f = m && (m.files || []).find(x => x.id === fid);
+  if(!f || !(await smConfirm('첨부파일을 뺄까요?', `${f.name}\n드라이브에서는 휴지통으로 옮겨져요(30일 안에 되살릴 수 있어요).`, { tone:'danger', icon:'!', okText:'빼기' }))) return;
+  m = quickMemos.find(x => x.id === id); if(!m) return;
+  m.files = (m.files || []).filter(x => x.id !== fid); if(!m.files.length) delete m.files;
+  renderWlMemo(); scheduleGoogleSave(); smDriveTrash(fid);
+}
+function wlMemoFilesHtml(m){
+  if(!m.files || !m.files.length) return '';
+  return `<div class="wl-memo-files">${m.files.map(f => { const t = SM_PV_DIRECT[smExt(f.orig || f.name)] || '', th = /^image\/|pdf$/.test(t), u = wlThumbUrl.get(f.id);
+    return `<div class="wl-memo-file">${th ? `<button type="button" class="wl-memo-th" data-th="${escapeAttr(f.id)}" data-name="${escapeAttr(f.orig || f.name)}" title="크게 보기" onclick="this.parentNode.querySelector('.att-chip a').click()">${u ? `<img src="${u}" alt="">` : '불러오는 중…'}</button>` : ''}${smFilesHtml([f], x => `wlMemoFileDel(${m.id}, '${escapeAttr(x.id)}')`)}</div>`; }).join('')}</div>`;
+}
+const wlThumbUrl = new Map(), wlThumbP = new Map();   // 파일 id → 작은 그림(이 창에서만 기억)
+function wlThumb(id, name){
+  if(!wlThumbP.has(id)) wlThumbP.set(id, (async () => {
+    const t = SM_PV_DIRECT[smExt(name)], buf = await smPvFetch({ id }), cv = document.createElement('canvas');
+    if(t === 'application/pdf'){
+      const lib = await smPdfjs(), pdf = await lib.getDocument({ data: buf.slice(0) }).promise, pg = await pdf.getPage(1);
+      const v = pg.getViewport({ scale: 320 / pg.getViewport({ scale:1 }).width });
+      cv.width = Math.ceil(v.width); cv.height = Math.ceil(v.height);
+      await pg.render({ canvasContext: cv.getContext('2d'), viewport: v }).promise; pdf.destroy();
+    }else{
+      const bm = await createImageBitmap(new Blob([buf], { type: t })), k = Math.min(1, 320 / bm.width);
+      cv.width = Math.max(1, Math.round(bm.width * k)); cv.height = Math.max(1, Math.round(bm.height * k));
+      const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(bm, 0, 0, cv.width, cv.height); bm.close();
+    }
+    const u = cv.toDataURL('image/jpeg', .85); wlThumbUrl.set(id, u); return u;
+  })().catch(e => { wlThumbP.delete(id); throw e; }));
+  return wlThumbP.get(id);
+}
+function wlThumbFill(root){
+  root.querySelectorAll('.wl-memo-th[data-th]').forEach(b => { if(b.querySelector('img')) return;
+    wlThumb(b.dataset.th, b.dataset.name).then(u => { if(b.isConnected) b.innerHTML = `<img src="${u}" alt="">`; }).catch(e => { console.warn('메모 첨부 작은 그림', e); if(b.isConnected) b.textContent = '눌러서 보기'; }); });
+}
+async function wlMemoAdd(){
+  const ta = document.getElementById('wlMemoInput'); if(!ta || wlMemoBusy) return;
+  const text = ta.value.trim(); if(!text && !wlMemoPending.length) return;
   const tt = document.getElementById('wlMemoTitle'), title = tt ? tt.value.trim() : '';   // [2026.11.19] "메모에도 제목을 달 수 있으면"(요청) - 제목은 비워도 됨
-  quickMemos.unshift(Object.assign({ id: nextMemoId++, text, at: wlMemoNow() }, title ? { title } : {}));
-  ta.value = ''; if(tt) tt.value = ''; renderWlMemo(); scheduleGoogleSave();
+  let files = null;
+  if(wlMemoPending.length){
+    if(!smUploadReady()) return;
+    const picked = wlMemoPending.slice(); files = await wlMemoUpload(picked); if(!files) return;   // 못 올리면 적던 글·고른 파일 그대로
+    wlMemoPending = [];
+  }
+  quickMemos.unshift(Object.assign({ id: nextMemoId++, text, at: wlMemoNow() }, title ? { title } : {}, files ? { files } : {}));
+  // 올리는 동안 이어 적은 글이 있으면 지우지 않음(저장한 글과 같을 때만 비움)
+  [['wlMemoInput', 'text', text], ['wlMemoTitle', 'title', title]].forEach(([id, k, v]) => { const x = document.getElementById(id); if((x ? x.value : wlMemoDraft[k]).trim() === v){ if(x) x.value = ''; wlMemoDraft[k] = ''; } });
+  renderWlMemo(); scheduleGoogleSave();
   const t = document.getElementById('wlMemoInput'); if(t) t.focus();
 }
 async function wlMemoEdit(id){
   const m = quickMemos.find(x => x.id === id); if(!m) return;
   const r = await smForm('메모 수정', [{ label:'제목 (비워도 돼요)', value: m.title || '' }, { label:'내용 (Ctrl+Enter 저장)', type:'textarea', rows:6, value: m.text }], { okText:'저장', icon:'✎', wide:true });   // [2026.11.19] 제목 칸
-  if(!r || !r[1].trim()) return;
+  if(!r || (!r[1].trim() && !(m.files || []).length)) return;
   if(r[0].trim()) m.title = r[0].trim(); else delete m.title;
   m.text = r[1].trim(); m.edited = wlMemoNow(); renderWlMemo(); scheduleGoogleSave();
 }
 async function wlMemoDelete(id){
   const m = quickMemos.find(x => x.id === id); if(!m) return;
-  if(!(await smConfirm('이 메모를 삭제할까요?', (m.title || m.text).slice(0, 60), { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  if(!(await smConfirm('이 메모를 삭제할까요?', (m.title || m.text || (m.files || []).map(f => f.name).join(', ')).slice(0, 60) + ((m.files || []).length ? `\n첨부 ${m.files.length}개도 드라이브 휴지통으로 옮겨져요(30일 안에 되살릴 수 있어요).` : ''), { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  const gone = quickMemos.find(x => x.id === id) || m;
   quickMemos = quickMemos.filter(x => x.id !== id); renderWlMemo(); scheduleGoogleSave();
+  (gone.files || []).forEach(f => smDriveTrash(f.id));
 }
-function wlMemoOnSearch(v){ wlMemoSearch = v; renderWlMemo(); const s = document.getElementById('wlMemoSearch'); if(s){ s.focus(); s.setSelectionRange(v.length, v.length); } }
+function wlMemoOnSearch(v){ wlMemoSearch = v; if(v.trim()) wlMemoOpen = true; renderWlMemo(); const s = document.getElementById('wlMemoSearch'); if(s){ s.focus(); s.setSelectionRange(v.length, v.length); } }
 function renderWlMemo(){
   const el = document.getElementById('wlMemo'); if(!el) return;
-  const keep = document.getElementById('wlMemoInput'), draft = keep ? keep.value : '', keepT = document.getElementById('wlMemoTitle'), draftT = keepT ? keepT.value : '';
+  const keep = document.getElementById('wlMemoInput'), draft = keep ? keep.value : wlMemoDraft.text, keepT = document.getElementById('wlMemoTitle'), draftT = keepT ? keepT.value : wlMemoDraft.title;
   const q = wlMemoSearch.trim().toLowerCase();
-  const list = quickMemos.filter(m => !q || m.text.toLowerCase().includes(q) || String(m.title || '').toLowerCase().includes(q) || String(m.at).includes(q));
+  const list = quickMemos.filter(m => !q || m.text.toLowerCase().includes(q) || String(m.title || '').toLowerCase().includes(q) || String(m.at).includes(q) || (m.files || []).some(f => String(f.name || '').toLowerCase().includes(q)));
   const hl = t => { const e = taxjEsc(t); if(!q) return e; const i = t.toLowerCase().indexOf(q); return i < 0 ? e : taxjEsc(t.slice(0, i)) + `<mark>${taxjEsc(t.slice(i, i + q.length))}</mark>` + taxjEsc(t.slice(i + q.length)); };
   el.classList.toggle('wl-memo-closed', !wlMemoOpen);
   el.innerHTML = `
     <div class="notice-top"><span></span><div class="today-title" onclick="wlMemoOpen=!wlMemoOpen; renderWlMemo();" style="cursor:pointer;" title="${wlMemoOpen ? '접기' : '펼치기'}">Memo</div>
       <div class="search-wrap open" style="justify-self:end;"><input type="text" id="wlMemoSearch" class="search-input" placeholder="메모 검색" value="${escapeAttr(wlMemoSearch)}" oninput="wlMemoOnSearch(this.value)" onkeydown="if(event.key==='Escape'){ this.value=''; wlMemoOnSearch(''); }"><span class="search-icon static" aria-hidden="true">${SEARCH_SVG}</span></div></div>
-    ${!wlMemoOpen ? '' : `<div class="wl-memo-new"><div class="wl-memo-fields"><input type="text" id="wlMemoTitle" placeholder="제목 (비워도 돼요)" value="${escapeAttr(draftT)}" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); if(event.ctrlKey || event.metaKey) wlMemoAdd(); else { const t = document.getElementById('wlMemoInput'); if(t) t.focus(); } }"><textarea id="wlMemoInput" rows="2" placeholder="급하게 적어 둘 메모 (Ctrl+Enter로 저장)" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing){ event.preventDefault(); wlMemoAdd(); }">${taxjEsc(draft)}</textarea></div><button class="btn primary xs" onclick="wlMemoAdd()">저장</button></div>
+    ${!wlMemoOpen ? '' : `<div class="wl-memo-new" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this)" onpaste="wlMemoPaste(event)"><div class="wl-memo-fields"><input type="text" id="wlMemoTitle" placeholder="제목 (비워도 돼요)" value="${escapeAttr(draftT)}" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); if(event.ctrlKey || event.metaKey) wlMemoAdd(); else { const t = document.getElementById('wlMemoInput'); if(t) t.focus(); } }"><textarea id="wlMemoInput" rows="2" placeholder="급하게 적어 둘 메모 (Ctrl+Enter로 저장)" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing){ event.preventDefault(); wlMemoAdd(); }">${taxjEsc(draft)}</textarea><div class="att-list"><button type="button" class="att-add" onclick="wlMemoPick()" title="파일 첨부 (끌어다 놓거나 캡처를 Ctrl+V로 붙여넣어도 돼요)">＋ 파일</button>${wlMemoPending.map((f, i) => `<span class="att-chip">📎 ${taxjEsc(f.name)}<button type="button" onclick="wlMemoUnpick(${i})" title="빼기" aria-label="빼기">×</button></span>`).join('')}</div></div><button class="btn primary xs" onclick="wlMemoAdd()">저장</button></div>
     <div class="wl-memo-list">${list.length ? wlMemoGroups(list).map(([day, ms]) => { const open = wlMemoDayIsOpen(day, !!q); return `<div class="wl-memo-day${open ? '' : ' shut'}" onclick="wlMemoToggleDay('${day}')" title="${open ? '접기' : '펼치기'}"><span class="wl-memo-caret">${open ? '▾' : '▸'}</span>${taxjEsc(worklistDayLabel(day))}<span>${ms.length}</span></div>`
-        + (!open ? '' : ms.map(m => `<div class="wl-memo-item">
-        <div class="wl-memo-meta"><span>${taxjEsc(String(m.at).slice(11))}${m.edited ? ` · 수정 ${taxjEsc(m.edited.slice(0,10) === day ? m.edited.slice(11) : m.edited)}` : ''}</span><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="wlMemoEdit(${m.id})" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="wlMemoDelete(${m.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></div>
-        ${m.title ? `<div class="wl-memo-title">${hl(m.title)}</div>` : ''}<div class="wl-memo-text">${hl(m.text)}</div></div>`).join('')); }).join('')
+        + (!open ? '' : ms.map(m => `<div class="wl-memo-item" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this, ${m.id})">
+        <div class="wl-memo-meta"><span>${taxjEsc(String(m.at).slice(11))}${m.edited ? ` · 수정 ${taxjEsc(m.edited.slice(0,10) === day ? m.edited.slice(11) : m.edited)}` : ''}</span><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="wlMemoPick(${m.id})" title="파일 첨부" aria-label="파일 첨부">${ICON_CLIP}</button><button class="icon-btn" onclick="wlMemoEdit(${m.id})" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="wlMemoDelete(${m.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></div>
+        ${m.title ? `<div class="wl-memo-title">${hl(m.title)}</div>` : ''}<div class="wl-memo-text">${hl(m.text)}</div>${wlMemoFilesHtml(m)}</div>`).join('')); }).join('')
       : `<div class="empty" style="padding:10px 0;">${q ? '검색과 맞는 메모가 없어요.' : '아직 메모가 없어요.'}</div>`}</div>`}`;
+  try{ wlThumbFill(el); }catch(e){ console.warn(e); }
 }
 // [2026.11.02] "메모도 지난 날짜는 자동으로 접히게"(요청) - 오늘 메모만 펼치고 지난 날짜는 접음(날짜 제목을 누르면 펼치기·접기, 이 창에서만 기억). 검색할 때는 모두 펼침
 const wlMemoDayToggled = {};
@@ -16343,7 +16437,7 @@ function smPreviewFile(f){ if(f && f.id) smPvOpen([f]); }
 // [2026.11.12] 파일 id로 칸 첨부(cellFiles)의 그 파일 찾기 - 미리보기 창 파일 메모용
 function smAttFindById(id){ if(!id) return null; for(const L of Object.values(cellFiles || {})) for(const x of (L || [])) if(x && x.id === id) return x;
   // [2026.11.17] 매뉴얼·링크 첨부도(미리보기 파일 메모·이름 바꾸기)
-  for(const L of [(typeof manuals !== 'undefined' ? manuals : []), (typeof links !== 'undefined' ? links : [])]) for(const m of (L || [])) for(const x of (m.files || [])) if(x && x.id === id) return x;
+  for(const L of [(typeof manuals !== 'undefined' ? manuals : []), (typeof links !== 'undefined' ? links : []), quickMemos]) for(const m of (L || [])) for(const x of (m.files || [])) if(x && x.id === id) return x;
   return null; }
 // 미리보기에서 메모를 고치면 열려 있는 칸 창의 파일 줄도 바로 바뀌게(파일 이름 옆 메모)
 function smAttRefreshOpen(){ const pop = document.getElementById('closeDatePop'); if(pop && pop._attRedraw) try{ pop._attRedraw(); }catch(e){} }
@@ -17126,7 +17220,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
   // [2026.11.11] 새 버전 자동 새로고침(요청 - 회사웹처럼): 새 버전이면 입력·팝업·파일 올리기·저장 중이 아닐 때 저장을 끝내고 저절로 다시 엶
   //   (옛 탭이 새 데이터 칸을 모른 채 저장하지 않게). 10초마다 다시 보고, 10분 넘게 계속 입력 중이면 예전처럼 안내 창
   let autoT = null, autoSince = 0;
-  const safe = () => { try{ return !isEditingNow() && !smModalOpen() && !document.getElementById('closeDatePop') && !(window.smUploadingN > 0) && !savingNow && !smDropAsking && !document.querySelector('.sm-upd-wrap'); }catch(e){ return false; } };
+  const safe = () => { try{ return !isEditingNow() && !smModalOpen() && !document.getElementById('closeDatePop') && !(window.smUploadingN > 0) && !wlMemoPending.length && !savingNow && !smDropAsking && !document.querySelector('.sm-upd-wrap'); }catch(e){ return false; } };
   async function tryAuto(){
     if(!safe()) return false;
     try{ if(googleAccessToken && sheetLoadedOnce && hasUnsavedChanges()){ clearTimeout(saveTimer); saveTimer = null; await saveToGoogleSheet(); } }catch(e){}
