@@ -2553,7 +2553,7 @@ function smColDelApply(map, keys, col, what){
   return out;
 }
 // [2026.11.02] "해당없음 말고 다 미해당으로 통일"(요청) - 고르는 버튼·오른쪽 클릭은 '미해당'. 예전에 넣은 '해당없음'도 불러올 때 '미해당'으로 바꿈(값 판단은 둘 다 미해당으로)
-function smIsNA(v){ return v === '미해당' || v === '해당없음'; }
+function smIsNA(v){ if(v && typeof v === 'object') v = v.m; return v === '미해당' || v === '해당없음'; }   // [2026.12.08] 체크+날짜+메모 칸의 메모 '미해당'도
 function smNaUnify(){
   let n = 0;
   const walk = o => { if(!o || typeof o !== 'object') return; Object.keys(o).forEach(k => { const v = o[k]; if(v === '해당없음'){ o[k] = '미해당'; n++; } else if(v && typeof v === 'object') walk(v); }); };
@@ -5142,7 +5142,7 @@ function vatTShowDocs(cid, kind, win){
 }
 // 내가 만든 항목(원천세 신고현황의 '+ 항목 추가'와 같은 방식, 입력 방식 PAY_COL_TYPES 같이 씀)
 async function addVatCustomCol(){
-  const r = await smForm('부가세 항목 추가', [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식', options: SM_COL_TYPES.map(x => x[1]), value:'날짜' }, smViewField()], { okText:'추가' });
+  const r = await smForm('부가세 항목 추가', [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES), value: SM_TYPE_DEF }, smViewField()], { okText:'추가' });
   if(!r || !r[0].trim()) return;
   const col = { id: 'v' + Date.now().toString(36), label: r[0].trim(), type: smTypeOf(r[1]), view: smViewOf(r[2]) };
   if(col.type === 'select' && !(await vatProgEditOpts(col))) return;
@@ -5151,7 +5151,7 @@ async function addVatCustomCol(){
 }
 async function editVatCustomCol(id){
   const col = vatCustomCols.find(c => c.id === id); if(!col) return;
-  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: SM_COL_TYPES.map(x => x[1]), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎' });
+  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES, col.type), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎' });
   if(r === undefined) return;   // [2026.10.15] 닫기(X) - 아무것도 안 바꿈
   if(r === null){
     const a = await smColDelAsk(col.label);   // [2026.11.05] 항목만/내용도 물어봄(요청) - 이 항목은 모든 기수 공통이라 범위는 안 물음
@@ -5161,7 +5161,7 @@ async function editVatCustomCol(id){
     if(a.what !== 'col') Object.values(vatCustomVals).forEach(per => Object.values(per).forEach(v => { delete v[id]; }));
   }else{
     if(r[0].trim()) col.label = r[0].trim();
-    col.type = smTypeOf(r[1]); col.view = smViewOf(r[2]);
+    smColTypeTo(col, smTypeOf(r[1]), Object.values(vatCustomVals), vatYear); col.view = smViewOf(r[2]);
     if(col.type === 'select') await vatProgEditOpts(col);
   }
   renderVat(); scheduleGoogleSave();
@@ -5372,7 +5372,11 @@ const VAT_VIEWS = [['overview','총괄'], ['prog','진행']];
 function setVatView(v){ vatView = v; if(activeTab !== 'vat') switchTab('vat'); else renderVat(); }
 function vatViewTabsHtml(){ return `<div class="cl-subtabs pay-maintabs">${VAT_VIEWS.map(([k, l]) => `<button class="cl-subtab ${vatView === k ? 'on' : ''}" onclick="setVatView('${k}')">${l}</button>`).join('')}</div>`; }
 // [2026.11.11] works 공통 입력 방식 목록(아래 'works 공통 항목 칸' 설명 참고)
-const SM_COL_TYPES = [['text','글자(줄글)'], ['memo','글자(팝업)'], ['check','체크'], ['checkdate','체크+날짜'], ['num','숫자'], ['date','날짜'], ['month','월'], ['range','기간'], ['rangedate','기간+처리날짜'], ['monthdate','월+처리날짜'], ['dcm','날짜+체크+메모'], ['select','드롭다운']];   // [2026.11.16] 날짜+체크+메모 추가(요청)   // [2026.11.11] 월+처리날짜 추가(요청)   // [2026.11.11] 기간+처리날짜 추가(요청)
+const SM_COL_TYPES = [['text','글자(줄글)'], ['memo','글자(팝업)'], ['check','체크'], ['checkdate','체크+날짜'], ['num','숫자'], ['date','날짜'], ['month','월'], ['range','기간'], ['rangedate','기간+처리날짜'], ['monthdate','월+처리날짜'], ['dcm','체크+날짜+메모'], ['select','드롭다운']];   // [2026.11.16] 날짜+체크+메모 추가(요청)   // [2026.11.11] 월+처리날짜 추가(요청)   // [2026.11.11] 기간+처리날짜 추가(요청)
+// [2026.12.08] "중복되는 입력 방식이 많으니 글자(줄글·팝업)·드롭다운·체크+날짜+메모로 통일"(요청) - 고르는 목록은 이 네 가지(+신고현황 완납·미납)만.
+//   예전 방식으로 만든 항목은 그대로 쓰이고, 그 항목을 고칠 때만 지금 방식이 목록 맨 아래에 같이 보임
+const SM_TYPES_NOW = ['text', 'memo', 'select', 'dcm', 'paystate'], SM_TYPE_DEF = '체크+날짜+메모';
+function smTypeOpts(list, cur){ const L = SM_TYPES_NOW.map(t => list.find(x => x[0] === t)).filter(Boolean), o = cur && !SM_TYPES_NOW.includes(cur) && list.find(x => x[0] === cur); return (o ? L.concat([o]) : L).map(x => x[1]); }
 const SM_VIEW_OPTS = ['글자 전체','아이콘 (마우스를 올리면 내용)'];
 const VAT_PROG_TYPES = SM_COL_TYPES;   // [2026.11.11] works 공통 목록으로(요청) - 원래: 글자(줄글)·글자(팝업)·체크·체크+날짜·숫자·날짜·기간·드롭다운
 const VAT_PROG_TYPES_OLD = [['text','글자(줄글)'], ['memo','글자(팝업)'], ['check','체크'], ['checkdate','체크+날짜'], ['num','숫자'], ['date','날짜'], ['range','기간'], ['select','드롭다운']];   // [2026.10.20] 체크+날짜(요청) - 체크하면 날짜 입력 창, 값은 날짜(YYYY-MM-DD) 또는 true(날짜 없이 체크), 마우스를 올리면 날짜
@@ -5395,7 +5399,7 @@ function vatProgPrevKey(){
   return Object.keys(vatProg).filter(k => vatProgHasData(k) && vatProgKeyOrder(k) < cur).sort((a, b) => vatProgKeyOrder(b) - vatProgKeyOrder(a))[0] || '';
 }
 function vatProgUid(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-function vatProgFmtNum(v){ return typeof v === 'number' ? v.toLocaleString('ko-KR', { maximumFractionDigits: 6 }) : String(v == null ? '' : v); }
+function vatProgFmtNum(v){ return v && typeof v === 'object' ? smcFmt('dcm', v, vatYear) : typeof v === 'number' ? v.toLocaleString('ko-KR', { maximumFractionDigits: 6 }) : String(v == null ? '' : v); }
 function vatProgToNum(s){ const t = String(s).replace(/,/g, '').trim(); return /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : s; }
 function vatProgDigits(s){ return String(s || '').replace(/[^0-9]/g, ''); }
 // 엑셀 칸 값 → 저장 값(날짜는 YYYY-MM-DD, 체크 항목은 참/거짓, 숫자 항목은 숫자)
@@ -5583,7 +5587,7 @@ async function vatProgAddCol(){
   // [2026.10.19] "항목 추가하면 맨 오른쪽 끝에 붙어 불편 - 원하는 곳에 추가"(요청) - '넣을 위치' 드롭다운: 자동(묶음 끝·없으면 맨 뒤) / 맨 앞 / 각 항목 뒤
   const live = vatProgLiveCols(), POS_AUTO = '자동 (고른 묶음 끝, 없으면 맨 뒤)', POS_FIRST = '맨 앞';
   const posOpts = [POS_AUTO, POS_FIRST].concat(live.map((c, i) => `${i + 1}. ${c.group ? c.group + ' · ' : ''}${String(c.label).replace(/\s+/g, ' ')} 뒤`));
-  const r = await smForm('진행 항목 추가', [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식 (드롭다운은 저장하면 선택지 입력 창이 떠요)', options: VAT_PROG_TYPES.map(x => x[1]), value:'글자(줄글)' }, { label:'다음 기수로 이어받기', options:['아니오','예'], value:'아니오' }, { label:'묶음 (위 머리글)', options: vatProgGroupOpts(''), value:'없음' }, { label:'넣을 위치', options: posOpts, value: POS_AUTO }, smViewField()], { okText:'추가' });
+  const r = await smForm('진행 항목 추가', [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식 (드롭다운은 저장하면 선택지 입력 창이 떠요)', options: smTypeOpts(VAT_PROG_TYPES), value: SM_TYPE_DEF }, { label:'다음 기수로 이어받기', options:['아니오','예'], value:'아니오' }, { label:'묶음 (위 머리글)', options: vatProgGroupOpts(''), value:'없음' }, { label:'넣을 위치', options: posOpts, value: POS_AUTO }, smViewField()], { okText:'추가' });
   if(!r || !r[0].trim()) return;
   const col = { id: vatProgUid('c'), label: r[0].trim(), type: (VAT_PROG_TYPES.find(x => x[1] === r[1]) || VAT_PROG_TYPES[0])[0], carry: r[2] === '예', view: smViewOf(r[5]) };
   { const g = await vatProgPickGroup(r[3]); if(g) col.group = g; }   // [2026.10.16] 묶음(두 줄 머리글) · [2026.10.19] 드롭다운
@@ -5614,7 +5618,7 @@ async function vatProgEditOpts(col){
 }
 async function vatProgEditCol(id){
   const col = vatProgCols.find(c => c.id === id); if(!col) return;
-  const r = await smForm('진행 항목 수정', [{ label:'항목 이름', type:'textarea', rows:2, value: col.label }, { label:'입력 방식 (드롭다운은 저장하면 선택지 입력 창이 떠요)', options: VAT_PROG_TYPES.map(x => x[1]), value: (VAT_PROG_TYPES.find(x => x[0] === col.type) || VAT_PROG_TYPES[0])[1] }, { label:'다음 기수로 이어받기', options:['아니오','예'], value: col.carry ? '예' : '아니오' }, { label:'묶음 (위 머리글)', options: vatProgGroupOpts(col.group || ''), value: col.group || '없음' }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎' });
+  const r = await smForm('진행 항목 수정', [{ label:'항목 이름', type:'textarea', rows:2, value: col.label }, { label:'입력 방식 (드롭다운은 저장하면 선택지 입력 창이 떠요)', options: smTypeOpts(VAT_PROG_TYPES, col.type), value: (VAT_PROG_TYPES.find(x => x[0] === col.type) || VAT_PROG_TYPES[0])[1] }, { label:'다음 기수로 이어받기', options:['아니오','예'], value: col.carry ? '예' : '아니오' }, { label:'묶음 (위 머리글)', options: vatProgGroupOpts(col.group || ''), value: col.group || '없음' }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎' });
   if(r === undefined) return;   // [2026.10.15] 닫기(X) - 아무것도 안 바꿈
   if(r === null && col.fa) return smAlert('고정 항목이에요', '고정자산 등록 칸은 매 기수 늘 있는 항목이라 지울 수 없어요. 안 보이게 하려면 "칸 숨기기"를 써 주세요.');
   if(r === null){
@@ -5627,7 +5631,7 @@ async function vatProgEditCol(id){
     if(a.what !== 'col') Object.entries(hit).forEach(([k, ids]) => Object.values(vatProg[k] || {}).forEach(v => ids.forEach(i => { delete v[i]; })));
   }else{
     if(r[0].trim()) col.label = r[0].trim();
-    col.type = (VAT_PROG_TYPES.find(x => x[1] === r[1]) || VAT_PROG_TYPES[0])[0];
+    smColTypeTo(col, (VAT_PROG_TYPES.find(x => x[1] === r[1]) || VAT_PROG_TYPES[0])[0], [vatProg[vatProgKey()]], vatYear);
     col.carry = r[2] === '예';
     col.view = smViewOf(r[4]);   // [2026.11.11] 칸 표시
     { const g = await vatProgPickGroup(r[3]); if(g === null){} else if(g) col.group = g; else delete col.group; }   // [2026.10.19] 묶음 드롭다운(기타 = 이름 직접 입력, 취소하면 그대로)
@@ -5990,7 +5994,7 @@ function vatProgHtml(docs){
       const val = v[c.id];
       // [2026.10.19] "고정자산이 있으면 표시 + 등록 체크"(요청) - 고정 '등록' 칸(c.fa): 회사웹 고정자산 '유'일 때만 체크, 아니면 -(이미 적은 값은 그대로 보임)
       if(c.fa && x.fa !== 'y' && val == null) return `<td style="text-align:center;" title="회사웹 고정자산 유일 때 체크해요">${na}</td>`;
-      if(!c.fa && smcNeed(c, ['check','checkdate','num','memo','date','range','select','text'], ['memo'])) return smcTd('vp', x.c.id, c, val);   // [2026.11.11] 월·칸 표시(아이콘/글자 전체)는 공통 칸
+      if((!c.fa || c.type === 'dcm') && smcNeed(c, ['check','checkdate','num','memo','date','range','select','text'], ['memo'])) return smcTd('vp', x.c.id, c, val);   // [2026.11.11] 월·칸 표시(아이콘/글자 전체)는 공통 칸
       // [2026.10.19] "체크 항목 미해당 표기 - 우클릭으로"(요청) - 우클릭(휴대폰은 길게 누르기) = 미해당(–) 켜기/끄기, 값은 'na'. – 를 누르면 빈칸으로
       // [2026.11.11] 우클릭 = 다른 칸처럼 -·미해당·미확인 고르기(요청). 미해당은 예전처럼 'na'(–), -·미확인은 그 글자로 저장
       if((c.type === 'check' || c.type === 'checkdate') && smStarParse(val)) return `<td style="text-align:center;" data-vpq="${cid}|${c.id}"><span class="vp-na smc-q star" data-star="${escapeAttr(val)}" title="${escapeAttr(smStarTip(val))}">★</span></td>`;   // [2026.11.12] ★ 확인 필요(일자·메모)
@@ -6229,7 +6233,7 @@ function closeHistListHtml(cid, colId){
 function closeChClear(pop){
   pop.querySelectorAll('.cl-pop-date, .cl-pop-text, .cl-r-a, .cl-r-b, .rd-mo, .rd-d, .rd-m').forEach(e => { e.value = ''; });
   const ck = pop.querySelector('.rd-ck'); if(ck) ck.checked = false;
-  pop.querySelectorAll('.rd-modes .on, [data-qn].on, [data-qh].on').forEach(b => b.classList.remove('on'));
+  pop.querySelectorAll('.rd-modes .on, [data-qn].on, [data-qh].on, [data-mon].on').forEach(b => b.classList.remove('on'));
   pop.querySelectorAll('[data-pane]').forEach(p => p.hidden = true);
   const m = pop.querySelector('.rd-m'); if(m) m.dispatchEvent(new Event('input'));
 }
@@ -6300,6 +6304,7 @@ function closePopWire(pop){ const x = pop.querySelector('.cl-pop-x'); if(x) x.on
       { const cb = row.querySelector('[data-a=close], [data-a=back], [data-a=xclose]'); if(cb) ok.insertAdjacentElement('afterend', cb); } } }   /* [2026.11.17] 저장 · 닫기 순서(요청) */ try{ closeHistWire(pop, v => closeChFill(pop, v)); }catch(e){ console.warn(e); } }
 // [2026.11.16] 회차 ✎ - 그 회차 값을 창의 입력칸에 채움(날짜·월·기간·글자 창 공통, 공통 칸 창은 회차만 고름)
 function closeChFill(pop, v){
+  if(pop.querySelector('.rd-ck')) v = smcDcm(v);   // [2026.12.08] 체크+날짜+메모 창 - 예전 방식으로 적힌 회차도 칸마다 채움
   // [2026.11.17] 기간·월+처리날짜, 날짜+체크+메모(값이 묶음) - ✎를 누르면 칸마다 채움(예전엔 [object Object]가 들어갔음)
   if(v && typeof v === 'object' && !Array.isArray(v)){
     const q = c => pop.querySelector(c), set = (c, x) => { const e = q(c); if(e) e.value = x || ''; };
@@ -6457,8 +6462,28 @@ function closeFmtRange(v){
 function closeIsRangeish(v){ const s = String(v == null ? '' : v).trim(); return /[~∼〜]/.test(s) && closeIsRange(closeParseRange(s, '2026')); }
 // 입력 방식을 바꾸면 이미 적힌 값도 새 방식으로 바꿈(못 읽는 값은 글자 그대로 둠)
 function closeConvertVal(v, from, to, year){
-  if(from === 'dcm' && from !== to && v != null && v !== ''){ const o = smcDcm(v); v = to === 'date' ? o.d : to === 'check' ? o.ck : to === 'checkdate' ? (o.d || o.ck) : to === 'memo' || to === 'text' ? o.m || smcFmt('dcm', v, year) : smcFmt('dcm', v, year); if(to === 'check' || to === 'checkdate' || to === 'date') return v; }   // [2026.11.16] 날짜+체크+메모에서 바꿀 때
-  if(to === 'dcm' && from !== to) return v == null || v === '' ? v : smcDcmVal(smcDcm(typeof v === 'string' && !smcIso(v) && closeParseDate(v, year) && smcIso(closeParseDate(v, year)) ? closeParseDate(v, year) : v));   // [2026.11.16] 날짜+체크+메모로 바꿀 때
+  if(from === 'dcm' && from !== to && v != null && v !== ''){   // [2026.11.16] 날짜+체크+메모에서 바꿀 때 · [2026.12.08] 기간도
+    const o = smcDcm(v), L = o.r && o.r.split('~')[1];
+    if(to === 'check') return o.ck;
+    if(to === 'checkdate') return o.ck ? (o.d || true) : '';
+    if(to === 'date') return closeDateMemoVal(o.d, o.m) || smcFmt('dcm', v, year);
+    if(to === 'range') return o.r || smcFmt('dcm', v, year);
+    if(to === 'month') return L ? L.slice(0, 7) : smcFmt('dcm', v, year);
+    if(to === 'rangedate' || to === 'monthdate'){ const x = {}; if(to === 'rangedate' ? o.r : L) x[to === 'rangedate' ? 'r' : 'mo'] = to === 'rangedate' ? o.r : L.slice(0, 7); if(o.d) x.d = o.d; if(o.m) x.m = o.m; return Object.keys(x).length ? x : ''; }
+    return smcFmt('dcm', v, year);
+  }
+  if(to === 'dcm' && from !== to){   // [2026.11.16] 날짜+체크+메모로 바꿀 때 · [2026.12.08] 월·기간은 기간으로, 처리날짜가 있거나 체크+날짜면 체크까지
+    if(v == null || v === '' || v === false) return v;
+    let x = v;
+    if(typeof x === 'string'){
+      if(from === 'month') x = closeParseMonth(x, year); else if(from === 'range') x = closeParseRange(x, year);
+      else if(from === 'date' || from === 'checkdate' || from === 'text'){ const pd = closeParseDate(x, year); if(smcIso(pd)) x = pd; }
+    }
+    const o = smcDcm(x);
+    if((from === 'checkdate' || from === 'rangedate' || from === 'monthdate') && o.d) o.ck = true;
+    if(from === 'check' && typeof v === 'string' && /^(true|y|o|ㅇ|v|✓)$/i.test(v.trim())){ o.ck = true; o.m = ''; }
+    return smcDcmVal(o);
+  }
   if(v && typeof v === 'object' && !Array.isArray(v) && from !== to && from === 'monthdate'){ const o = smcMd(v); v = to === 'month' ? o.mo : to === 'date' ? o.d : to === 'monthdate' ? v : smcFmt('monthdate', v, year); }   // [2026.11.11]
   if(v && typeof v === 'object' && !Array.isArray(v) && from !== to){ const o = smcRd(v); v = to === 'range' ? o.r : to === 'date' ? o.d : to === 'rangedate' ? v : smcFmt('rangedate', v, year); }   // [2026.11.11] 기간+처리날짜 값에서 바꿀 때
   if(to === 'monthdate') return typeof v === 'string' ? (v ? smcMd(/^\d{4}-\d{2}$/.test(v) ? v : (closeParseMonth(v, year) || v)) : v) : v;   // [2026.11.11]
@@ -6713,7 +6738,7 @@ function closePick(cid, on){ if(on) closePicked.add(cid); else closePicked.delet
 function closePickAll(on){ document.querySelectorAll('#tab-close .cl-pick').forEach(cb => { cb.checked = on; closePick(cb.dataset.cid, on); }); }
 // 일괄 입력: 날짜 항목 하나를 골라 체크한 거래처(없으면 지금 보이는 거래처 전체)에 오늘 또는 고른 날짜
 async function closeBulk(){
-  const dcols = closeCols.filter(c => c.type === 'date');
+  const dcols = closeCols.filter(c => c.type === 'date' || c.type === 'dcm');   // [2026.12.08] 체크+날짜+메모는 처리날짜에 넣음(체크·기간·메모는 그대로)
   if(!dcols.length) return smAlert('날짜 항목이 없어요', '항목 이름을 눌러 입력 방식을 "날짜"로 바꾸거나, 날짜 항목을 추가해 주세요.');
   const shown = [...document.querySelectorAll('#tab-close .cl-pick')].map(cb => cb.dataset.cid);
   const picked = shown.filter(id => closePicked.has(id));
@@ -6725,12 +6750,12 @@ async function closeBulk(){
   const col = dcols.find(c => c.label.replace(/\s+/g, ' ') === r[0]) || dcols[0], date = r[1] || todayStr();
   const ids = r[2].startsWith('체크한') ? picked : shown, onlyEmpty = r[3] === '빈 칸만 채우기';
   let n = 0;
-  ids.forEach(id => { const cur = closeGet(id, col.id); if(onlyEmpty && cur != null && cur !== '') return; closeSetVal(id, col.id, date); n++; });
+  ids.forEach(id => { const cur = closeGet(id, col.id); if(onlyEmpty && cur != null && cur !== '') return; closeSetVal(id, col.id, col.type === 'dcm' ? smcDcmVal(Object.assign(smcDcm(cur), { d: date })) : date); n++; });
   renderClose();
   smAlert('입력했어요', `${col.label.replace(/\s+/g, ' ')} · ${n}곳에 ${date}`, { icon:'✓' });
 }
 async function closeAddCol(){
-  const r = await smForm('결산 항목 추가', [{ label:'항목 이름', placeholder:'예: 재고 확인' }, { label:'입력 방식', options: CLOSE_TYPES.map(x => x[1]), value:'날짜' }, { label:'다음 해 결산으로 이어받기', options:['아니오','예'], value:'아니오' }, smViewField()], { okText:'추가' });
+  const r = await smForm('결산 항목 추가', [{ label:'항목 이름', placeholder:'예: 재고 확인' }, { label:'입력 방식', options: smTypeOpts(CLOSE_TYPES), value: SM_TYPE_DEF }, { label:'다음 해 결산으로 이어받기', options:['아니오','예'], value:'아니오' }, smViewField()], { okText:'추가' });
   if(!r || !r[0].trim()) return;
   closeCols.push({ id: closeUid('k'), label: r[0].trim(), type: (CLOSE_TYPES.find(x => x[1] === r[1]) || CLOSE_TYPES[0])[0], carry: r[2] === '예', view: smViewOf(r[3]) });
   if(closeCols[closeCols.length - 1].type === 'select' && !(await vatProgEditOpts(closeCols[closeCols.length - 1]))){ closeCols.pop(); return; }
@@ -6738,7 +6763,7 @@ async function closeAddCol(){
 }
 async function closeEditCol(id){
   const col = closeCols.find(c => c.id === id); if(!col) return;
-  const r = await smForm('결산 항목 수정', [{ label:'항목 이름', type:'textarea', rows:2, value: col.label }, { label:'입력 방식', options: CLOSE_TYPES.map(x => x[1]), value: (CLOSE_TYPES.find(x => x[0] === col.type) || CLOSE_TYPES[0])[1] }, { label:'다음 해 결산으로 이어받기', options:['아니오','예'], value: col.carry ? '예' : '아니오' }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎' });
+  const r = await smForm('결산 항목 수정', [{ label:'항목 이름', type:'textarea', rows:2, value: col.label }, { label:'입력 방식', options: smTypeOpts(CLOSE_TYPES, col.type), value: (CLOSE_TYPES.find(x => x[0] === col.type) || CLOSE_TYPES[0])[1] }, { label:'다음 해 결산으로 이어받기', options:['아니오','예'], value: col.carry ? '예' : '아니오' }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎' });
   if(r === undefined) return;   // [2026.10.15] 닫기(X) - 아무것도 안 바꿈
   if(r === null){
     const a = await smColDelAsk(col.label, `${closeYear}년 결산`, '모든 연도 결산', { hist:true });   // [2026.11.05] 자세히 물어봄(요청)
@@ -6752,15 +6777,7 @@ async function closeEditCol(id){
   }else{
     if(r[0].trim()) col.label = r[0].trim();
     const to = (CLOSE_TYPES.find(x => x[1] === r[1]) || CLOSE_TYPES[0])[0];
-    if(to !== col.type){   // [2026.10.15] 이미 불러온 값도 새 입력 방식으로(요청)
-      Object.entries(closeData).filter(([k]) => k === closeKey()).forEach(([k, d]) => Object.values(d.v || {}).forEach(v => {   // [2026.11.02] 이 회차 값만
-        if(!(id in v)) return;
-        const nv = closeConvertVal(v[id], col.type, to, k.split('-')[0]);
-        if(nv === '' || nv == null || nv === false) delete v[id]; else v[id] = nv;
-      }));
-      Object.values((closeData[closeKey()] || {}).rh || {}).forEach(L => L.forEach(x => { const v = x.v || {}; if(!(id in v)) return; const nv = closeConvertVal(v[id], col.type, to, closeYear); if(nv === '' || nv == null || nv === false) delete v[id]; else v[id] = nv; }));   // [2026.11.04] 회차 기록도
-      col.type = to;
-    }
+    if(to !== col.type) closeColConvert(col, to);   // [2026.10.15] 이미 불러온 값도 새 입력 방식으로(요청) · [2026.11.02] 이 회차 값만 · [2026.11.04] 회차 기록도
     col.carry = r[2] === '예';
     col.view = smViewOf(r[3]);   // [2026.11.11] 칸 표시 선택(요청)
     if(col.type === 'select') await vatProgEditOpts(col);
@@ -6776,6 +6793,7 @@ function closeColConvert(col, to){
     if(nv === '' || nv == null || nv === false) delete v[id]; else v[id] = nv;
   }));
   Object.values((closeData[closeKey()] || {}).rh || {}).forEach(L => L.forEach(x => { const v = x.v || {}; if(!(id in v)) return; const nv = closeConvertVal(v[id], col.type, to, closeYear); if(nv === '' || nv == null || nv === false) delete v[id]; else v[id] = nv; }));
+  Object.values((closeData[closeKey()] || {}).ch || {}).forEach(m => { if(Array.isArray(m[id])) m[id].forEach(e => { const nv = closeConvertVal(e.v, col.type, to, closeYear); if(nv !== '' && nv != null && nv !== false) e.v = nv; }); });   // [2026.12.08] 칸마다 둔 회차 기록도
   col.type = to;
 }
 // [2026.11.11] "works 모든 메뉴에 항목 일괄 변경"(요청) - 화면마다 cfg만 다르게 쓰는 공통 창
@@ -6787,7 +6805,7 @@ async function smBulkCols(cfg){
   const T = cfg.types || SM_COL_TYPES, KEEP = '(그대로)', lab = t => (T.find(x => x[0] === t) || [, t])[1];
   const html = `<div class="cl-bulk"><label class="cl-bulk-all"><input type="checkbox" onchange="document.querySelectorAll('.cl-bulk-it input').forEach(c => { c.checked = this.checked; c.onchange(); })"> 모두 고르기</label>
     <div class="cl-bulk-list">${cols.map(c => `<label class="cl-bulk-it"><input type="checkbox" onchange="window._clBulkSel[this.checked ? 'add' : 'delete']('${escapeAttr(c.id)}')"><span>${taxjEsc(String(c.label).replace(/\n/g, ' '))}</span><i>${taxjEsc(lab(c.type))}${smcIsIcon(c) && !SM_VIEW_NO_ICON.includes(lab(c.type)) ? ' · 아이콘' : ''}${cfg.carry && c.carry ? ' · ↻' : ''}</i></label>`).join('')}</div></div>`;
-  const fields = [{ label:'입력 방식', options: [KEEP].concat(T.map(x => x[1])), value: KEEP }].concat(cfg.carry ? [{ label: cfg.carry, options: [KEEP, '예', '아니오'], value: KEEP }] : []).concat([{ label:'칸 표시 (체크는 그대로)', options: [KEEP].concat(SM_VIEW_OPTS), value: KEEP }]);
+  const fields = [{ label:'입력 방식', options: [KEEP].concat(smTypeOpts(T)), value: KEEP }].concat(cfg.carry ? [{ label: cfg.carry, options: [KEEP, '예', '아니오'], value: KEEP }] : []).concat([{ label:'칸 표시 (체크는 그대로)', options: [KEEP].concat(SM_VIEW_OPTS), value: KEEP }]);
   const r = await smForm('항목 일괄 변경', fields, { okText:'적용', html, icon:'✎', wide:true });
   if(!r) return;
   const rT = r[0], rC = cfg.carry ? r[1] : KEEP, rV = r[cfg.carry ? 2 : 1];
@@ -6795,22 +6813,23 @@ async function smBulkCols(cfg){
   if(!sel.length) return smAlert('고른 항목이 없어요', '바꿀 항목을 체크해 주세요.');
   if(rT === KEEP && rC === KEEP && rV === KEEP) return;
   const to = rT === KEEP ? null : (T.find(x => x[1] === rT) || T[0])[0];
-  if(to && cfg.convert && sel.some(c => c.type !== to) && !(await smConfirm(`${sel.length}개 항목을 '${rT}'(으)로 바꿀까요?`, '이 회차에 적힌 값도 새 입력 방식으로 바꿔요. 맞지 않는 값은 글자로 남거나 비워질 수 있어요.', { okText:'바꾸기', icon:'!' }))) return;
+  if(to && cfg.convert && sel.some(c => c.type !== to) && !(await smConfirm(`${sel.length}개 항목을 '${rT}'(으)로 바꿀까요?`, '지금 보는 기간에 적힌 값도 새 입력 방식으로 바꿔요. 맞지 않는 값은 글자로 남거나 비워질 수 있어요.', { okText:'바꾸기', icon:'!' }))) return;
   let opts = null;
   for(const c of sel){
     if(to && c.type !== to){ if(cfg.convert) cfg.convert(c, to); else c.type = to; }
     if(to === 'select'){ if(!opts){ await vatProgEditOpts(c); opts = c.opts || []; } else c.opts = opts.slice(); }
     if(rC !== KEEP) c.carry = rC === '예';
+    if(to === 'dcm' && rV === KEEP) c.view = 'icon';   // [2026.12.08] 체크+날짜+메모는 기본 아이콘(요청)
     if(rV !== KEEP) c.view = SM_VIEW_NO_ICON.includes(lab(c.type)) ? 'text' : smViewOf(rV);
   }
   if(cfg.done) cfg.done(); scheduleGoogleSave();
   smToast(`${sel.length}개 항목을 바꿨어요`, 2000);
 }
 function closeBulkCols(){ return smBulkCols({ cols: closeCols, types: CLOSE_TYPES, carry:'다음 해 결산으로 이어받기', convert: closeColConvert, done: renderClose }); }
-function vatProgBulkCols(){ return smBulkCols({ cols: vatProgCols.filter(c => !c.fa), types: VAT_PROG_TYPES, carry:'다음 기수로 이어받기', done: renderVat }); }
-function vatCustomBulkCols(){ return smBulkCols({ cols: vatCustomCols, types: SM_COL_TYPES, done: renderVat }); }
-function payBulkCols(){ return smBulkCols({ cols: payCustomCols, types: PAY_COL_TYPES, done: renderPay }); }
-function taxBulkCols(kind){ return smBulkCols({ cols: taxCols(kind), types: SM_COL_TYPES, done: () => TAX_COL_KINDS[kind].render() }); }
+function vatProgBulkCols(){ return smBulkCols({ cols: vatProgCols.filter(c => !c.fa), types: VAT_PROG_TYPES, carry:'다음 기수로 이어받기', convert: (c, to) => smColTypeTo(c, to, [vatProg[vatProgKey()]], vatYear), done: renderVat }); }
+function vatCustomBulkCols(){ return smBulkCols({ cols: vatCustomCols, types: SM_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, Object.values(vatCustomVals), vatYear), done: renderVat }); }
+function payBulkCols(){ return smBulkCols({ cols: payCustomCols, types: PAY_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, [payCustomVals[payMonth]], payMonth.slice(0, 4)), done: renderPay }); }
+function taxBulkCols(kind){ return smBulkCols({ cols: taxCols(kind), types: SM_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, [(taxColVals[kind] || {})[TAX_COL_KINDS[kind].year()]], TAX_COL_KINDS[kind].year()), done: () => TAX_COL_KINDS[kind].render() }); }
 function closeNumInput(el, cid, colId){ const t = el.value.replace(/,/g, '').trim(); const v = /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : el.value.trim(); el.value = typeof v === 'number' ? v.toLocaleString('ko-KR') : v; closeSetVal(cid, colId, v); }
 // [2026.11.11] "개인웹도 아이콘 위에 뜨는 팝업을 귀여운 모드로"(요청) - title이 달린 요소에 마우스를 올리면 브라우저 기본 글상자 대신 분홍 말풍선.
 //   보이는 동안만 title을 data-sm-title로 옮겨 두고(기본 글상자가 겹쳐 뜨지 않게) 마우스가 나가면 되돌림. 휴대폰(마우스 없음)은 그대로
@@ -7050,17 +7069,17 @@ document.addEventListener('keydown', e => { if((e.ctrlKey || e.metaKey) && !e.sh
 //   각 화면에 원래 있던 입력 방식은 원래 모양 그대로 쓰고, 없던 입력 방식·아이콘 표시만 아래 공통 칸(smcTd)으로 그림
 //   칸 표시를 고른 적 없으면 기간·글자(팝업)은 아이콘, 나머지는 글자 전체
 // (SM_COL_TYPES·SM_VIEW_OPTS는 먼저 쓰이는 부가세 진행 목록 바로 위에 둠)
-function smcIsIcon(c){ return c.view ? c.view === 'icon' : (c.type === 'range' || c.type === 'memo' || c.type === 'rangedate'); }
-function smViewField(col){ return { label:'칸 표시 (체크는 그대로)', options: SM_VIEW_OPTS, value: col && smcIsIcon(col) ? SM_VIEW_OPTS[1] : SM_VIEW_OPTS[0] }; }
+function smcIsIcon(c){ return c.view ? c.view === 'icon' : (c.type === 'range' || c.type === 'memo' || c.type === 'rangedate' || c.type === 'dcm'); }
+function smViewField(col){ return { label:'칸 표시 (체크는 그대로)', options: SM_VIEW_OPTS, value: !col || smcIsIcon(col) ? SM_VIEW_OPTS[1] : SM_VIEW_OPTS[0] }; }   // 새 항목은 기본 방식(체크+날짜+메모)이 아이콘
 // [2026.11.11] "칸 표시는 아이콘으로 쓸 수 있는 것만 활성화"(요청) - 항목 추가·수정 창에서 입력 방식이 체크·체크+날짜·완납·미납이면 칸 표시 칸을 끄고 '글자 전체'로(바꾸면 바로 따라 바뀜)
 const SM_VIEW_NO_ICON = ['체크', '체크+날짜', '완납·미납'];
 function smViewSync(root){
   (root || document).querySelectorAll('.sm-modal-backdrop').forEach(m => {
-    const sels = Array.from(m.querySelectorAll('select')), vs = sels.find(x => Array.from(x.options).some(o => o.text === SM_VIEW_OPTS[1])), ts = sels.find(x => Array.from(x.options).some(o => o.text === '체크+날짜'));
+    const sels = Array.from(m.querySelectorAll('select')), vs = sels.find(x => Array.from(x.options).some(o => o.text === SM_VIEW_OPTS[1])), ts = sels.find(x => Array.from(x.options).some(o => o.text === SM_TYPE_DEF));
     if(!vs || !ts) return;
     const off = SM_VIEW_NO_ICON.includes(ts.value);
     if(off){ vs.value = SM_VIEW_OPTS[0]; } vs.disabled = off; vs.style.opacity = off ? '.5' : ''; vs.title = off ? '체크 칸은 아이콘으로 바꿀 수 없어요' : '';
-    if(!ts._smv){ ts._smv = 1; ts.addEventListener('change', () => smViewSync(m.parentNode || document)); }
+    if(!ts._smv){ ts._smv = 1; ts.addEventListener('change', () => { if(!Array.from(vs.options).some(o => o.text === '(그대로)')){ if(ts.value === SM_TYPE_DEF || ts.value === '글자(팝업)') vs.value = SM_VIEW_OPTS[1]; else if(ts.value === '글자(줄글)' || ts.value === '드롭다운') vs.value = SM_VIEW_OPTS[0]; } smViewSync(m.parentNode || document); }); }   // [2026.12.08] 체크+날짜+메모·글자(팝업)를 고르면 아이콘이 기본
   });
 }
 (function(){ const go = () => new MutationObserver(ms => { if(ms.some(x => Array.from(x.addedNodes).some(n => n.nodeType === 1 && n.classList && n.classList.contains('sm-modal-backdrop')))) setTimeout(() => smViewSync(document), 0); }).observe(document.body, { childList:true }); if(document.body) go(); else document.addEventListener('DOMContentLoaded', go); })();
@@ -7089,7 +7108,7 @@ function smcFmt(type, v, year){
   if(type === 'checkdate') return v === true ? '체크됨(날짜 없음)' : smcIso(v) ? String(v).replace(/-/g, '.') : String(v);
   if(type === 'memo') return String(v).split('\n').map(x => x.trim()).filter(Boolean).join(' / ');
   if(type === 'monthdate'){ const o = smcMd(v); return [o.mo ? smcFmt('month', o.mo, y) : '', o.m, o.d ? '처리 ' + d(o.d) : ''].filter(Boolean).join(' · '); }
-  if(type === 'dcm'){ const o = smcDcm(v); return [o.d ? d(o.d) : '', o.ck ? '✓ 체크' : '', o.m].filter(Boolean).join(' · '); }
+  if(type === 'dcm'){ const o = smcDcm(v); return [o.r ? smcFmt('range', o.r, y) + (smcRdName(o.r, y) ? ` (${smcRdName(o.r, y)})` : '') : '', o.d ? (o.r ? '처리 ' : '') + d(o.d) : '', o.ck ? '✓ 체크' : '', o.m].filter(Boolean).join(' · '); }
   if(type === 'rangedate'){ const o = smcRd(v); return [o.r ? smcFmt('range', o.r, y) + (smcRdName(o.r, y) ? ` (${smcRdName(o.r, y)})` : '') : '', o.m, o.d ? '처리 ' + d(o.d) : ''].filter(Boolean).join(' · '); }
   return String(v);
 }
@@ -7107,57 +7126,36 @@ const SMC_Q = [['01-01','03-31'], ['04-01','06-30'], ['07-01','09-30'], ['10-01'
 function smcRdQs(r, y){ const [a, b] = String(r || '').split('~'); const qa = SMC_Q.findIndex(q => a === `${y}-${q[0]}`), qb = SMC_Q.findIndex(q => b === `${y}-${q[1]}`); return qa >= 0 && qb >= qa ? [qa + 1, qb + 1] : null; }
 // [2026.11.11] 월+처리날짜(요청) - 값 { mo:'YYYY-MM', m:'메모', d:'처리날짜' }. 예전 월·날짜·글자 값도 읽음
 // [2026.11.16] "항목 추가 입력 방법에 날짜+체크+메모"(요청) - 값 { d:'날짜', ck:true, m:'메모' }(빈 것은 뺌). 예전 날짜·체크·글자 값도 그대로 읽음
+// [2026.12.08] 기간(r:'시작~끝')도 같이 담음(요청: 날짜를 월·기간·분기·반기·전전월·전월로) - 예전 방식(날짜·월·기간·기간+처리날짜·월+처리날짜·체크·글자) 값도 잃지 않고 읽음
+//   예전 기간·월+처리날짜 값은 처리날짜가 있으면 ✓였으므로 체크로 읽음(새로 저장한 값은 ck를 적어 구분)
+function smcMoRange(mo){ const [y, m] = String(mo).split('-').map(Number); return `${mo}-01~${mo}-${pad2(new Date(y, m, 0).getDate())}`; }
 function smcDcm(v){
-  if(v && typeof v === 'object' && !Array.isArray(v)) return { d: v.d || '', ck: !!v.ck, m: v.m || '' };
-  if(v === true) return { d: '', ck: true, m: '' };
-  const t = v == null || v === false ? '' : String(v);
-  return smcIso(t) ? { d: t, ck: false, m: '' } : { d: '', ck: false, m: t };
+  if(v && typeof v === 'object' && !Array.isArray(v)){
+    const mo = /^\d{4}-\d{2}$/.test(v.mo || ''), r = v.r || (mo ? smcMoRange(v.mo) : '');
+    return { r, d: v.d || '', ck: v.ck === undefined ? !!(r && v.d) : !!v.ck, m: [v.mo && !mo ? v.mo : '', v.m || ''].filter(Boolean).join(' ') };
+  }
+  if(v === true) return { r: '', d: '', ck: true, m: '' };
+  let t = v == null || v === false ? '' : typeof v === 'number' ? v.toLocaleString('ko-KR') : Array.isArray(v) ? v.join('\n') : String(v);
+  if(t === 'na') t = '미해당';
+  if(smRtIs(t)) t = smRtText(t);
+  if(t !== '~' && /^(\d{4}-\d{2}-\d{2})?~(\d{4}-\d{2}-\d{2})?$/.test(t)) return { r: t, d: '', ck: false, m: '' };
+  if(/^\d{4}-(0[1-9]|1[0-2])$/.test(t)) return { r: smcMoRange(t), d: '', ck: false, m: '' };
+  const o = closeDateMemo(t);
+  return { r: '', d: o.d, ck: false, m: o.m };
 }
-function smcDcmVal(o){ const v = {}; if(o.d) v.d = o.d; if(o.ck) v.ck = true; if(o.m) v.m = o.m; return Object.keys(v).length ? v : ''; }
+function smcDcmVal(o){ const v = {}; if(o.r) v.r = o.r; if(o.d) v.d = o.d; if(o.ck) v.ck = true; else if(o.r && o.d) v.ck = false; if(o.m) v.m = o.m; return Object.keys(v).length ? v : ''; }
+// 항목의 입력 방식을 바꿀 때 적힌 값도 같이(체크+날짜+메모로/에서 바꿀 때만 - 그 밖은 예전처럼 방식만). rowsList = [{ 거래처: { 항목id: 값 } }, …]
+function smColTypeTo(col, to, rowsList, year){
+  const from = col.type; if(from === to) return;
+  if(from === 'dcm' || to === 'dcm') (rowsList || []).forEach(rows => Object.values(rows || {}).forEach(v => {
+    if(!v || typeof v !== 'object' || !(col.id in v)) return;
+    const nv = closeConvertVal(v[col.id], from, to, year);
+    if(nv === '' || nv == null || nv === false) delete v[col.id]; else v[col.id] = nv;
+  }));
+  col.type = to;
+}
 function smcDcmCheck(cb){ const { S, k, c, cur } = smcCtx(cb); const o = smcDcm(cur); o.ck = cb.checked; S.set(k, c, smcDcmVal(o)); }
-function smcDcmPop(btn){
-  const { s, k, c } = btn.dataset, r = btn.getBoundingClientRect();
-  const pop = document.createElement('div');
-  pop.id = 'closeDatePop'; pop.className = 'cl-pop'; pop.style.width = '280px';
-  document.body.appendChild(pop);
-  const place = () => { const pw = pop.offsetWidth, ph = pop.offsetHeight; pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left)) + 'px'; pop.style.top = (r.bottom + ph + 8 > window.innerHeight ? Math.max(8, r.top - ph - 4) : r.bottom + 4) + 'px'; };
-  const S = SMC[s], hist = () => (S.hist ? S.hist(k, c) : '');
-  const view = () => {
-    if(S.hist) return edit();   // [2026.11.17] 회차 목록이 있는 창(결산)은 위 = 회차 기록(✎·×), 아래 = 바로 입력
-    const o = smcDcm(S.get(k, c)); if(!o.d && !o.ck && !o.m) return edit();
-    const row = (l, v) => v ? `<div class="rd-row"><span>${l}</span><b style="white-space:pre-wrap;">${taxjEsc(v)}</b></div>` : '';
-    const hh = hist();
-    pop.innerHTML = `${closePopX()}${hh}<div class="rd-view${hh ? '' : ' top'}">${row('날짜', o.d ? (smcIso(o.d) ? o.d.replace(/-/g, '.') : o.d) : '')}${row('체크', o.ck ? '✓ 체크됨' : '')}${row('메모', o.m)}</div>
-      <div class="cl-pop-row" style="justify-content:flex-end;"><button type="button" data-a="edit">수정</button><button type="button" data-a="del" class="del">삭제</button></div>`;
-    closePopWire(pop);
-    pop.querySelector('[data-a=edit]').onclick = e => { e.stopPropagation(); edit(); };
-    pop.querySelector('[data-a=del]').onclick = async e => { e.stopPropagation(); closeDatePopClose(); if(await smConfirm('이 칸을 지울까요?', '날짜·체크·메모가 모두 지워져요.', { tone:'danger', icon:'!', okText:'삭제' })) S.set(k, c, ''); };
-    place();
-  };
-  const edit = () => {
-    const o = smcDcm(S.get(k, c)), has = !!(o.d || o.ck || o.m);
-    pop.innerHTML = `${closePopX()}${hist()}<div class="rd-lab">날짜</div>
-      <div class="cl-pop-range"><input type="date" class="rd-d" value="${smcIso(o.d) ? o.d : ''}"><button type="button" data-a="today">오늘</button></div>
-      <label class="rd-lab" style="display:flex; align-items:center; gap:6px; cursor:pointer;"><input type="checkbox" class="rd-ck" ${o.ck ? 'checked' : ''} style="width:auto; margin:0;"> 체크</label>
-      <div class="rd-lab">메모</div>
-      <textarea class="cl-pop-text rd-m" rows="2" placeholder="메모" style="resize:vertical;">${taxjEsc(o.m)}</textarea>
-      <div class="cl-pop-row" style="justify-content:space-between;"><button type="button" data-a="${has ? 'back' : 'close'}">${has ? '취소' : '닫기'}</button><button type="button" data-a="ok" style="font-weight:800; color:var(--primary-dark);">저장</button></div>`;
-    closePopWire(pop);
-    const id = pop.querySelector('.rd-d'), ick = pop.querySelector('.rd-ck'), im = pop.querySelector('.rd-m');
-    pop.querySelector('[data-a=today]').onclick = () => { id.value = todayStr(); };
-    pop.querySelector('[data-a=back], [data-a=close]').onclick = e => { e.stopPropagation(); if(has) view(); else closeDatePopClose(); };
-    const save = () => {
-      if(id.value && !/^\d{4}-/.test(id.value)) return smAlert('날짜를 확인해 주세요', '연도는 4자리로 입력해요.');
-      closeDatePopClose();   // 저장하면 닫아서 표에 반영된 걸 바로 봄
-      S.set(k, c, smcDcmVal({ d: id.value, ck: ick.checked, m: im.value.trim() }));
-    };
-    pop.querySelector('[data-a=ok]').onclick = save;
-    im.addEventListener('keydown', e => { if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); save(); } if(e.key === 'Escape') closeDatePopClose(); });
-    place();
-  };
-  view();
-  setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
-}
+function smcDcmPop(btn){ return smcRdPop(btn, true); }   // [2026.12.08] 기간+처리날짜 창과 하나로(체크 + 기간 + 처리날짜 + 메모)
 function smcMd(v){
   if(v && typeof v === 'object' && !Array.isArray(v)) return { mo: v.mo || '', m: v.m || '', d: v.d || '' };
   const t = v == null || v === false ? '' : String(v);
@@ -7222,11 +7220,11 @@ function smcTd(s, k, col, val, tdCls){
   if(t === 'checkdate') return `${td}<input type="checkbox" ${val ? 'checked' : ''} ${at} title="${escapeAttr(val ? smcFmt(t, val, y) + ' · 누르면 해제' : '체크하면 날짜 입력')}" onclick="smcCheckDate(this, event)"></td>`;
   const has = val != null && val !== '';
   const AF = t === 'memo' ? smAttOf(smAttKey(s === 'close' ? 'close' : s, smcPer(s), k, col.id)) : [];   // [2026.11.11] 글자(팝업) 첨부파일
-  const icSub = s === 'close' && has ? smIcShort(t, val, y) : '';   // [2026.11.16] 결산 아이콘 아래 작은 날짜
-  if(smcIsIcon(col)) return `${td}<button type="button" class="cl-dt vp-memo${has || AF.length ? ' has' : ''}${icSub ? ' has-sub' : ''}" ${at} title="${escapeAttr((has ? (t === 'memo' ? smRtText(val) : smcFmt(t, val, y)) : AF.length ? '' : '입력') + smAttTip(AF))}" onclick="smcPop(this)">${AF.length ? ICON_CL_CLIP + (AF.length > 1 ? `<span class="vt-ic-n">${AF.length}</span>` : '') : has ? (/^(date|month|range|rangedate|monthdate)$/.test(t) ? ICON_CL_CAL : ICON_MEMO_DOC) : ''}${icSub ? `<span class="cl-ic-sub">${taxjEsc(icSub)}</span>` : ''}</button></td>`;
+  const icSub = (s === 'close' || t === 'dcm') && has ? smIcShort(t, val, y) : '';   // [2026.11.16] 결산 아이콘 아래 작은 날짜
+  if(smcIsIcon(col)) return `${td}<button type="button" class="cl-dt vp-memo${has || AF.length ? ' has' : ''}${icSub ? ' has-sub' : ''}" ${at} title="${escapeAttr((has ? (t === 'memo' ? smRtText(val) : smcFmt(t, val, y)) : AF.length ? '' : '입력') + smAttTip(AF))}" onclick="smcPop(this)">${AF.length ? ICON_CL_CLIP + (AF.length > 1 ? `<span class="vt-ic-n">${AF.length}</span>` : '') : has ? (/^(date|month|range|rangedate|monthdate)$/.test(t) || (t === 'dcm' && (o0 => o0.r || o0.d || o0.ck)(smcDcm(val))) ? ICON_CL_CAL : ICON_MEMO_DOC) : ''}${icSub ? `<span class="cl-ic-sub">${taxjEsc(icSub)}</span>` : ''}</button></td>`;
   if(t === 'select'){ const opts = col.opts || [], sv = has ? String(val) : ''; return `<td><select class="vp-in" style="min-width:84px;" ${at} onchange="smcSet(this, this.value)"><option value=""></option>${(sv && !opts.includes(sv) ? [sv] : []).concat(opts).map(o => `<option ${o === sv ? 'selected' : ''}>${taxjEsc(o)}</option>`).join('')}</select></td>`; }
   if(t === 'monthdate' && !smcIsIcon(col)){ const o = smcMd(val), y2 = S.year(); return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y2) : '입력')}" onclick="smcPop(this)">${has ? `${smMemoShort([o.mo ? smcFmt('month', o.mo, y2) : ''], o.m)}${o.d ? `<span class="rd-dd">✓${taxjEsc(smcFmt('date', o.d, y2))}</span>` : ''}` : ''}</button></td>`; }   // [2026.11.11] 월+처리날짜
-  if(t === 'dcm' && !smcIsIcon(col)){ const o = smcDcm(val); return `${td}<span class="smc-dcm"><input type="checkbox" ${o.ck ? 'checked' : ''} ${at} title="체크" onchange="smcDcmCheck(this)"><button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y) : '날짜·메모 입력')}" onclick="smcPop(this)">${o.d ? taxjEsc(smcFmt('date', o.d, y)) : ''}${o.m ? `<span class="smc-dcm-m" title="${escapeAttr(o.m)}">*</span>` : ''}</button></span></td>`; }   // [2026.11.16] 날짜+체크+메모
+  if(t === 'dcm' && !smcIsIcon(col)){ const o = smcDcm(val); return `${td}<span class="smc-dcm"><input type="checkbox" ${o.ck ? 'checked' : ''} ${at} title="체크" onchange="smcDcmCheck(this)"><button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y) : '날짜·메모 입력')}" onclick="smcPop(this)">${taxjEsc([o.r ? smcFmt('range', o.r, y) : '', o.d ? smcFmt('date', o.d, y) : ''].filter(Boolean).join(' · '))}${o.m ? `<span class="smc-dcm-m" title="${escapeAttr(o.m)}">*</span>` : ''}</button></span></td>`; }   // [2026.11.16] 날짜+체크+메모
   if(t === 'rangedate'){ const o = smcRd(val), y2 = S.year(); return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y2) : '입력')}" onclick="smcPop(this)">${has ? `${smMemoShort([o.r ? smcFmt('range', o.r, y2) : ''], o.m)}${o.d ? `<span class="rd-dd">✓${taxjEsc(smcFmt('date', o.d, y2))}</span>` : ''}` : ''}</button></td>`; }
   if(t === 'text' || t === 'num') return `<td class="note-cell"><input type="text" value="${escapeAttr(smcFmt(t, val, y))}" ${at}${t === 'num' ? ' inputmode="numeric" data-fmt="money"' : ''} onchange="smcText(this)" style="width:100%;${t === 'num' ? ' text-align:right;' : ''}"></td>`;
   return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? String(val) : '입력')}" onclick="smcPop(this)">${taxjEsc(smcFmt(t, val, y))}</button></td>`;
@@ -7237,37 +7235,39 @@ SMC.vatc = { per: () => `${vatYear}-${vatTPeriod()}`, perLabel: vatProgKeyLabel,
 SMC.pay = { per: () => String(payMonth), perLabel: p => { const [y, m] = String(p).split('-'); return m ? `${y}년 ${Number(m)}월` : p; }, get: (k, c) => payCv(k)[c], set: (k, c, v) => setPayCustomVal(k, c, v), year: () => String(payMonth).slice(0, 4), col: id => payCustomCols.find(x => x.id === id) };
 ['corp', 'indiv'].forEach(kind => { SMC['tax-' + kind] = { get: (k, c) => taxColVal(kind, k, c), set: (k, c, v) => taxSetVal(kind, k, c, v), year: () => TAX_COL_KINDS[kind].year(), col: id => taxCols(kind).find(x => x.id === id) }; });
 // [2026.11.11] 기간+처리날짜 창(요청) - 값이 있으면 먼저 내용 보기(수정·삭제), 없거나 '수정'이면 입력(기간: 분기·상·하반기·직접 입력·메모 / 처리날짜: 오늘·직접)
-function smcRdPop(btn){
+// [2026.12.08] D = 체크+날짜+메모 칸(요청: 날짜는 창 안에서 월·분기·반기·전전월·전월·기간으로)
+function smcRdPop(btn, D){
   const { s, k, c } = btn.dataset, r = btn.getBoundingClientRect();
   const pop = document.createElement('div');
   pop.id = 'closeDatePop'; pop.className = 'cl-pop'; pop.style.width = '300px';
   document.body.appendChild(pop);
   const place = () => { const pw = pop.offsetWidth, ph = pop.offsetHeight; pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left)) + 'px'; pop.style.top = (r.bottom + ph + 8 > window.innerHeight ? Math.max(8, r.top - ph - 4) : r.bottom + 4) + 'px'; };
-  const S = SMC[s], y = S.year(), hist = () => (S.hist ? S.hist(k, c) : '');
+  const S = SMC[s], y = S.year(), parse = D ? smcDcm : smcRd, hist = () => (S.hist ? S.hist(k, c) : '');
   const view = () => {
     if(S.hist) return edit();   // [2026.11.17] 결산은 바로 입력
-    const o = smcRd(S.get(k, c)), nm = o.r ? smcRdName(o.r, y) : '';
-    if(!o.r && !o.m && !o.d) return edit();
+    const o = parse(S.get(k, c)), nm = o.r ? smcRdName(o.r, y) : '';
+    if(!o.r && !o.m && !o.d && !o.ck) return edit();
     const row = (l, v) => v ? `<div class="rd-row"><span>${l}</span><b>${taxjEsc(v)}</b></div>` : '';
     const hh = hist();
-    pop.innerHTML = `${closePopX()}${hh}<div class="rd-view${hh ? '' : ' top'}">${row('기간', o.r ? smcFmt('range', o.r, y) + (nm ? ` (${nm})` : '') : '')}${row('메모', o.m)}${row('처리날짜', o.d ? (smcIso(o.d) ? o.d.replace(/-/g, '.') : o.d) : '')}</div>
+    pop.innerHTML = `${closePopX()}${hh}<div class="rd-view${hh ? '' : ' top'}">${row('기간', o.r ? smcFmt('range', o.r, y) + (nm ? ` (${nm})` : '') : '')}${row('체크', o.ck ? '✓ 체크됨' : '')}${row('메모', o.m)}${row('처리날짜', o.d ? (smcIso(o.d) ? o.d.replace(/-/g, '.') : o.d) : '')}</div>
       <div class="cl-pop-row" style="justify-content:flex-end;"><button type="button" data-a="edit">수정</button><button type="button" data-a="del" class="del">삭제</button></div>`;
     closePopWire(pop);
     pop.querySelector('[data-a=edit]').onclick = e => { e.stopPropagation(); edit(); };
-    pop.querySelector('[data-a=del]').onclick = async e => { e.stopPropagation(); closeDatePopClose(); if(await smConfirm('이 칸을 지울까요?', '기간·메모·처리날짜가 모두 지워져요.', { tone:'danger', icon:'!', okText:'삭제' })) S.set(k, c, ''); };
+    pop.querySelector('[data-a=del]').onclick = async e => { e.stopPropagation(); closeDatePopClose(); if(await smConfirm('이 칸을 지울까요?', D ? '체크·날짜·메모가 모두 지워져요.' : '기간·메모·처리날짜가 모두 지워져요.', { tone:'danger', icon:'!', okText:'삭제' })) S.set(k, c, ''); };
     place();
   };
   const edit = () => {
-    const o = smcRd(S.get(k, c)), [a0, b0] = o.r ? o.r.split('~') : ['', ''], has = !!(o.r || o.m || o.d);
-    pop.innerHTML = `${closePopX()}${hist()}<div class="rd-lab">기간</div>
-      <div class="cl-pop-row rd-modes"><button type="button" data-md="mo">월</button><button type="button" data-md="q">분기</button><button type="button" data-md="h">반기</button><button type="button" data-md="cur">1.1~당월</button><button type="button" data-md="prev">1.1~전월</button><button type="button" data-md="dir">직접</button></div>
+    const o = parse(S.get(k, c)), [a0, b0] = o.r ? o.r.split('~') : ['', ''], has = !!(o.r || o.m || o.d || o.ck);
+    pop.innerHTML = `${closePopX()}${hist()}${D ? `<label class="rd-lab" style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:0;"><input type="checkbox" class="rd-ck" ${o.ck ? 'checked' : ''} style="width:auto; margin:0;"> 체크</label>` : ''}<div class="rd-lab">${D ? '날짜' : '기간'}</div>
+      <div class="cl-pop-row rd-modes">${D ? [['mo','월'], ['q','분기'], ['h','반기'], ['pp','전전월'], ['p1','전월'], ['dir','기간']].map(([k0, l]) => `<button type="button" data-md="${k0}">${l}</button>`).join('') : `<button type="button" data-md="mo">월</button><button type="button" data-md="q">분기</button><button type="button" data-md="h">반기</button><button type="button" data-md="cur">1.1~당월</button><button type="button" data-md="prev">1.1~전월</button><button type="button" data-md="dir">직접</button>`}</div>
       <div class="cl-pop-row rd-pane rd-mons" data-pane="mo" hidden>${Array.from({ length:12 }, (_, i) => `<button type="button" data-mon="${i + 1}">${i + 1}월</button>`).join('')}</div>
       <div class="cl-pop-row rd-pane" data-pane="q" hidden>${['1분기','2분기','3분기','4분기'].map((n, i) => `<button type="button" data-qn="${i + 1}">${n}</button>`).join('')}</div>
       <div class="cl-pop-row rd-pane" data-pane="h" hidden><button type="button" data-qh="1,2">상반기</button><button type="button" data-qh="3,4">하반기</button></div>
       <div class="cl-pop-range"><input type="date" class="cl-r-a" value="${smcIso(a0) ? a0 : ''}" title="시작일"><span>~</span><input type="date" class="cl-r-b" value="${smcIso(b0) ? b0 : ''}" title="끝 날짜"></div>
-      <input type="text" class="cl-pop-text rd-m" placeholder="메모 (예: 예정, 불공정리만)" value="${escapeAttr(o.m)}">
+      ${D ? '' : `<input type="text" class="cl-pop-text rd-m" placeholder="메모 (예: 예정, 불공정리만)" value="${escapeAttr(o.m)}">`}
       <div class="rd-lab">처리날짜</div>
       <div class="cl-pop-range"><input type="date" class="rd-d" value="${smcIso(o.d) ? o.d : ''}"><button type="button" data-a="today">오늘</button></div>
+      ${D ? `<div class="rd-lab">메모</div><textarea class="cl-pop-text rd-m" rows="2" placeholder="메모 (Ctrl+Enter로 저장)" style="font:inherit; font-size:13px; line-height:1.5; border:1px solid var(--border); border-radius:8px; padding:6px 8px; width:100%; box-sizing:border-box; resize:vertical; min-height:52px;">${taxjEsc(o.m)}</textarea>` : ''}
       <div class="cl-pop-row" style="justify-content:space-between;"><button type="button" data-a="${has ? 'back' : 'close'}">${has ? '취소' : '닫기'}</button><button type="button" data-a="ok" style="font-weight:800; color:var(--primary-dark);">저장</button></div>`;
     closePopWire(pop);
     const ia = pop.querySelector('.cl-r-a'), ib = pop.querySelector('.cl-r-b'), im = pop.querySelector('.rd-m'), id = pop.querySelector('.rd-d');
@@ -7297,6 +7297,7 @@ function smcRdPop(btn){
       const m = b.dataset.md, open = b.classList.contains('on');
       if(m === 'q' || m === 'h' || m === 'mo'){ mPaint(); return md(open ? '' : m); }
       if(m === 'dir'){ md('dir'); ia.focus(); return; }
+      if(m === 'pp' || m === 'p1'){ const t0 = new Date(), n = m === 'pp' ? -2 : -1; ia.value = ymd(new Date(t0.getFullYear(), t0.getMonth() + n, 1)); ib.value = ymd(new Date(t0.getFullYear(), t0.getMonth() + n + 1, 0)); md(m); ia.dispatchEvent(new Event('change')); return; }
       const now = new Date(), end = m === 'cur' ? new Date(now.getFullYear(), now.getMonth() + 1, 0) : new Date(now.getFullYear(), now.getMonth(), 0);
       ia.value = `${end.getFullYear()}-01-01`; ib.value = ymd(end); md(m);
       const q = smcRdQs(`${ia.value}~${ib.value}`, y); qs = new Set(q ? Array.from({ length: q[1] - q[0] + 1 }, (_, j) => q[0] + j) : []); qPaint();
@@ -7306,11 +7307,12 @@ function smcRdPop(btn){
     const save = () => {
       if([ia, ib, id].some(i => i.value && !/^\d{4}-/.test(i.value))) return smAlert('날짜를 확인해 주세요', '연도는 4자리로 입력해요.');
       const v = {}; if(ia.value || ib.value) v.r = `${ia.value}~${ib.value}`; if(im.value.trim()) v.m = im.value.trim(); if(id.value) v.d = id.value;
+      if(D) v.ck = pop.querySelector('.rd-ck').checked;
       closeDatePopClose();   // [2026.11.11] "등록·수정하면 창이 닫히게"(요청) - 저장하면 닫음(다시 누르면 내용 보기·수정·삭제)
-      S.set(k, c, Object.keys(v).length ? v : '');
+      S.set(k, c, D ? smcDcmVal(v) : Object.keys(v).length ? v : '');
     };
     pop.querySelector('[data-a=ok]').onclick = save;
-    im.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing){ e.preventDefault(); save(); } if(e.key === 'Escape') closeDatePopClose(); });
+    im.addEventListener('keydown', e => { if(e.key === 'Enter' && !e.isComposing && (!D || e.ctrlKey || e.metaKey)){ e.preventDefault(); save(); } if(e.key === 'Escape') closeDatePopClose(); });
     place();
   };
   view();
@@ -7399,7 +7401,12 @@ function smIcShort(t, v, y){
   const ms = m => { m = String(m || '').trim(); return m ? (m.length > 4 ? m.slice(0, 4) + '…' : m) : ''; };
   if(t === 'rangedate'){ const o = smcRd(v), p = /미해당/.test(o.m) ? '미해당' : em(o.r) || ms(o.m); return (o.d ? '✓' : '') + p; }
   if(t === 'monthdate'){ const o = smcMd(v), p = /미해당/.test(o.m) ? '미해당' : o.mo ? `${Number(o.mo.slice(5))}월` : ms(o.m); return (o.d ? '✓' : '') + p; }
-  if(t === 'dcm'){ const o = smcDcm(v); return /미해당/.test(o.m) ? (o.ck || o.d ? '✓' : '') + '미해당' : (o.ck ? '✓' : '') + (d(o.d) || ms(o.m)); }   // [2026.11.16] 날짜+체크+메모도 미해당이면 다른 칸처럼 (✓)미해당
+  if(t === 'dcm'){   // [2026.11.16] 날짜+체크+메모도 미해당이면 다른 칸처럼 (✓)미해당 · [2026.12.08] ✓ + 기간 끝 월(없으면 날짜), 메모가 더 있으면 *
+    const o = smcDcm(v), st = smStarParse(o.m), c0 = o.ck ? '✓' : '';
+    if(/미해당/.test(o.m)) return (o.ck || o.d ? '✓' : '') + '미해당';
+    const p = em(o.r) || d(o.d);
+    return p ? c0 + p + (st ? '★' : o.m ? '*' : '') : c0 + (st ? '★' : ms(o.m));
+  }
   return '';
 }
 function closeIconBtn(cid, colId, val, tip, fn, svg){
@@ -7731,7 +7738,7 @@ function taxDatePop(btn){
   smShowPicker(di);
 }
 async function taxAddCol(kind){
-  const r = await smForm(`${TAX_COL_KINDS[kind].label} 항목 추가`, [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식', options: SM_COL_TYPES.map(x => x[1]), value:'날짜' }, smViewField()], { okText:'추가' });
+  const r = await smForm(`${TAX_COL_KINDS[kind].label} 항목 추가`, [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES), value: SM_TYPE_DEF }, smViewField()], { okText:'추가' });
   if(!r || !r[0].trim()) return;
   const col = { id: 't' + Date.now().toString(36), label: r[0].trim(), type: smTypeOf(r[1]), view: smViewOf(r[2]), pos: 'end' };
   if(col.type === 'select' && !(await vatProgEditOpts(col))) return;
@@ -7740,7 +7747,7 @@ async function taxAddCol(kind){
 }
 async function taxEditCol(kind, id){
   const K = TAX_COL_KINDS[kind], y = K.year(), col = taxCols(kind).find(c => c.id === id); if(!col) return;
-  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: SM_COL_TYPES.map(x => x[1]), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
+  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES, col.type), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
   if(r === undefined) return;
   if(r === null){
     const a = await smColDelAsk(col.label, `${y}년 귀속`, '모든 귀속연도');   // [2026.11.05] 자세히 물어봄(요청)
@@ -7750,7 +7757,7 @@ async function taxEditCol(kind, id){
     if(a.what !== 'col') Object.entries(hit).forEach(([k, ids]) => Object.values(((taxColVals[kind] || {})[k]) || {}).forEach(v => ids.forEach(i => { delete v[i]; })));
   }else{
     if(r[0].trim()) col.label = r[0].trim();
-    col.type = smTypeOf(r[1]); col.view = smViewOf(r[2]);
+    smColTypeTo(col, smTypeOf(r[1]), [(taxColVals[kind] || {})[TAX_COL_KINDS[kind].year()]], TAX_COL_KINDS[kind].year()); col.view = smViewOf(r[2]);
     if(col.type === 'select') await vatProgEditOpts(col);
   }
   K.render(); scheduleGoogleSave();
@@ -9388,7 +9395,7 @@ function pSubQuickSet(cid, item, v){
   pItSave();
 }
 async function pAddCol(kind){
-  const r = await smForm(`${P_TAX[kind]} 항목 추가`, [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식', options: SM_COL_TYPES.map(x => x[1]), value:'날짜' }, smViewField()], { okText:'추가' });
+  const r = await smForm(`${P_TAX[kind]} 항목 추가`, [{ label:'항목 이름', placeholder:'예: 자료 요청' }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES), value: SM_TYPE_DEF }, smViewField()], { okText:'추가' });
   if(!r || !r[0].trim()) return;
   const col = { id: 'p' + Date.now().toString(36), label: r[0].trim(), type: smTypeOf(r[1]), view: smViewOf(r[2]), pos:'end' };
   if(col.type === 'select' && !(await vatProgEditOpts(col))) return;
@@ -9397,7 +9404,7 @@ async function pAddCol(kind){
 }
 async function pEditCol(kind, id){
   const per = pPerOf(kind), col = pColsOwn(kind).find(c => c.id === id); if(!col) return;
-  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: SM_COL_TYPES.map(x => x[1]), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
+  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES, col.type), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
   if(r === undefined) return;
   if(r === null){
     const a = await smColDelAsk(col.label, pPerLabel(kind, per), '모든 기간');
@@ -9406,12 +9413,12 @@ async function pEditCol(kind, id){
     if(a.what !== 'col') Object.entries(hit).forEach(([k, ids]) => Object.values((((pData.vals || {})[kind] || {})[k]) || {}).forEach(v => ids.forEach(i => { delete v[i]; })));
   }else{
     if(r[0].trim()) col.label = r[0].trim();
-    col.type = smTypeOf(r[1]); col.view = smViewOf(r[2]);
+    smColTypeTo(col, smTypeOf(r[1]), [((pData.vals || {})[kind] || {})[pDataPer(kind)]], String(pPerOf(kind)).slice(0, 4)); col.view = smViewOf(r[2]);
     if(col.type === 'select') await vatProgEditOpts(col);
   }
   renderPClients(); scheduleGoogleSave();
 }
-function pBulkCols(kind){ return smBulkCols({ cols: pColsOwn(kind), types: SM_COL_TYPES, done: renderPClients }); }
+function pBulkCols(kind){ return smBulkCols({ cols: pColsOwn(kind), types: SM_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, [((pData.vals || {})[kind] || {})[pDataPer(kind)]], String(pPerOf(kind)).slice(0, 4)), done: renderPClients }); }
 function renderPClients(){
   const el = document.getElementById('tab-pclients');
   if(!el) return;
@@ -12533,7 +12540,7 @@ function payPendingCount(docs, p){
 }   // Tax.J itFocusPeriodNow와 같음(10일까지는 지난달 귀속)
 function payShiftMonth(n){ const [y, m] = payMonth.split('-').map(Number); const d = new Date(y, m - 1 + n, 1); payMonth = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`; payPicked = new Set(); renderPay(); }
 async function addPayCustomCol(){
-  const r = await smForm('신고현황 항목 추가', [{ label:'항목 이름', placeholder:'예: 4대보험 확인' }, { label:'입력 방식', options: PAY_COL_TYPES.map(x => x[1]), value:'날짜' }, smViewField()], { okText:'추가' });   // [2026.11.02] 위치는 끌어서(맨 끝에 생김)
+  const r = await smForm('신고현황 항목 추가', [{ label:'항목 이름', placeholder:'예: 4대보험 확인' }, { label:'입력 방식', options: smTypeOpts(PAY_COL_TYPES), value: SM_TYPE_DEF }, smViewField()], { okText:'추가' });   // [2026.11.02] 위치는 끌어서(맨 끝에 생김)
   if(!r || !r[0].trim()) return;
   payCustomCols.push({ id: 'c' + Date.now().toString(36), label: r[0].trim(), type: smTypeOf(r[1], PAY_COL_TYPES), view: smViewOf(r[2]), pos: 'end' });
   { const nc = payCustomCols[payCustomCols.length - 1]; if(nc.type === 'select' && !(await vatProgEditOpts(nc))){ payCustomCols.pop(); return; } }
@@ -12541,7 +12548,7 @@ async function addPayCustomCol(){
 }
 async function editPayCustomCol(id){
   const col = payCustomCols.find(c => c.id === id); if(!col) return;
-  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: PAY_COL_TYPES.map(x => x[1]), value: smTypeLabel(col.type, PAY_COL_TYPES) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
+  const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: smTypeOpts(PAY_COL_TYPES, col.type), value: smTypeLabel(col.type, PAY_COL_TYPES) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
   if(r === undefined) return;   // [2026.10.15] 닫기(X) - 아무것도 안 바꿈
   if(r === null){
     const a = await smColDelAsk(col.label, `${payMonth.replace('-', '년 ')}월 귀속`, '모든 달');   // [2026.11.05] 자세히 물어봄(요청)
@@ -12551,7 +12558,7 @@ async function editPayCustomCol(id){
     if(a.what !== 'col') Object.entries(hit).forEach(([k, ids]) => Object.values(payCustomVals[k] || {}).forEach(v => ids.forEach(i => { delete v[i]; })));   // [2026.11.02] 이 달만
   }else{
     if(r[0].trim()) col.label = r[0].trim();
-    col.type = smTypeOf(r[1], PAY_COL_TYPES); col.view = smViewOf(r[2]);
+    smColTypeTo(col, smTypeOf(r[1], PAY_COL_TYPES), [payCustomVals[payMonth]], payMonth.slice(0, 4)); col.view = smViewOf(r[2]);
     if(col.type === 'select') await vatProgEditOpts(col);
   }
   renderPay(); scheduleGoogleSave();
@@ -12644,7 +12651,7 @@ function payBulkItems(){
   // [2026.11.03] 신고서류·납부마감도 내 항목이 됨 - 이 달에 있는 항목만(날짜 항목 + 완납·미납 항목이면 완납·미납·멘트)
   const out = [];
   payCustomCols.forEach(c => {
-    if(c.type === 'date') out.push([c.id, c.label]);
+    if(c.type === 'date' || c.type === 'dcm') out.push([c.id, c.label]);   // [2026.12.08] 체크+날짜+메모는 처리날짜에
     else if(c.type === 'paystate') out.push(['__paid', `${c.label} · 완납`], ['__unpaid', `${c.label} · 미납안내`]);   // [2026.12.03] 미납안내 = 미납 + 안내일 한 번에
   });
   return out;
@@ -12652,7 +12659,7 @@ function payBulkItems(){
 function payBulkCur(key, item){
   const v = payCv(key);
   if(item === '__paid' || item === '__unpaid') return v._payState ? `${v._payState}${v._payCheck ? ' ' + payFmtDate(v._payCheck) : ''}` : '';
-  return v[item] ? payFmtDate(v[item]) : '';
+  return v[item] ? (typeof v[item] === 'object' ? smcFmt('dcm', v[item], payMonth.slice(0, 4)) : payFmtDate(v[item])) : '';
 }
 function payBulk(){
   if(!payRowsShown.length) return smAlert('입력할 줄이 없어요', '이 귀속월 표에 보이는 거래처가 없어요.');
@@ -12700,14 +12707,14 @@ function payBulk(){
     const rowOf = k => { const [pm, bk] = payKp(k); const per = payCustomVals[pm] = payCustomVals[pm] || {}; return per[bk] = per[bk] || {}; };   // [2026.12.01] 앞 귀속월 줄은 그 달에
     const peek = k => payCv(k);
     // [2026.11.16] 지급명세서 일괄 입력과 같이 - 이미 다른 값이 있는 줄이 있으면 바꿀지 먼저 물음(모르고 덮어쓰기 방지)
-    const curOf = k => { const row = peek(k); return item === '__paid' || item === '__unpaid' ? (row._payState ? `${row._payState}${row._payCheck ? ' ' + payFmtDate(row._payCheck) : ''}` : '') : (row[item] || ''); };
+    const curOf = k => { const row = peek(k); return item === '__paid' || item === '__unpaid' ? (row._payState ? `${row._payState}${row._payCheck ? ' ' + payFmtDate(row._payCheck) : ''}` : '') : (row[item] && typeof row[item] === 'object' ? smcDcm(row[item]).d : row[item] || ''); };
     const nameOf = k => (payRowsShown.find(r => r.key === k) || {}).name || k;
     const over = keys.filter(k => { const c = curOf(k); return c && c !== date; });
     if(over.length && !(await smConfirm(`이미 입력된 거래처 ${over.length}곳을 바꿀까요?`, over.map(k => `${nameOf(k)} : ${/^\d{4}-/.test(curOf(k)) ? payFmtDate(curOf(k)) : curOf(k)}`).join('\n'), { icon:'!', okText:'바꾸기' }))) return;
     keys.forEach(k => {
       const row = rowOf(k);
       if(item === '__paid' || item === '__unpaid'){ row._payState = item === '__paid' ? '완납' : '미납'; row._payCheck = date; if(item === '__paid') delete row._payMsg; else row._payMsg = date; }
-      else row[item] = date;
+      else row[item] = (payCustomCols.find(c => c.id === item) || {}).type === 'dcm' ? smcDcmVal(Object.assign(smcDcm(row[item]), { d: date })) : date;
     });
     close(); renderPay(); scheduleGoogleSave();
     smAlert('입력했어요', `${(items.find(x => x[0] === item) || ['', ''])[1]} · ${keys.length}줄에 ${date}`, { icon:'✓' });
