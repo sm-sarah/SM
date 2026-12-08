@@ -1989,6 +1989,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   /* [2026.10.16] "표가 줄었는데 흰 배경은 그대로라 오른쪽이 비어 보임 - 배경도 표 폭에 맞춰"(요청) - 표가 있는 카드는 내용(표·도구줄) 폭만큼만, 가운데 정렬.
      표가 화면보다 넓으면 지금처럼 카드 폭 안에서 가로 스크롤 */
   :is(#tab-clients, #tab-pay, #tab-vat, #tab-close, #tab-corp, #tab-indiv, #tab-attend) > .card:has(.table-scroll){ width:fit-content; max-width:100%; margin-left:auto; margin-right:auto; box-sizing:border-box; }   /* 분야별로 표가 여러 개 쌓이는 화면(링크·계정·서식·법령)은 표 폭을 서로 맞춤 */
+  /* [2026.12.08] 기장거래처 내 항목이 있으면 가로로 길어서 상호명을 왼쪽에 고정(결산과 같게) */
+  #tab-clients table.cl-items :is(th.cl-name-th, td.cl-name-cell){ position:sticky; left:0; z-index:2; background:#fff; } #tab-clients table.cl-items th.cl-name-th{ z-index:6; background:rgb(250, 240, 245); }
   table.cl-table{ width:auto; }
   /* [2026.11.02] "대메뉴 안 하위메뉴끼리 폭이 같게"(요청) - works(거래처~종소세)·근태경비는 카드를 본문 폭 전체로, 표도 카드 폭에 맞게 늘림(넓은 표는 그대로 가로 스크롤).
      그래서 같은 대메뉴 안에서 하위메뉴를 옮겨 다녀도 카드 테두리가 같은 자리 */
@@ -6829,7 +6831,7 @@ function closeBulkCols(){ return smBulkCols({ cols: closeCols, types: CLOSE_TYPE
 function vatProgBulkCols(){ return smBulkCols({ cols: vatProgCols.filter(c => !c.fa), types: VAT_PROG_TYPES, carry:'다음 기수로 이어받기', convert: (c, to) => smColTypeTo(c, to, [vatProg[vatProgKey()]], vatYear), done: renderVat }); }
 function vatCustomBulkCols(){ return smBulkCols({ cols: vatCustomCols, types: SM_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, Object.values(vatCustomVals), vatYear), done: renderVat }); }
 function payBulkCols(){ return smBulkCols({ cols: payCustomCols, types: PAY_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, [payCustomVals[payMonth]], payMonth.slice(0, 4)), done: renderPay }); }
-function taxBulkCols(kind){ return smBulkCols({ cols: taxCols(kind), types: SM_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, [(taxColVals[kind] || {})[TAX_COL_KINDS[kind].year()]], TAX_COL_KINDS[kind].year()), done: () => TAX_COL_KINDS[kind].render() }); }
+function taxBulkCols(kind){ return smBulkCols({ cols: taxCols(kind), types: SM_COL_TYPES, convert: (c, to) => smColTypeTo(c, to, [(taxColVals[kind] || {})[TAX_COL_KINDS[kind].year()]], (TAX_COL_KINDS[kind].y || TAX_COL_KINDS[kind].year)()), done: () => TAX_COL_KINDS[kind].render() }); }
 function closeNumInput(el, cid, colId){ const t = el.value.replace(/,/g, '').trim(); const v = /^-?\d+(\.\d+)?$/.test(t) ? Number(t) : el.value.trim(); el.value = typeof v === 'number' ? v.toLocaleString('ko-KR') : v; closeSetVal(cid, colId, v); }
 // [2026.11.11] "개인웹도 아이콘 위에 뜨는 팝업을 귀여운 모드로"(요청) - title이 달린 요소에 마우스를 올리면 브라우저 기본 글상자 대신 분홍 말풍선.
 //   보이는 동안만 title을 data-sm-title로 옮겨 두고(기본 글상자가 겹쳐 뜨지 않게) 마우스가 나가면 되돌림. 휴대폰(마우스 없음)은 그대로
@@ -7014,8 +7016,9 @@ function smSearchIndex(){
   try{ scan('vatc', '부가세 내 항목', vatCustomVals, () => vatCustomCols, vatProgKeyLabel, k => { const m = /^(\d{4})-(\d)기(예정|확정)$/.exec(k); if(m){ vatYear = m[1]; vatHalf = m[2]; vatKind = m[3] === '예정' ? 'pre' : 'final'; } setVatView('overview'); }); }catch(e){}
   try{ scan('pay', '신고현황', payCustomVals, k => payColsBy[k], k => { const [y, m] = k.split('-'); return m ? `${y}년 ${Number(m)}월` : k; }, k => { payMonth = k; setPayView('status'); }); }catch(e){}
   ['corp', 'indiv'].forEach(kind => { try{ scan('tax-' + kind, TAX_COL_KINDS[kind].label, (taxColVals || {})[kind], y => (taxColsBy[kind] || {})[y], y => `${y}년`, y => { TAX_COL_KINDS[kind].setYear(y); switchTab(kind); }); }catch(e){} });
+  try{ scan('tax-clients', '기장거래처', (taxColVals || {}).clients, () => (taxColsBy.clients || {}).all, () => '', () => { clientsView = 'regular'; switchTab('clients'); }); }catch(e){}
   // 칸 첨부파일
-  const scrOf = { close:['결산', closeKeyLabel], vp:['부가세 진행', vatProgKeyLabel], vatc:['부가세 내 항목', vatProgKeyLabel], pay:['신고현황', null], 'tax-corp':['법인세', null], 'tax-indiv':['종소세', null] };
+  const scrOf = { 'tax-clients':['기장거래처', () => ''], close:['결산', closeKeyLabel], vp:['부가세 진행', vatProgKeyLabel], vatc:['부가세 내 항목', vatProgKeyLabel], pay:['신고현황', null], 'tax-corp':['법인세', null], 'tax-indiv':['종소세', null] };
   Object.entries(cellFiles || {}).forEach(([k, L]) => { const [sc, per, row] = k.split('|'); (L || []).forEach(f => out.push({ scr: sc, scrLab: (scrOf[sc] || [sc])[0], per, perLab: sc === 'close' ? `${per}년` : (scrOf[sc] && scrOf[sc][1] ? scrOf[sc][1](per) : per), cid: row, name: nm(row), col: '첨부', text: f.name || '', file: f })); });
   // 회사웹 메모(읽기만)
   try{
@@ -7237,6 +7240,7 @@ SMC.close = { get: (k, c) => closeGet(k, c), set: (k, c, v) => { closeSetVal(k, 
 SMC.vp = { per: () => vatProgKey(), perLabel: vatProgKeyLabel, get: (k, c) => ((vatProg[vatProgKey()] || {})[k] || {})[c], set: (k, c, v) => vatProgSet(k, c, v, true), year: () => vatYear, col: id => vatProgCols.find(x => x.id === id) };
 SMC.vatc = { per: () => `${vatYear}-${vatTPeriod()}`, perLabel: vatProgKeyLabel, get: (k, c) => ((vatCustomVals[`${vatYear}-${vatTPeriod()}`] || {})[k] || {})[c], set: (k, c, v) => setVatCustomVal(k, c, v), year: () => vatYear, col: id => vatCustomCols.find(x => x.id === id) };
 SMC.pay = { per: () => String(payMonth), perLabel: p => { const [y, m] = String(p).split('-'); return m ? `${y}년 ${Number(m)}월` : p; }, get: (k, c) => payCv(k)[c], set: (k, c, v) => setPayCustomVal(k, c, v), year: () => String(payMonth).slice(0, 4), col: id => payCustomCols.find(x => x.id === id) };
+SMC['tax-clients'] = { per: () => 'all', perLabel: () => '', get: (k, c) => taxColVal('clients', k, c), set: (k, c, v) => taxSetVal('clients', k, c, v), year: () => String(new Date().getFullYear()), col: id => taxCols('clients').find(x => x.id === id) };
 ['corp', 'indiv'].forEach(kind => { SMC['tax-' + kind] = { get: (k, c) => taxColVal(kind, k, c), set: (k, c, v) => taxSetVal(kind, k, c, v), year: () => TAX_COL_KINDS[kind].year(), col: id => taxCols(kind).find(x => x.id === id) }; });
 // [2026.11.11] 기간+처리날짜 창(요청) - 값이 있으면 먼저 내용 보기(수정·삭제), 없거나 '수정'이면 입력(기간: 분기·상·하반기·직접 입력·메모 / 처리날짜: 오늘·직접)
 // [2026.12.08] D = 체크+날짜+메모 칸(요청: 날짜는 창 안에서 월·분기·반기·전전월·전월·기간으로)
@@ -7699,6 +7703,7 @@ function renderPayLegacy(){
    taxColsBy[kind][연도] = [{ id, label, type, pos }] · taxColVals[kind][연도][거래처id][항목id] = 값. pos = 어느 고정 칸 앞(step·co·note·honest) 또는 end */
 const TAX_COL_KINDS = {
   corp: { label:'법인세', year: () => currentCorpYear, setYear: y => { corpYearAuto = false; currentCorpYear = y; }, years: () => corpYears, render: () => renderCorp() },
+  clients: { label:'기장거래처', year: () => 'all', y: () => String(new Date().getFullYear()), render: () => clRenderKeep() },   // [2026.12.08] 기장거래처 목록 내 항목(요청) - 연도 구분 없이 하나('all'), 줄 = 거래처 id
   indiv: { label:'종소세', year: () => currentIndivYear, setYear: y => { indivYearAuto = false; currentIndivYear = y; }, years: () => indivYears, render: () => renderIndiv() },
 };
 function taxCols(kind){ return smColsAt(taxColsBy[kind] = taxColsBy[kind] || {}, TAX_COL_KINDS[kind].year()); }
@@ -7755,14 +7760,14 @@ async function taxEditCol(kind, id){
   const r = await smForm('항목 수정', [{ label:'항목 이름', value: col.label }, { label:'입력 방식', options: smTypeOpts(SM_COL_TYPES, col.type), value: smTypeLabel(col.type) }, smViewField(col)], { okText:'저장', cancelText:'삭제', icon:'✎', closeX:true });
   if(r === undefined) return;
   if(r === null){
-    const a = await smColDelAsk(col.label, `${y}년 귀속`, '모든 귀속연도');   // [2026.11.05] 자세히 물어봄(요청)
+    const a = kind === 'clients' ? await smColDelAsk(col.label) : await smColDelAsk(col.label, `${y}년 귀속`, '모든 귀속연도');   // [2026.11.05] 자세히 물어봄(요청)
     if(a && a.what !== 'col') await smAttCleanupAsk('tax-' + kind, col.id, a.every ? null : y);   // [2026.11.11] 첨부 정리
     if(!a) return;
     const hit = smColDelApply(taxColsBy[kind], a.every ? Object.keys(taxColsBy[kind]) : [String(y)], col, a.what);
     if(a.what !== 'col') Object.entries(hit).forEach(([k, ids]) => Object.values(((taxColVals[kind] || {})[k]) || {}).forEach(v => ids.forEach(i => { delete v[i]; })));
   }else{
     if(r[0].trim()) col.label = r[0].trim();
-    smColTypeTo(col, smTypeOf(r[1]), [(taxColVals[kind] || {})[TAX_COL_KINDS[kind].year()]], TAX_COL_KINDS[kind].year()); col.view = smViewOf(r[2]);
+    smColTypeTo(col, smTypeOf(r[1]), [(taxColVals[kind] || {})[TAX_COL_KINDS[kind].year()]], (TAX_COL_KINDS[kind].y || TAX_COL_KINDS[kind].year)()); col.view = smViewOf(r[2]);
     if(col.type === 'select') await vatProgEditOpts(col);
   }
   K.render(); scheduleGoogleSave();
@@ -8345,6 +8350,73 @@ function clientAccountsHtml(){
     <div class="table-scroll vat-prog cl-acc"><table><thead><tr><th class="tx-seq">순번</th><th class="vp-sticky">상호명</th><th>통장비번</th><th>홈택스 ID</th><th>홈택스 PW</th><th>공인인증서 PW</th><th>여신 ID</th><th>여신 PW</th><th>판매대행</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="9"><div class="empty" style="padding:18px;">${q ? '검색 결과가 없어요.' : '거래처가 없어요.'}</div></td></tr>`}</tbody></table></div>`;
 }
+// ===== [2026.12.08] 기장거래처 목록 내 항목(요청: "엑셀의 상호·사업자등록번호를 참고해 각 항목과 내용 추가, 결산처럼 항목·입력방식 기능 그대로") =====
+//   항목·값은 법인세·종소세 내 항목과 같은 자리(taxColsBy.clients.all · taxColVals.clients.all[거래처id]) - 항목 추가·수정·삭제·일괄 변경·끌기·우클릭·검색이 그대로 됨
+const ICON_CL_ITEM_UP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="11" rx="1.5"/><path d="M3 8h18M9 3v11M15 3v11M12 22v-5M9.5 19l2.5-2.5 2.5 2.5"/></svg>';
+function clRenderKeep(){   // 칸을 고칠 때 가로·세로 스크롤 그대로
+  const q = () => document.querySelector('#tab-clients .table-scroll'), a = q(), x = a ? a.scrollLeft : 0, y = a ? a.scrollTop : 0;
+  renderClients(); const b = q(); if(b){ b.scrollLeft = x; b.scrollTop = y; }
+}
+function clItemVal(x, type, year){
+  if(x == null || x === '') return '';
+  if(x instanceof Date) x = closeParseDate(x, year);
+  if(type !== 'dcm') return typeof x === 'number' ? x.toLocaleString('ko-KR') : String(x).trim();
+  if(x === true || /^(o|ㅇ|○|v|✓|true)$/i.test(String(x).trim())) return { ck: true };   // O = 체크
+  if(x === false) return '';
+  const t = String(x).trim(), d = closeParseDate(t, year);
+  return smcIso(d) ? { d, ck: true } : t ? { m: t } : '';   // 날짜 = 그날 처리(체크까지), 그 밖의 글자(기등록·미회신·x 등) = 메모
+}
+async function clItemImport(input){
+  const file = input.files && input.files[0]; input.value = '';
+  if(!file) return;
+  try{
+    if(typeof XLSX === 'undefined') await new Promise((res, rej) => { const el = document.createElement('script'); el.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; el.onload = res; el.onerror = rej; document.head.appendChild(el); });
+    const wb = XLSX.read(await file.arrayBuffer(), { type:'array', cellDates:true });
+    let sn = wb.SheetNames[0];
+    if(wb.SheetNames.length > 1){ const r = await smForm('어느 시트를 가져올까요?', [{ label:'시트', options: wb.SheetNames, value: sn }], { okText:'선택', icon:'↑' }); if(!r) return; sn = r[0]; }
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], { header:1, raw:true, defval:null });
+    const norm = v => String(v == null ? '' : v).replace(/\s+/g, ''), digits = v => String(v == null ? '' : v).replace(/\D/g, ''), corp = v => norm(v).replace(/주식회사|\(주\)|㈜|^주\)/g, '');
+    const isBiz = h => /^사업자(등록)?번호$/.test(norm(h)), isName = h => /^상호(명)?$/.test(norm(h));
+    const hi = aoa.slice(0, 15).findIndex(r => (r || []).some(isBiz) || (r || []).some(isName));
+    if(hi < 0) return smAlert('거래처 칸을 못 찾았어요', '"상호" 또는 "사업자번호" 칸 이름이 있는 줄이 있어야 해요.');
+    const hdr = aoa[hi].map(h => String(h == null ? '' : h).replace(/\s+/g, ' ').trim()), body = aoa.slice(hi + 1), jBiz = hdr.findIndex(isBiz), jName = hdr.findIndex(isName), year = String(new Date().getFullYear());
+    // 거래처 정보 칸(구분·순번 등)과 주민번호는 항목으로 넣지 않음
+    const items = hdr.map((h, j) => ({ h, j })).filter(x => x.h && x.j !== jBiz && x.j !== jName && !/^(no\.?|번호|순번|구분|사업자구분|주민(등록)?번호|법인등록번호|대표자)$/i.test(norm(x.h)));
+    const rows = [], miss = [];
+    body.forEach(r => {
+      const nm = jName >= 0 ? String(r[jName] == null ? '' : r[jName]).trim() : '', bz = jBiz >= 0 ? digits(r[jBiz]) : '';
+      if(!nm && !bz) return;
+      let c = bz.length === 10 ? clients.filter(x => digits(x.biz) === bz) : [];
+      if(c.length !== 1){ const same = (c.length ? c : bz.length === 10 ? clients.filter(x => digits(x.biz).length !== 10) : clients).filter(x => corp(x.name) === corp(nm)); c = same; }   // 사업자번호가 다른 거래처는 이름이 같아도 안 넣음
+      if(c.length === 1) rows.push([c[0], r]); else miss.push(nm || bz);
+    });
+    if(!rows.length) return smAlert('맞는 거래처가 없어요', `'${sn}' 시트에서 기장거래처 목록과 맞는 줄을 찾지 못했어요.`);
+    if(!items.length) return smAlert('넣을 항목이 없어요', '상호·사업자번호 말고 다른 칸이 없어요.');
+    const typeOf = ({ h, j }) => { const vs = body.map(r => (r || [])[j]).filter(v => v != null && v !== ''); return vs.length ? (vs.every(v => typeof v === 'number') ? 'text' : vs.some(v => String(v).length > 25) ? 'memo' : 'dcm') : /금$|금액$/.test(norm(h)) ? 'text' : 'dcm'; };
+    const plan = () => items.map(x => { const old = taxCols('clients').find(c => norm(c.label) === norm(x.h)); return { x, old, type: old ? old.type : typeOf(x) }; });
+    const nNew = plan().filter(p => !p.old).length;
+    const msg = [`거래처 ${rows.length}곳 · 항목 ${items.length}개${nNew < items.length ? `(새 항목 ${nNew}개)` : ''}`, 'O는 체크, 날짜는 체크+날짜, 그 밖의 글자는 메모로 넣어요. 이미 적혀 있는 칸은 그대로 둬요.', miss.length ? `목록에서 못 찾아 안 넣는 ${miss.length}곳: ${miss.join(', ')}` : ''].filter(Boolean).join('\n');
+    if(!(await smConfirm('기장거래처에 항목을 넣을까요?', msg, { okText:'넣기', icon:'↑' }))) return;
+    const K = taxColVals.clients = taxColVals.clients || {}, per = K.all = K.all || {}; let n = 0;
+    plan().forEach(({ x, old, type }, i) => {
+      const col = old || { id: 't' + Date.now().toString(36) + 'x' + i, label: x.h, type, view: type === 'text' ? 'text' : 'icon', pos:'end' };
+      if(!old) taxCols('clients').push(col);
+      rows.forEach(([c, r]) => {
+        let v = col.type === 'dcm' ? clItemVal(r[x.j], 'dcm', year) : col.type === 'text' || col.type === 'memo' || col.type === 'select' ? clItemVal(r[x.j], 'text', year) : closeConvertVal(clItemVal(r[x.j], 'dcm', year), 'dcm', col.type, year);
+        if(v === '' || v == null || v === false) return;
+        const row = per[c.id] = per[c.id] || {}, cur = row[col.id];
+        if(cur != null && cur !== '') return;
+        row[col.id] = v; n++;
+      });
+    });
+    Object.keys(per).forEach(k => { if(!Object.keys(per[k]).length) delete per[k]; });
+    clRenderKeep(); scheduleGoogleSave();
+    smAlert('넣었어요', `거래처 ${rows.length}곳 · 항목 ${items.length}개 · ${n}칸을 채웠어요.${miss.length ? `\n못 찾은 거래처: ${miss.join(', ')}` : ''}`, { icon:'✓' });
+  }catch(e){
+    console.error('기장거래처 항목 엑셀', e);
+    smAlert('가져오지 못했어요', '엑셀 파일을 읽지 못했어요. 파일을 다시 확인해 주세요.');
+  }
+}
 function renderClients(){
   const addrOf = clAddrMap(), memoOf = clMemoMap();
   const el = document.getElementById('tab-clients');
@@ -8360,6 +8432,10 @@ function renderClients(){
           <div style="display:flex; justify-content:flex-end; gap:6px;">
           <button class="sm-tool-ic" onclick="importTaxjLiveClients()" title="Tax.J에서 불러오기 - 회사앱(Tax.J)에 입력된 거래처를 바로 받아와요(조회만)" aria-label="Tax.J에서 불러오기">${ICON_TAXJ_LOAD}</button>
           <button class="sm-tool-ic" onclick="document.getElementById('taxjXlsxInput').click()" title="Tax.J 엑셀 가져오기 - Tax.J → 엑셀 일괄 다운로드 파일을 올려주세요" aria-label="Tax.J 엑셀 가져오기">${UPLOAD_XLSX_SVG}</button>
+          ${clientsView !== 'regular' ? '' : `<button class="sm-tool-ic" onclick="taxAddCol('clients')" title="항목 추가" aria-label="항목 추가">${ICON_PLUS}</button>
+          <button class="sm-tool-ic" onclick="taxBulkCols('clients')" title="항목 일괄 변경 - 여러 항목을 골라 입력 방식·칸 표시를 한 번에 바꿔요" aria-label="항목 일괄 변경">${ICON_COLS_BULK}</button>
+          <button class="sm-tool-ic" onclick="document.getElementById('clItemXlsx').click()" title="내 항목 엑셀 넣기 - 상호·사업자번호로 거래처를 찾아 나머지 칸을 항목으로 넣어요" aria-label="내 항목 엑셀 넣기">${ICON_CL_ITEM_UP}</button>
+          <input type="file" id="clItemXlsx" accept=".xlsx,.xls" style="display:none;" onchange="clItemImport(this)">`}
           </div>
           <input type="file" id="taxjXlsxInput" accept=".xlsx,.xls" style="display:none;" onchange="importTaxjExcel(this)">
           <!-- [2026.11.02] "설명은 마우스를 올릴 때, 마지막 가져오기는 표(카드) 밖 오른쪽 아래 작은 글씨로"(요청) - 설명은 엑셀 아이콘 title로 옮김 -->
@@ -8379,8 +8455,8 @@ function renderClients(){
       ${clientsView !== 'regular' ? '' : `
       <!-- [2026.11.23] 거래처 추가 입력칸은 개인거래처 › 거래처현황으로 옮김(요청 - "회사 거래처랑 섞여 있는 것 같아서") -->
       <div class="table-scroll">
-      <table class="cl-table">
-        <thead><tr><th>순번</th><th>수임구분</th><th>사업자구분</th><th class="cl-name-th">상호명</th><th>사업자번호</th><th>법인등록번호</th><th>대표자</th><th>사업장 주소</th><th>수임료</th><th>계약일</th><th>수임시작일</th><th>회사 메모</th><th style="text-align:center;">관리</th></tr></thead>
+      <table class="cl-table${taxCols('clients').length ? ' cl-items' : ''}">
+        <thead><tr><th>순번</th><th>수임구분</th><th>사업자구분</th><th class="cl-name-th">상호명</th><th>사업자번호</th><th>법인등록번호</th><th>대표자</th><th>사업장 주소</th><th>수임료</th><th>계약일</th><th>수임시작일</th><th>회사 메모</th>${taxColHeadHtml('clients', 'end')}<th style="text-align:center;">관리</th></tr></thead>
         <tbody>
           ${sortedClients().map(c => {
             const ov = c.overrides || {};
@@ -8404,6 +8480,7 @@ function renderClients(){
               <td class="${na('contractDate', c.contractDate)}">${cellV('contractDate', c.contractDate)}</td>
               <td class="${na('start', c.start)}">${cellV('start', c.start)}</td>
               ${smCoMemoTd(memoOf(c), `${c.name} · 거래처 회사 메모`)}
+              ${taxColCellsHtml('clients', c.id, 'end')}
               <td class="cl-actions">
                 <button class="icon-btn" onclick="editClient(${c.id})" title="수정" aria-label="수정">${ICON_EDIT}</button>
                 <button class="icon-btn" onclick="showClientHistory(${c.id})" title="이력" aria-label="이력">${ICON_HISTORY}</button>
@@ -9650,7 +9727,7 @@ function collectGoogleSnapshot(){
     links, nextLinkId, linkCats, forms, nextFormId, formCats, laws, nextLawId, lawCats,
     manuals, nextManualId, manualCats, acctItems, nextAcctItemId, acctSeeded, ledger,
     accountVault, submitMine, attendMine, payColsBy: smColsPrune(payColsBy), payCustomVals, vatCustomCols, vatCustomVals, vatProgColsBy: smColsPrune(vatProgColsBy), vatProg, vatProgView, closeColsBy: smColsPrune(closeColsBy), closeData,
-    taxColsBy: { corp: smColsPrune(taxColsBy.corp), indiv: smColsPrune(taxColsBy.indiv) }, taxColVals, pClients, nextPClientId, pData, smColOrders, taxPlan, calcSaves: calcSaves || {}, cellFiles: cellFiles || {}, starLog: starLog || {}, myEvents: myEvents || [], quickMemos, nextMemoId, menuNotes,
+    taxColsBy: { corp: smColsPrune(taxColsBy.corp), indiv: smColsPrune(taxColsBy.indiv), clients: smColsPrune(taxColsBy.clients) }, taxColVals, pClients, nextPClientId, pData, smColOrders, taxPlan, calcSaves: calcSaves || {}, cellFiles: cellFiles || {}, starLog: starLog || {}, myEvents: myEvents || [], quickMemos, nextMemoId, menuNotes,
   };
 }
 
