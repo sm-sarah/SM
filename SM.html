@@ -7212,6 +7212,9 @@ function smcMdPop(btn){
 }
 function smcRdName(r, y){ const q = smcRdQs(r, y); if(!q) return ''; const [a, b] = q; return a === b ? `${a}분기` : a === 1 && b === 2 ? '상반기' : a === 3 && b === 4 ? '하반기' : a === 1 && b === 4 ? '연간' : `${a}~${b}분기`; }
 function smcAttr(s, k, c){ return `data-s="${escapeAttr(s)}" data-k="${escapeAttr(String(k))}" data-c="${escapeAttr(c)}"`; }
+// [2026.12.08] "미해당 표기는 왜 달라?"(요청) - 아이콘 칸도 다른 내용 없이 미해당만 적혀 있으면 체크 칸처럼 회색 글자 '미해당'만(누르면 예전처럼 입력 창)
+const SM_NA_HTML = '<span class="vp-na smc-q">미해당</span>';
+function smNaOnly(v){ if(v && typeof v === 'object') return !Array.isArray(v) && !v.r && !v.d && !v.mo && !v.ck && smIsNA(String(v.m || '').trim()); return v === 'na' || (typeof v === 'string' && smIsNA(v.trim())); }
 function smcTd(s, k, col, val, tdCls){
   const S = SMC[s], t = col.type, at = smcAttr(s, k, col.id), y = S.year(), td = `<td style="text-align:center;"${tdCls ? ` class="${tdCls}"` : ''}>`;
   if((t === 'check' || t === 'checkdate') && smStarParse(val)) return `${td}<span class="vp-na smc-q star" ${at} data-star="${escapeAttr(val)}" title="${escapeAttr(smStarTip(val))}">★</span></td>`;   // [2026.11.12] ★ 확인 필요(일자·메모)
@@ -7221,6 +7224,7 @@ function smcTd(s, k, col, val, tdCls){
   const has = val != null && val !== '';
   const AF = t === 'memo' ? smAttOf(smAttKey(s === 'close' ? 'close' : s, smcPer(s), k, col.id)) : [];   // [2026.11.11] 글자(팝업) 첨부파일
   const icSub = (s === 'close' || t === 'dcm') && has ? smIcShort(t, val, y) : '';   // [2026.11.16] 결산 아이콘 아래 작은 날짜
+  if(smcIsIcon(col) && !AF.length && smNaOnly(val)) return `${td}<button type="button" class="cl-dt" ${at} title="미해당" onclick="smcPop(this)">${SM_NA_HTML}</button></td>`;
   if(smcIsIcon(col)) return `${td}<button type="button" class="cl-dt vp-memo${has || AF.length ? ' has' : ''}${icSub ? ' has-sub' : ''}" ${at} title="${escapeAttr((has ? (t === 'memo' ? smRtText(val) : smcFmt(t, val, y)) : AF.length ? '' : '입력') + smAttTip(AF))}" onclick="smcPop(this)">${AF.length ? ICON_CL_CLIP + (AF.length > 1 ? `<span class="vt-ic-n">${AF.length}</span>` : '') : has ? (/^(date|month|range|rangedate|monthdate)$/.test(t) || (t === 'dcm' && (o0 => o0.r || o0.d || o0.ck)(smcDcm(val))) ? ICON_CL_CAL : ICON_MEMO_DOC) : ''}${icSub ? `<span class="cl-ic-sub">${taxjEsc(icSub)}</span>` : ''}</button></td>`;
   if(t === 'select'){ const opts = col.opts || [], sv = has ? String(val) : ''; return `<td><select class="vp-in" style="min-width:84px;" ${at} onchange="smcSet(this, this.value)"><option value=""></option>${(sv && !opts.includes(sv) ? [sv] : []).concat(opts).map(o => `<option ${o === sv ? 'selected' : ''}>${taxjEsc(o)}</option>`).join('')}</select></td>`; }
   if(t === 'monthdate' && !smcIsIcon(col)){ const o = smcMd(val), y2 = S.year(); return `${td}<button type="button" class="cl-dt" ${at} title="${escapeAttr(has ? smcFmt(t, val, y2) : '입력')}" onclick="smcPop(this)">${has ? `${smMemoShort([o.mo ? smcFmt('month', o.mo, y2) : ''], o.m)}${o.d ? `<span class="rd-dd">✓${taxjEsc(smcFmt('date', o.d, y2))}</span>` : ''}` : ''}</button></td>`; }   // [2026.11.11] 월+처리날짜
@@ -7411,6 +7415,7 @@ function smIcShort(t, v, y){
 }
 function closeIconBtn(cid, colId, val, tip, fn, svg){
   const has = val != null && val !== '', sub = has ? smIcShort(fn === 'closeDatePop' ? 'date' : fn === 'closeRangePop' ? 'range' : fn === 'closeMonthPop' ? 'month' : '', val, closeYear) : '';
+  if(smNaOnly(val)) return `<button type="button" class="cl-dt" data-cid="${cid}" data-col="${colId}" title="미해당" onclick="${fn}(this)">${SM_NA_HTML}</button>`;
   return `<button type="button" class="cl-dt vp-memo${has ? ' has' : ''}${sub ? ' has-sub' : ''}" data-cid="${cid}" data-col="${colId}" title="${escapeAttr(has ? tip : '입력')}" onclick="${fn}(this)">${has ? svg : ''}${sub ? `<span class="cl-ic-sub">${taxjEsc(sub)}</span>` : ''}</button>`;
 }
 function closeTextPop(btn){
