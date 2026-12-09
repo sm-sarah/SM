@@ -3458,7 +3458,7 @@ function openEvent(id){
   const [y, m, d] = ev.date.split('-');
   smDialog({
     icon:'★', title: ev.text, message: `${y}년 ${parseInt(m,10)}월 ${parseInt(d,10)}일`,
-    html: `<div class="cl-hist-meta" style="text-align:center;">${y}년 ${parseInt(m,10)}월 ${parseInt(d,10)}일</div>
+    html: `<div class="cl-hist-meta" style="text-align:center;">${y}년 ${parseInt(m,10)}월 ${parseInt(d,10)}일${ev.alert ? ` · ${ev.lead ? `${ev.lead}일 전부터 ` : '당일 '}알림` : ''}</div>${ev.memo ? `<div style="white-space:pre-wrap; margin:6px 0; font-size:13px;">${taxjEsc(ev.memo)}</div>` : ''}
       <div class="ev-actions">
         <button class="btn" onclick="document.querySelector('.sm-modal-ok').click(); setTimeout(() => editEvent(${id}), 180);">${ICON_EDIT} 수정</button>
         <button class="btn" onclick="document.querySelector('.sm-modal-ok').click(); setTimeout(() => showEventHistory(${id}), 180);">${ICON_HISTORY} 이력</button>
@@ -3467,28 +3467,15 @@ function openEvent(id){
     cancelText:null, okText:'닫기',
   });
 }
-async function editEvent(id){
-  const ev = events.find(x => x.id === id);
-  if(!ev) return;
-  const r = await smForm('일정 수정', [{ label:'날짜', type:'date', value:ev.date }, { label:'내용', value:ev.text }], { okText:'저장', icon:'✎', wide:true });
-  if(!r) return;
-  const date = r[0] || ev.date, text = (r[1] || '').trim();
-  if(!text) return;
-  const changes = [];
-  if(date !== ev.date) changes.push({ label:'날짜', from:ev.date, to:date });
-  if(text !== ev.text) changes.push({ label:'내용', from:ev.text, to:text });
-  if(!changes.length) return;
-  ev.date = date; ev.text = text;
-  pushHist(ev, '수정', changes);
-  renderAll();
-}
+function editEvent(id){ return wlEvDlg(events.find(x => x.id === id)); }   // [2026.12.09] 등록 창과 같은 창
 function showEventHistory(id){
   const ev = events.find(x => x.id === id);
   if(ev) showHistoryModal('일정 이력', ev.history, ev.text);
 }
 async function deleteEvent(id){
   const ev = events.find(x => x.id === id);
-  if(!ev || !(await smConfirm(`"${ev.text}" 일정을 삭제할까요?`, '삭제하면 되돌릴 수 없어요.', { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  if(!ev || !(await smConfirm(`"${ev.text}" 일정을 삭제할까요?`, '삭제하면 되돌릴 수 없어요.' + (wlEvTasks(ev).length ? '\nToday에 같이 넣은 할 일(안 끝난 것)도 지워져요.' : ''), { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  { const gone = new Set(wlEvTasks(ev)); tasks = tasks.filter(t => !gone.has(t)); }
   events = events.filter(x => x.id !== id);
   renderAll();
 }
@@ -4459,6 +4446,50 @@ function wlTaskItem(t, opts = {}){
     </li>`;
 }
 
+// ===== [2026.12.09] Month 일정 등록(요청: "등록 버튼으로 수기 등록, 투데이·체크리스트·히스토리 동시 반영, 투데이도 하면 세무일정처럼 알림") =====
+//   일정 = events[{ id, k(할 일과 잇는 열쇠), date, text, memo, alert, lead }]. Today = 그날 할 일(tasks, ev=k) + 알림(lead일 전부터 체크리스트 위 안내, 당일 Today 위 띠), 체크리스트 = 그 달 목록에 한 줄, History = 그날 한 일로 기록(Today와 같이 고르면 할 일 하나로 둘 다 보임)
+//   이어진 할 일을 끝내면 알림도 멈춤
+function wlEvKey(){ return 'e' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+function wlEvsOn(ds){ return events.filter(x => x.date === ds); }
+function wlEvTasks(ev){ return ev && ev.k ? tasks.filter(t => t.ev === ev.k && !t.done) : []; }
+function wlEvChips(list){ return list.length ? `<div class="tj-atts">${list.map(e => `<span class="tj-att mine" role="button" onclick="event.stopPropagation(); openEvent(${e.id})" title="${escapeAttr(e.text + (e.memo ? '\n' + e.memo : '') + '\n눌러서 수정·삭제')}">${taxjEsc(e.text)}</span>`).join('')}</div>` : ''; }
+function wlEvAlerts(){ return events.filter(e => e.alert && e.date && !(e.k && tasks.some(t => t.ev === e.k) && !tasks.some(t => t.ev === e.k && !t.done))).map(e => { const lead = Number(e.lead) || 0; return { id:'ev' + e.id, ev:e.id, title:e.text, memo:e.memo || '', date:e.date, src:'내 일정', lead, from: addDaysStr(e.date, -lead) }; }); }
+async function wlEvDlg(ev){
+  const todayS = todayStr(), d0 = ev ? ev.date : wlHistDate && wlCalYM && wlHistDate.slice(0, 7) === wlCalYM ? wlHistDate : wlCalYM && wlCalYM !== todayS.slice(0, 7) ? wlCalYM + '-01' : todayS;
+  const pr = smForm(ev ? '일정 수정' : '일정 등록', [{ label:'날짜', type:'date', value:d0 }, { label:'내용', value: ev ? ev.text : '', placeholder:'예: 대표 미팅' }, { label:'메모 (비워도 돼요)', type:'textarea', rows:2, value: ev ? ev.memo || '' : '' }], { okText: ev ? '저장' : '등록', icon: ev ? '✎' : '+', wide:true });
+  const w = [...document.querySelectorAll('.sm-modal-backdrop')].pop(), box = document.createElement('div');
+  box.style.cssText = 'text-align:left; font-size:13px; margin-top:10px; display:flex; flex-direction:column; gap:8px;';
+  const ck = (k, l, on) => `<label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" data-ev="${k}" ${on ? 'checked' : ''} style="width:auto; margin:0;"><span>${l}</span></label>`;
+  const lead0 = ev && ev.lead != null ? ev.lead : 7;
+  box.innerHTML = `<b style="font-size:12px;">${ev ? '알림' : '같이 반영할 곳 (여러 개 골라도 돼요)'}</b>${ck('today', '<b>Today</b> - 그날 할 일 + 알림', ev ? ev.alert : true)}<div data-lead style="padding-left:26px; align-items:center; gap:6px;">알림 시작 <input type="number" min="0" max="120" value="${lead0}" style="width:64px; text-align:center;"> 일 전부터 (0 = 당일만)</div>${ev ? '' : ck('chk', '<b>체크리스트</b> - 그 달 목록') + ck('hist', '<b>History</b> - 그날 기록')}`;
+  w.querySelector('.sm-modal-fields').appendChild(box);
+  const c = k => { const x = box.querySelector(`[data-ev="${k}"]`); return !!(x && x.checked); }, ld = box.querySelector('[data-lead]'), sync = () => { ld.style.display = c('today') ? 'flex' : 'none'; };
+  box.addEventListener('change', sync); sync();
+  const md = w.querySelector('.sm-modal'); md.style.maxHeight = 'calc(100vh - 32px)'; md.style.overflowY = 'auto';
+  const r = await pr; if(!r) return;
+  const date = r[0] || d0, text = String(r[1] || '').trim(), memo = String(r[2] || '').trim(); if(!text) return;
+  const today = c('today'), chk = c('chk'), hist = c('hist'), lead = Math.max(0, Math.min(120, parseInt(ld.querySelector('input').value, 10) || 0));
+  const addTask1 = (k, done) => { const t = { id: nextTaskId++, date, text, done, ev:k }; if(memo) t.note = memo; pushHist(t, '추가'); tasks.push(t); };
+  if(ev){
+    const x = events.find(z => z.id === ev.id); if(!x) return;
+    const ch = []; if(date !== x.date) ch.push({ label:'날짜', from:x.date, to:date }); if(text !== x.text) ch.push({ label:'내용', from:x.text, to:text }); if(memo !== (x.memo || '')) ch.push({ label:'메모', from:x.memo || '', to:memo });
+    if(today !== !!x.alert || (today && lead !== x.lead)) ch.push({ label:'알림', from: x.alert ? `${x.lead || 0}일 전` : '없음', to: today ? `${lead}일 전` : '없음' });
+    if(!ch.length) return;
+    wlEvTasks(x).forEach(t => { if(t.date === x.date) t.date = date; if(t.text === x.text) t.text = text; if((t.note || '') === (x.memo || '')){ if(memo) t.note = memo; else delete t.note; } });   // 같이 넣은 할 일도(따로 고치거나 미룬 건 그대로)
+    Object.assign(x, { date, text }); if(memo) x.memo = memo; else delete x.memo;
+    if(!x.k) x.k = wlEvKey();
+    if(today){ if(!tasks.some(t => t.ev === x.k)) addTask1(x.k, false); x.alert = true; x.lead = lead; } else { delete x.alert; delete x.lead; }
+    pushHist(x, '수정', ch);
+  }else{
+    const e = { id: nextEventId++, k: wlEvKey(), date, text }; if(memo) e.memo = memo; if(today){ e.alert = true; e.lead = lead; }
+    pushHist(e, '추가'); events.push(e);
+    if(today || hist) addTask1(e.k, !today && date <= todayS);
+    if(chk){ const m = `${Number(date.slice(5, 7))}월`, item = { text: `${text} (${Number(date.slice(5, 7))}/${Number(date.slice(8))})`, done:false, source:'user' }; pushHist(item, '추가'); (worklistChecklist[m] = worklistChecklist[m] || []).push(item); }
+    if(hist){ wlHistDate = date; wlHistOpen = true; }
+  }
+  wlCalYM = date.slice(0, 7);
+  renderAll();
+}
 // 할 일 월 달력(요청): 날짜마다 할 일 몇 건인지 + 앞의 2건까지 제목, 넘치면 '+N'. 날짜를 누르면 아래 Today 목록이 그 날로 바뀜
 let wlCalYM = null;   // 'YYYY-MM'
 function shiftWlCal(n){
@@ -4484,7 +4515,7 @@ function renderWlMonthCal(){
   const dow = ['일','월','화','수','목','금','토'];
   const tjMarks = taxjCalMarks();   // 회사 공휴일·제외일정·내 근태(요청 2026.10.08)
   el.innerHTML = `
-    <div class="notice-top"><span></span><div class="today-title">Month</div><span></span></div>
+    <div class="notice-top"><span></span><div class="today-title">Month</div><div style="justify-self:end;"><button class="icon-btn" onclick="wlEvDlg()" title="일정 등록" aria-label="일정 등록">${ICON_PLUS}</button></div></div>
     <div class="wl-daynav">
       <button class="wl-navbtn" onclick="shiftWlCal(-1)" title="이전 달" aria-label="이전 달">‹</button>
       <div class="wl-daynav-label">${y}년 ${m}월</div>
@@ -4495,17 +4526,18 @@ function renderWlMonthCal(){
       ${cells.map(ds => {
         const list = (byDate[ds] || []).slice().sort((a, b) => (a.done - b.done));
         const left = list.filter(t => !t.done).length;
-        const shown = list.slice(0, 2);   // 칸을 낮게(3단 배치) - 제목 2건까지
-        const mk = (tjMarks || {})[ds], due = smDueOn(ds), starts = smTaxAround(ds).starts;
+        const evs = wlEvsOn(ds), evk = new Set(evs.map(x => x.k).filter(Boolean)), rest = list.filter(t => !(t.ev && evk.has(t.ev)));   // [2026.12.09] 등록한 일정은 칩으로 보이니 같은 할 일 제목은 겹쳐 보이지 않게
+        const shown = rest.slice(0, 2);   // 칸을 낮게(3단 배치) - 제목 2건까지
+        const mk = (tjMarks || {})[ds], due = smDueOn(ds).filter(x => !x.ev), starts = smTaxAround(ds).starts;
         return `
         <div class="cal-day ${ds === todayS ? 'today' : ''} ${ds.slice(0,7) !== wlCalYM ? 'other' : ''} ${ds === sel ? 'wl-sel' : ''}" onclick="setWlHistDay('${ds}', true)" title="${list.length ? `${list.length}건 · 남은 일 ${left}건` : ''}">
           <div class="wl-mcal-top"><div class="cal-daynum ${mk && mk.hol ? 'tj-hol' : ''}">${parseInt(ds.slice(8), 10)}${mk && mk.hol ? `<span class="tj-holname">${taxjEsc(mk.hol)}</span>` : ''}</div>${list.length ? `<span class="wl-mcal-cnt ${left ? '' : 'all-done'}">${list.length}</span>` : ''}</div>
           ${starts.length ? `<div class="tj-atts">${starts.map(x => `<span class="tj-att plan" title="${escapeAttr(`안내 시작 · ${x.title} (마감 ${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))})\n${smTaxDesc(x)}`)}">${taxjEsc(smTaxShort(x))} 안내</span>`).join('')}</div>` : ''}<!-- [2026.11.03] 무슨 안내·무슨 마감인지 이름으로(요청) -->
           ${due.length ? `<div class="tj-atts">${due.map(x => `<span class="tj-att due" title="${escapeAttr(`${x.title} 마감\n${smTaxDesc(x)}\n→ ${smTaxDueAct([x])}`)}">${taxjEsc(smTaxShort(x))} 마감</span>`).join('')}</div>` : ''}
-          ${taxjCalItemsHtml(mk, ds)}
+          ${taxjCalItemsHtml(mk, ds)}${wlEvChips(evs)}
           <div class="cal-tasks" style="max-height:none;">
             ${shown.map(t => `<div class="wl-ct ${t.done ? 'done' : ''}">${escapeAttr(t.text)}</div>`).join('')}
-            ${list.length > 2 ? `<div class="wl-mcal-more">+${list.length - 2}건 더</div>` : ''}
+            ${rest.length > 2 ? `<div class="wl-mcal-more">+${rest.length - 2}건 더</div>` : ''}
           </div>
         </div>`;
       }).join('')}
@@ -4533,8 +4565,9 @@ async function wlAddDated(raw){
   let a = 0, b = 0;
   list.forEach(({ date, text }) => {
     const same = x => x.date === date && (x.text || '').trim() === text;
-    if(!tasks.some(same)){ const t = { id: nextTaskId++, date, text, done:false }; pushHist(t, '추가'); tasks.push(t); a++; }
-    if(!events.some(same)){ const e = { id: nextEventId++, date, text }; pushHist(e, '추가'); events.push(e); b++; }
+    const k = (events.find(same) || {}).k || wlEvKey();
+    if(!tasks.some(same)){ const t = { id: nextTaskId++, date, text, done:false, ev:k }; pushHist(t, '추가'); tasks.push(t); a++; }
+    if(!events.some(same)){ const e = { id: nextEventId++, date, text, k, alert:true, lead:7 }; pushHist(e, '추가'); events.push(e); b++; }
   });
   renderAll();
   smAlert('넣었어요', `Today 할 일 ${a}건 · 홈 캘린더 ${b}건을 넣었어요.${a < list.length || b < list.length ? '\n이미 있던 것은 건너뛰었어요.' : ''}`, { icon:'✓' });
@@ -4794,7 +4827,7 @@ function renderWorklistBody(){
   try{
     const mk = (taxjCalMarks() || {})[date], dl = calendarDeadlines().filter(x => x.date === date);
     const ch = dl.map(x => `<div class="cal-task cal-deadline ${CAL_DEADLINE_CLASS[x.domain] || ''}" title="${escapeAttr(x.label)}">${taxjEsc(x.label)}</div>`).join('');
-    const tj = taxjCalItemsHtml(mk, date), hol = mk && mk.hol ? `<span class="tj-att" style="color:var(--rose);">${taxjEsc(mk.hol)}</span>` : '';
+    const tj = taxjCalItemsHtml(mk, date) + wlEvChips(wlEvsOn(date)), hol = mk && mk.hol ? `<span class="tj-att" style="color:var(--rose);">${taxjEsc(mk.hol)}</span>` : '';
     if(ch || tj || hol) sched = `<div class="wl-sched"><span class="wl-sched-h">일정</span><div class="wl-sched-b">${hol ? `<div class="tj-atts">${hol}</div>` : ''}${tj}${ch ? `<div class="cal-tasks">${ch}</div>` : ''}</div></div>`;
   }catch(e){ console.warn('Today 일정 표시 실패', e); }
   body.innerHTML = sched + (dayTasks.length ? `
@@ -13715,6 +13748,7 @@ function smTaxAround(ds){
   const c = smTaxAround.cache = (smTaxAround.cache && smTaxAround.cache.at === (taxjFull && taxjFull.at) && smTaxAround.cache.v === smTaxAround.ver) ? smTaxAround.cache : { at: taxjFull && taxjFull.at, v: smTaxAround.ver, m:{} };
   const [y, m] = ds.split('-').map(Number), list = [];
   for(let k = 0; k < 4; k++){ const d = new Date(y, m - 1 + k, 1), key = `${d.getFullYear()}-${d.getMonth() + 1}`; if(!c.m[key]) c.m[key] = smTaxMonth(d.getFullYear(), d.getMonth() + 1); list.push(...c.m[key]); }
+  list.push(...wlEvAlerts());   // [2026.12.09] Month에서 Today 반영으로 등록한 일정
   return { ongoing: list.filter(x => !x.noNotice && x.from <= ds && ds < x.date), starts: list.filter(x => !x.noNotice && x.from === ds && x.lead > 0), due: list.filter(x => x.date === ds) };
 }
 smTaxAround.ver = 0;
@@ -13809,25 +13843,27 @@ function smTaxChkNoticeHtml(m){
   try{ const a = smTaxAround(todayS); list = a.ongoing.concat(a.due.filter(x => !x.noNotice)); }catch(e){}
   if(!list.length) return '';
   const md = ds => `${Number(ds.slice(5, 7))}/${Number(ds.slice(8))}`;
-  return `<div class="chk-tax"><div class="chk-tax-head">📣 세무일정 안내</div>${list.map(x => {
+  return `<div class="chk-tax"><div class="chk-tax-head">📣 ${list.some(x => x.ev) ? '일정 안내' : '세무일정 안내'}</div>${list.map(x => {
     const when = x.date.slice(0, 7) === todayS.slice(0, 7) ? '이번 달은' : `${Number(x.date.slice(5, 7))}월에`;
+    if(x.ev) return `<div class="chk-tax-row" title="${escapeAttr(x.title)}"><div class="chk-tax-l1"><span><b>${taxjEsc(x.title)}</b></span><span class="dchip">${md(x.date)} · ${smDday(x.date, todayS)}</span></div><span class="todo">${taxjEsc(x.memo || (x.date === todayS ? '오늘 일정이에요!' : '미리 준비하세요!'))}</span></div>`;
     // [2026.12.03] 균형 맞춤(요청) - 1줄: 안내 문장(왼쪽) + 마감·디데이 배지(오른쪽 끝) / 2줄: 할 일(회색)
     return `<div class="chk-tax-row" title="${escapeAttr(x.title + ' · ' + smTaxDesc(x))}"><div class="chk-tax-l1"><span>${when} <b>${taxjEsc(smTaxShort(x))}</b>${smJosa(smTaxShort(x))}${when === '이번 달은' ? ' 있는 달이에요!' : ' 있어요!'}</span><span class="dchip">${md(x.date)} 마감 · ${smDday(x.date, todayS)}</span></div><span class="todo">${taxjEsc(smTaxTodo(x))}</span></div>`;
   }).join('')}</div>`;
 }
-function smTaxDesc(x){ return SM_TAX_DESC[x.id] || (x.src === '내 일정' ? '내가 넣은 일정' : '회사웹 세무일정'); }
+function smTaxDesc(x){ if(x.ev) return x.memo || '내가 등록한 일정'; return SM_TAX_DESC[x.id] || (x.src === '내 일정' ? '내가 넣은 일정' : '회사웹 세무일정'); }
 // [2026.11.16] "근로내용확인신고서는 납부여부 확인이랄 게 없음, 제출이라서"(요청) - 제출만 하는 일정(지급명세서·근로내용확인신고 등 '납부' 없는 제출)은 '제출 여부 확인'
 function smTaxIsSubmit(x){ const t = String((x && x.title) || ''); return !/납부|보험료|중간예납|예정고지/.test(t) && /제출|지급명세서|근로내용확인|신고서/.test(t); }
 function smTaxDueAct(list){ const sub = list.filter(smTaxIsSubmit).length; return sub === list.length ? '제출 여부 확인' : sub ? '납부·제출 여부 확인 및 마감 멘트 발송' : '납부여부 확인 및 납부마감 멘트 발송'; }
 function smTaxBandHtml(date, dueOnly){
-  const todayS = todayStr(), on = smTaxAround(date).ongoing, due = smDueOn(date);
+  const todayS = todayStr(), on = smTaxAround(date).ongoing, due0 = smDueOn(date), due = due0.filter(x => !x.ev), evd = due0.filter(x => x.ev);
   const md = ds => `${Number(ds.slice(5, 7))}/${Number(ds.slice(8))}`;
   // [2026.12.03] 균형 맞춤(요청) - 제목줄: 할 일(왼쪽) + 마감 배지(오른쪽 끝) / 본문: 항목 칩 / 출처(회사웹 세무일정 등): 오른쪽 아래 작은 회색 한 줄
   const chip = (x, isDue) => `<span class="${isDue ? 'wl-due-chip' : 'wl-plan-chip'}" title="${escapeAttr(smTaxDesc(x))}">${taxjEsc(x.title)}${isDue ? '' : ` <b>${md(x.date)}</b> <span>${smDday(x.date, date)}</span>`}</span>`;
   const src = L => { const u = [...new Set(L.map(smTaxDesc))]; return u.length ? `<div class="wl-tax-src">${u.map(taxjEsc).join(' · ')}</div>` : ''; };
   const dueLab = date === todayS ? '오늘 마감' : `${taxjEsc(worklistDayLabel(date).replace(/^\d{4}-/, ''))} 마감`;
-  return (on.length && !dueOnly ? `<div class="wl-plan"><div class="wl-tax-head"><span class="wl-due-head">📌 준비할 세무일정</span></div><div class="wl-tax-chips">${on.map(x => chip(x, false)).join('')}</div>${src(on)}</div>` : '')
-    + (due.length ? `<div class="wl-due"><div class="wl-tax-head"><span class="wl-due-head">📢 ${smTaxDueAct(due)}</span><span class="wl-tax-badge">${dueLab}</span></div><div class="wl-tax-chips">${due.map(x => chip(x, true)).join('')}</div>${src(due)}</div>` : '');
+  return (on.length && !dueOnly ? `<div class="wl-plan"><div class="wl-tax-head"><span class="wl-due-head">📌 준비할 ${on.some(x => x.ev) ? '일정' : '세무일정'}</span></div><div class="wl-tax-chips">${on.map(x => chip(x, false)).join('')}</div>${src(on)}</div>` : '')
+    + (due.length ? `<div class="wl-due"><div class="wl-tax-head"><span class="wl-due-head">📢 ${smTaxDueAct(due)}</span><span class="wl-tax-badge">${dueLab}</span></div><div class="wl-tax-chips">${due.map(x => chip(x, true)).join('')}</div>${src(due)}</div>` : '')
+    + (evd.length ? `<div class="wl-due"><div class="wl-tax-head"><span class="wl-due-head">📢 일정 알림</span><span class="wl-tax-badge">${date === todayS ? '오늘' : taxjEsc(worklistDayLabel(date).replace(/^\d{4}-/, ''))}</span></div><div class="wl-tax-chips">${evd.map(x => chip(x, true)).join('')}</div>${src(evd.filter(x => x.memo))}</div>` : '');
 }
 function smDday(ds, from){ const n = Math.round((new Date(ds + 'T00:00:00') - new Date(from + 'T00:00:00')) / 86400000); return n === 0 ? 'D-DAY' : n > 0 ? `D-${n}` : `D+${-n}`; }
 // [2026.11.03] 그날이 세무일정(내부 › 세무일정과 같은 계산 - 회사웹 수정·등록 일정 포함, 주말·공휴일이면 다음 영업일) 마감일인 항목들
@@ -13835,7 +13871,7 @@ function smDueOn(ds){
   if(!/^\d{4}-\d{2}-\d{2}$/.test(ds || '')) return [];
   const docs = (taxjFull && taxjFull.docs) || {}, ym = ds.slice(0, 7), c = smDueOn.cache = (smDueOn.cache && smDueOn.cache.at === (taxjFull && taxjFull.at)) ? smDueOn.cache : { at: taxjFull && taxjFull.at, m:{} };
   if(!c.m[ym]){ try{ c.m[ym] = smTaxMonth(Number(ym.slice(0, 4)), Number(ym.slice(5))); }catch(e){ c.m[ym] = []; } }   // [2026.11.03] 개인웹 추가 일정·숨김 반영
-  return c.m[ym].filter(x => x.date === ds);
+  return c.m[ym].concat(wlEvAlerts()).filter(x => x.date === ds);
 }
 function taxjCalItemsHtml(mk, ds){
   // [2026.11.11] "개인캘린더에 등록한 개인 일정이 홈 달력에 안 나옴"(요청) - 홈 달력(먼스)에도 같은 분홍 칩 + *(누르면 수정·삭제)
