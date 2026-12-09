@@ -12712,6 +12712,9 @@ function payDateBtnHtml(key, id, v, title){
 }
 // 회사웹에서 가져온 날짜 칸(급여마감·신고서 마감·신고일자 등)도 ✓ + 마우스를 올리면 날짜
 function taxjChk(v){ return v ? `<span class="pay-chk" title="${escapeAttr(String(v))}">✓</span>` : '<span style="color:#d4c6cd;">-</span>'; }
+// [2026.12.09] "회사웹 연동 칸의 -가 미해당 같다"(요청) - 회사웹에 아직 입력 안 된 칸은 작은 점선 동그라미
+const PAY_CO_WAIT = '<span title="회사웹 미입력" style="display:inline-block; width:9px; height:9px; border:1.3px dashed #d49ab4; border-radius:50%; vertical-align:middle;"></span>';
+function payCoChk(v){ return v ? taxjChk(v) : PAY_CO_WAIT; }
 function payDatePop(btn){
   closeDatePopClose();
   const { key, col } = btn.dataset, cur = payCv(key)[col] || '';
@@ -12999,11 +13002,11 @@ function payStatusHtml(docs){
         if(!ho && v.returnClose && v.returnCloseLocal) cntClose++;
         if(!ho && v.national && v.local) cntFiled++;
       }
-      const slip = skipAll || v.payslipNA ? '<span class="hint" style="margin:0;">미해당</span>' : taxjChk(v.payslip);   // [2026.11.02] 미해당으로 통일(요청)
+      const slip = skipAll || v.payslipNA ? '<span class="hint" style="margin:0;">미해당</span>' : payCoChk(v.payslip);   // [2026.11.02] 미해당으로 통일(요청)
       // [2026.10.13] "신고서 마감을 국세·지방세 나눠서, 그리고 신고일자"(요청) - 신고서 마감(returnClose·returnCloseLocal)·신고일자(national·local)를 각각 국세·지방세 칸으로.
       // 반기 거래처의 6·12월 외 달은 신고서 마감·신고가 없어서 두 칸을 합쳐 '반기'
       const halfTd = what => `<td colspan="2"><span class="hint" style="margin:0;" title="반기 신고 - 6·12월에 ${what}">반기</span></td>`;
-      const taxTds = (a, b, what) => ho ? halfTd(what) : `<td>${taxjChk(a)}</td><td>${taxjChk(b)}</td>`;
+      const taxTds = (a, b, what) => ho ? halfTd(what) : `<td>${payCoChk(a)}</td><td>${payCoChk(b)}</td>`;
       // [2026.10.14] "같은 거래처라 한 표에 나오게"(요청) - 당월·익월 두 줄이면 순번·상호명 칸을 합치고(rowspan) 두 줄 사이 선을 옅게
       const span = dual ? ` rowspan="${lanes.length}"` : '';
       const cc = pos => payCustomCols.filter(col => (col.pos || 'end') === pos).map(col => payCustomCellHtml(key, col)).join('');
@@ -13015,7 +13018,7 @@ function payStatusHtml(docs){
         ${cc('cycle')}<td style="white-space:nowrap; font-weight:700;">${payCycleLabelHtml(base, dual || P.prev ? k : '')}${P.prev ? `<div class="hint" style="margin:0; font-size:10.5px; font-weight:600;" title="${Number(pp.slice(5))}월 귀속 · 익월지급분 - 이번 달에 같이 신고">${Number(pp.slice(5))}월 귀속</div>` : ''}</td>
         <td>${smKindChipsHtml(payKindsAt(c.id, k, P.prev ? pp : p))}</td>
         ${li ? '' : `<td style="white-space:nowrap;"${span}>${(ov[c.id] || {}).actualPayDay ? taxjEsc(ov[c.id].actualPayDay) : PAY_NA}</td>`}<!-- [2026.10.23] "신고 오른쪽에 총괄의 실지급일"(요청) - 회사웹 원천세 › 총괄의 실 급여일(s__itOverview.actualPayDay), 거래처당 한 칸 -->
-        ${cc('payslip')}<td>${slip}</td>${cc('payroll')}<td>${taxjChk(v.payroll)}</td>
+        ${cc('payslip')}<td>${slip}</td>${cc('payroll')}<td>${payCoChk(v.payroll)}</td>
         ${cc('close')}${taxTds(v.returnClose, v.returnCloseLocal, '신고서 마감')}${cc('filed')}${taxTds(v.national, v.local, '신고')}
         ${cc('bill')}${cc('paid')}
         ${cc('memo')}<td>${(() => { const ap = P.prev ? pp : p, st = payRvState(docs, c.id, k, Number(ap.slice(0, 4)), Number(ap.slice(5))); return st ? pRvChip(st, st === 'ok' ? '검증 일치' : '검증 금액 불일치 (회사웹 원천세 검증)') : PAY_NA; })()}</td><td>${payItMemoBtn(docs, c, P.I.yy, dual ? k : '')}</td><!-- [2026.11.03] 아이콘 + 팝업(요청) · [2026.11.05] 회사웹 메모 칸처럼 전체+월별(그해) 연동(요청) -->
