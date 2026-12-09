@@ -2074,6 +2074,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-mpop-g{ display:grid; grid-template-columns:repeat(4, 1fr); gap:5px; } .lg-mpop-g button{ position:relative; border:1px solid var(--border); background:#fff; border-radius:9px; padding:7px 0; font-size:12.5px; cursor:pointer; font-family:inherit; }
   .lg-mpop-g button:hover{ border-color:var(--primary); } .lg-mpop-g button.on{ background:var(--primary); border-color:var(--primary); color:#fff; font-weight:800; }
   .lg-mpop-g button i{ position:absolute; top:4px; right:5px; width:4px; height:4px; border-radius:50%; background:var(--primary); } .lg-mpop-g button.on i{ background:#fff; }
+  /* [2026.12.09] 연간 현황 아이콘(요청 "촌스러") - 이모지·검은 세모 대신 얇은 선 아이콘 + 꺾쇠 */
+  .lg-year > summary{ list-style:none; } .lg-year > summary::-webkit-details-marker{ display:none; } .lg-yic{ vertical-align:-4px; margin-right:6px; color:var(--primary-dark); }
+  .lg-year > summary::after{ content:''; display:inline-block; width:6px; height:6px; margin-left:8px; border-right:1.6px solid var(--muted); border-bottom:1.6px solid var(--muted); transform:translateY(-3px) rotate(45deg); } .lg-year[open] > summary::after{ transform:rotate(-135deg); }
   .lg-head + .lg-year, .lg-cashbox + .lg-year{ margin-top:4px; }
   .lg-cashbox{ margin:0 0 16px; padding:12px 14px; border:1px solid var(--border); border-radius:14px; background:#fffafc; } .lg-cashbox .lg-sec-h .att-add:first-of-type{ margin-left:auto; }
   #tab-ledger table.lg-ctbl{ width:100%; } #tab-ledger table.lg-ctbl td.lg-out{ color:#e2445c; } #tab-ledger table.lg-ctbl td.lg-cmemo{ white-space:normal; }
@@ -15911,7 +15914,7 @@ function lgYearHtml(){
   const cell = (x, k) => x ? `<td class="${k === 'left' && x[k] < 0 ? 'neg' : ''}"${x.tips[k] ? ` title="${taxjEsc(x.tips[k])}"` : ''}>${lgWon(x[k])}</td>` : '<td><span class="cl-na">-</span></td>';
   const line = (lab, k) => `<tr><th style="white-space:nowrap;">${lab}</th>${c.map(x => cell(x, k)).join('')}<td class="tot ${k === 'left' && tot(k) < 0 ? 'neg' : ''}">${lgWon(tot(k))}</td></tr>`;
   return `<details class="lg-year" ${lgYearOpen ? 'open' : ''} ontoggle="lgYearOpen = this.open">
-    <summary>📊 ${y}년 수입·지출 현황 <em>(${has.length}개월)</em></summary>
+    <summary><svg class="lg-yic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5v13A2.5 2.5 0 0 0 6.5 20H20"/><path d="M8 14.5l3.6-4.2 3 2.6L19.5 7"/><path d="M15.8 7h3.7v3.7"/></svg>${y}년 수입·지출 현황 <em>(${has.length}개월)</em></summary>
     <div class="table-scroll"><table class="cl-table lg-ytbl"><thead><tr><th></th>${ms.map((k, i) => `<th class="${k === lgYm ? 'now' : ''}" onclick="lgYm='${k}'; renderLedger();" title="${i + 1}월로 이동">${i + 1}월</th>`).join('')}<th>합계</th></tr></thead>
     <tbody>${line('급여', 'sal')}${line('부대수입', 'side')}${line('기타 수입', 'etc')}${line('수입 합계', 'inc')}${line('지출', 'out')}${line('수입−지출', 'left')}<tr class="lg-ysp-h"><th colspan="14">특수거래 <em>(빌려준 돈·받은 돈·보증금·큰 가족 간 이체 등 - 위 수입·지출에는 안 넣음)</em></th></tr>${line('입금', 'spIn')}${line('출금', 'spOut')}</tbody></table></div>
     <div class="lg-ynote">적금 칸, 고정비의 저축·투자 분류, 저축·예금으로 옮긴 돈(적금·청약·예금·증권계좌·만기·해지 등)은 빼고 셌어요. 모임통장은 생활비로 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요.</div></details>`;
