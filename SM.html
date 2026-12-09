@@ -13660,11 +13660,13 @@ const SM_TAX_EXTRA = [
   { id:'x-vat-notice1', month:4, day:25, title:'부가세 1기 예정고지 납부(개인·소규모 법인)' }, { id:'x-vat-notice2', month:10, day:25, title:'부가세 2기 예정고지 납부(개인·소규모 법인)' },
   { id:'x-corp-local', month:4, day:30, title:'법인지방소득세 신고·납부' },
   { id:'x-resident-biz', month:8, day:31, title:'주민세 사업소분 신고·납부' },
+  // [2026.12.09] 요청: "지급의제 점검 반복일정을 개인웹에 넣어줘" - 근로소득 지급시기 의제일(1~11월분 미지급 → 12.31 / 12월분 미지급 → 다음해 2월 말)
+  { id:'x-wage-deem1', month:12, day:31, title:'지급의제 점검① 1~11월 귀속 미지급 확인' }, { id:'x-wage-deem2', month:2, day:'last', title:'지급의제 점검② 전년 12월 귀속 미지급 확인' },
 ];
 // 안내 일수 기본값(마감 며칠 전부터) - 회사웹 일정 id와 위 추가 일정 id
 const SM_TAX_LEAD = { 'withholding-monthly':9, 'vat2-final':21, 'vat1-prelim':21, 'vat1-final':21, 'vat2-prelim':21, 'x-vat-notice1':24, 'x-vat-notice2':24,
   'corp-tax':28, 'income-tax-final':30, 'income-tax-sincere':30, 'corp-tax-midterm':30, 'income-tax-midterm':29, 'yearend-settle':65, 'nhis-total-pay':10, 'ei-total-pay':14,
-  'exempt-biz-status':14, 'x-simple-monthly':7, 'x-daily-monthly':7, 'x-wh-half1':9, 'x-wh-half2':9, 'x-earn-half1':10, 'x-earn-half2':10, 'x-int-div':14, 'x-corp-local':14, 'x-resident-biz':14 };
+  'exempt-biz-status':14, 'x-simple-monthly':7, 'x-daily-monthly':7, 'x-wh-half1':9, 'x-wh-half2':9, 'x-earn-half1':10, 'x-earn-half2':10, 'x-int-div':14, 'x-corp-local':14, 'x-resident-biz':14, 'x-wage-deem1':14, 'x-wage-deem2':14 };
 function taxPlanObj(){ if(!taxPlan || typeof taxPlan !== 'object') taxPlan = {}; taxPlan.lead = taxPlan.lead || {}; taxPlan.off = taxPlan.off || {}; taxPlan.custom = Array.isArray(taxPlan.custom) ? taxPlan.custom : []; return taxPlan; }
 function smTaxLead(id){ const t = taxPlanObj(); return t.lead[id] != null ? Number(t.lead[id]) || 0 : (SM_TAX_LEAD[id] != null ? SM_TAX_LEAD[id] : 7); }
 // 그 달 일정 전부(숨긴 것 포함, off 표시) - 회사웹 + 추가 + 내가 넣은 일정
@@ -13759,12 +13761,14 @@ const SM_TAX_DESC = {
   'x-vat-notice1':'예정고지된 부가세 1기분 납부(개인·소규모 법인)', 'x-vat-notice2':'예정고지된 부가세 2기분 납부(개인·소규모 법인)',
   'x-corp-local':'12월 결산법인의 법인지방소득세 신고·납부(위택스)',
   'x-resident-biz':'7월 1일 기준 사업소의 주민세 사업소분 신고·납부',
+  'x-wage-deem1':'1~11월 귀속 근로소득을 12.31까지 지급하지 않으면 12.31 지급으로 보아 원천징수(다음해 1.10 신고)',
+  'x-wage-deem2':'전년 12월 귀속 근로소득을 2월 말까지 지급하지 않으면 2월 말 지급으로 보아 원천징수(3.10 신고)',
 };
 const SM_TAX_SHORT = { 'withholding-monthly':'원천세', 'vat2-final':'부가세 2기 확정', 'vat1-prelim':'부가세 1기 예정', 'vat1-final':'부가세 1기 확정', 'vat2-prelim':'부가세 2기 예정',
   'exempt-biz-status':'면세 사업장현황', 'yearend-settle':'연말정산', 'nhis-total-pay':'건보 보수총액', 'ei-total-pay':'고용·산재 보수총액', 'corp-tax':'법인세', 'income-tax-final':'종소세',
   'income-tax-sincere':'성실신고', 'corp-tax-midterm':'법인세 중간예납', 'income-tax-midterm':'종소세 중간예납', 'x-simple-monthly':'간이지급명세서', 'x-daily-monthly':'일용지급명세서',
   'x-wh-half1':'원천세 반기', 'x-wh-half2':'원천세 반기', 'x-earn-half1':'근로 간이지급명세서', 'x-earn-half2':'근로 간이지급명세서', 'x-int-div':'이자·배당 지급명세서',
-  'x-vat-notice1':'부가세 예정고지', 'x-vat-notice2':'부가세 예정고지', 'x-corp-local':'법인지방소득세', 'x-resident-biz':'주민세 사업소분' };
+  'x-vat-notice1':'부가세 예정고지', 'x-vat-notice2':'부가세 예정고지', 'x-corp-local':'법인지방소득세', 'x-resident-biz':'주민세 사업소분', 'x-wage-deem1':'지급의제 점검', 'x-wage-deem2':'지급의제 점검' };
 function smTaxShort(x){ return SM_TAX_SHORT[x.id] || String(x.title || '').replace(/\(.*?\)/g, '').trim(); }
 const SM_TAX_TODO = { 'withholding-monthly':'급여자료를 받아 원천세 신고를 준비하세요!',
   'vat1-prelim':'안내문 발송과 자료요청(매출·매입·카드·현금영수증)을 하세요!', 'vat2-prelim':'안내문 발송과 자료요청(매출·매입·카드·현금영수증)을 하세요!',
@@ -13774,7 +13778,8 @@ const SM_TAX_TODO = { 'withholding-monthly':'급여자료를 받아 원천세 �
   'corp-tax-midterm':'중간예납 세액을 확인해 안내하세요!', 'income-tax-midterm':'고지세액을 확인해 납부 안내를 하세요!',
   'yearend-settle':'연말정산 안내와 자료요청을 하세요!', 'nhis-total-pay':'전년 보수 자료를 확인해 신고를 준비하세요!', 'ei-total-pay':'전년 보수 자료를 확인해 신고를 준비하세요!',
   'exempt-biz-status':'수입금액 자료를 요청하세요!', 'x-wh-half1':'반기 급여자료를 받아 신고를 준비하세요!', 'x-wh-half2':'반기 급여자료를 받아 신고를 준비하세요!',
-  'x-corp-local':'법인세 신고 내용으로 지방소득세 신고를 준비하세요!', 'x-resident-biz':'사업장 현황을 확인해 신고를 준비하세요!' };
+  'x-corp-local':'법인세 신고 내용으로 지방소득세 신고를 준비하세요!', 'x-resident-biz':'사업장 현황을 확인해 신고를 준비하세요!',
+  'x-wage-deem1':'급여자료 _미지급 폴더와 지급현황표 빈칸을 확인하세요!', 'x-wage-deem2':'급여자료 _미지급 폴더와 지급현황표 빈칸을 확인하세요!' };
 function smJosa(w){ const c = String(w || '').trim().slice(-1).charCodeAt(0); return (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28) ? '이' : '가'; }   // 받침 있으면 '이', 없으면 '가'
 function smTaxTodo(x){ return SM_TAX_TODO[x.id] || (/지급명세서/.test(x.title) ? '지급 내역을 확인해 제출을 준비하세요!' : '미리 준비하세요!'); }
 // [2026.11.03] 요청: "부가세 신고 있는 달이면 3주 전부터 '이번 달은 부가세 예정신고가 있는 달이에요! 안내문과 자료요청을 하세요!' 같은 멘트를 체크리스트 위에"
