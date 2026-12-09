@@ -3305,18 +3305,19 @@ function smSplitNumberedExisting(){
   });
   return n;
 }
-function pasteTasks(e){
+async function pasteTasks(e){
   const raw = (e.clipboardData || window.clipboardData)?.getData('text') || '';
   const lines = splitPastedLines(raw);
   if(lines.length < 2) return;   // 한 줄이면 기본 붙여넣기
   e.preventDefault();
+  const box = e.target; if(await wlAddDated(raw)){ box.value = ''; return; }   // [2026.12.09] 날짜로 시작하는 줄들은 날짜별로
   const date = document.getElementById('newTaskDate').value || todayStr();
   lines.forEach(text => {
     const nt = {id: nextTaskId++, date, text, done:false};
     pushHist(nt, '추가');
     tasks.push(nt);
   });
-  e.target.value = '';
+  box.value = '';
   renderAll();
   smAlert('할 일을 추가했어요', `${date} 날짜로 ${lines.length}건을 등록했어요.`, { icon:'✓' });
 }
