@@ -7324,7 +7324,7 @@ function smcRdPop(btn, D){
   const edit = () => {
     const o = parse(S.get(k, c)), [a0, b0] = o.r ? o.r.split('~') : ['', ''], has = !!(o.r || o.m || o.d || o.ck);
     pop.innerHTML = `${closePopX()}${hist()}${D ? `<label class="rd-lab" style="display:flex; align-items:center; gap:6px; cursor:pointer; margin-bottom:0;"><input type="checkbox" class="rd-ck" ${o.ck ? 'checked' : ''} style="width:auto; margin:0;"> 체크</label>` : ''}<div class="rd-lab">${D ? '날짜' : '기간'}</div>
-      <div class="cl-pop-row rd-modes">${D ? [['mo','월'], ['q','분기'], ['h','반기'], ['pp','전전월'], ['p1','전월'], ['dir','기간']].map(([k0, l]) => `<button type="button" data-md="${k0}">${l}</button>`).join('') : `<button type="button" data-md="mo">월</button><button type="button" data-md="q">분기</button><button type="button" data-md="h">반기</button><button type="button" data-md="cur">1.1~당월</button><button type="button" data-md="prev">1.1~전월</button><button type="button" data-md="dir">직접</button>`}</div>
+      <div class="cl-pop-row rd-modes">${D ? [['mo','월'], ['q','분기'], ['h','반기'], ['pp','전전월'], ['p1','전월'], ['dir','기간']].map(([k0, l]) => `<button type="button" data-md="${k0}">${l}</button>`).join('') : `<button type="button" data-md="mo">월</button><button type="button" data-md="q">분기</button><button type="button" data-md="h">반기</button><button type="button" data-md="pp" title="전전월 1일~말일">전전월</button><button type="button" data-md="cur">1.1~당월</button><button type="button" data-md="prev">1.1~전월</button><button type="button" data-md="td" title="1월 1일~오늘">1.1~오늘</button><button type="button" data-md="dir">직접</button>`}</div>
       <div class="cl-pop-row rd-pane rd-mons" data-pane="mo" hidden>${Array.from({ length:12 }, (_, i) => `<button type="button" data-mon="${i + 1}">${i + 1}월</button>`).join('')}</div>
       <div class="cl-pop-row rd-pane" data-pane="q" hidden>${['1분기','2분기','3분기','4분기'].map((n, i) => `<button type="button" data-qn="${i + 1}">${n}</button>`).join('')}</div>
       <div class="cl-pop-row rd-pane" data-pane="h" hidden><button type="button" data-qh="1,2">상반기</button><button type="button" data-qh="3,4">하반기</button></div>
@@ -7363,7 +7363,8 @@ function smcRdPop(btn, D){
       if(m === 'q' || m === 'h' || m === 'mo'){ mPaint(); return md(open ? '' : m); }
       if(m === 'dir'){ md('dir'); ia.focus(); return; }
       if(m === 'pp' || m === 'p1'){ const t0 = new Date(), n = m === 'pp' ? -2 : -1; ia.value = ymd(new Date(t0.getFullYear(), t0.getMonth() + n, 1)); ib.value = ymd(new Date(t0.getFullYear(), t0.getMonth() + n + 1, 0)); md(m); ia.dispatchEvent(new Event('change')); return; }
-      const now = new Date(), end = m === 'cur' ? new Date(now.getFullYear(), now.getMonth() + 1, 0) : new Date(now.getFullYear(), now.getMonth(), 0);
+      const now = new Date(), end = m === 'td' ? now : m === 'cur' ?   // [2026.12.09] 1.1~오늘·전전월 버튼 추가(요청)
+         new Date(now.getFullYear(), now.getMonth() + 1, 0) : new Date(now.getFullYear(), now.getMonth(), 0);
       ia.value = `${end.getFullYear()}-01-01`; ib.value = ymd(end); md(m);
       const q = smcRdQs(`${ia.value}~${ib.value}`, y); qs = new Set(q ? Array.from({ length: q[1] - q[0] + 1 }, (_, j) => q[0] + j) : []); qPaint();
     });
