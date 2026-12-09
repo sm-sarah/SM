@@ -2046,7 +2046,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   #tab-ledger table.lg-tbl{ width:100%; table-layout:fixed; } #tab-ledger table.lg-tbl td{ border-top:1px solid #f5e8ee; }   /* 칸 폭을 고정해 모든 칸(수입·고정비·지출…)의 세로줄이 맞게 */
   #tab-ledger table.lg-tbl :is(td,th).lg-ck{ width:44px; padding-left:4px; padding-right:4px; } #tab-ledger table.lg-tbl :is(td,th).lg-name{ width:26%; font-weight:600; white-space:normal; }
   #tab-ledger table.lg-tbl :is(td,th).lg-amt{ width:14%; font-weight:700; cursor:pointer; } #tab-ledger table.lg-tbl td.lg-amt:hover{ color:var(--primary-dark); }
-  #tab-ledger table.lg-tbl :is(td,th).lg-day{ width:9%; color:var(--muted); } #tab-ledger table.lg-tbl :is(td,th).lg-pay{ color:var(--muted); white-space:normal; } #tab-ledger table.lg-tbl :is(td,th).lg-att{ width:21%; white-space:normal; } #tab-ledger table.lg-tbl :is(td,th).lg-act{ width:70px; }
+  #tab-ledger table.lg-tbl :is(td,th).lg-day{ width:11%; color:var(--muted); } #tab-ledger table.lg-tbl :is(td,th).lg-pay{ color:var(--muted); white-space:normal; } #tab-ledger table.lg-tbl :is(td,th).lg-mt{ width:18%; white-space:normal; } #tab-ledger table.lg-tbl td:is(.lg-mt, .lg-day){ cursor:pointer; } #tab-ledger table.lg-tbl td:is(.lg-mt, .lg-day):hover{ color:var(--primary-dark); } #tab-ledger table.lg-tbl td.lg-mt .lg-tag{ margin:0 5px 0 0; } #lgCardList .lg-tag{ margin:0 6px 0 0; } .lg-tag.ck{ background:#e8f3ee; color:#2f7a58; } .lg-tag.cr{ background:#fdeaf2; color:#b0567c; } #tab-ledger table.lg-tbl :is(td,th).lg-att{ width:64px; } #tab-ledger table.lg-tbl :is(td,th).lg-act{ width:70px; }
   #tab-ledger table.lg-tbl td.lg-att .att-chip{ max-width:100%; }
   #tab-ledger table.lg-tbl th{ font-weight:700; }   /* 제목행 글씨는 굵기만 보통 제목 굵기로 */
   table.lg-tbl tr.lg-done td.lg-name, table.lg-tbl tr.lg-done td.lg-amt{ color:#b9a9b1; text-decoration:line-through; }
@@ -2087,7 +2087,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   @media (max-width:1100px){ .lg-duo{ grid-template-columns:1fr; } }
   .lg-src{ margin-top:8px; font-size:12.5px; } .lg-src summary{ cursor:pointer; color:var(--muted); font-weight:700; padding:4px 2px; }
   .lg-src pre{ white-space:pre-wrap; font-family:inherit; font-size:12.5px; line-height:1.6; background:#fbf7f9; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin:6px 0 0; max-height:420px; overflow:auto; }
-  @media (max-width:760px){ .lg-tiles{ grid-template-columns:repeat(2, 1fr); } table.lg-tbl td.lg-pay{ display:none; } }
+  @media (max-width:760px){ .lg-tiles{ grid-template-columns:repeat(2, 1fr); } table.lg-tbl :is(td, th):is(.lg-pay, .lg-mt){ display:none; } }
   table.cl-table tbody tr:hover td{ background:rgba(236,123,166,.06); }
   /* [2026.10.26] "개인웹도 마우스를 올린 줄에 음영"(요청) - 모든 메뉴 표. 칸의 원래 배경색은 그대로 두고 그 위에 연한 핑크를 덧씌움 */
   .tab .table-scroll tbody tr:hover > td{ background-image:linear-gradient(rgba(236,123,166,.08), rgba(236,123,166,.08)); }
@@ -15388,7 +15388,8 @@ function lgMonth(ym, make){
   const L = lgData();
   if(L.months[ym]) return L.months[ym];
   const prev = Object.keys(L.months).filter(k => k < ym && (L.months[k].rows || []).length).sort().pop();
-  const rows = prev ? L.months[prev].rows.filter(r => r.rep).map(r => { const key = r.key || r.id; return Object.assign({}, r, { id: `${ym}_${key}`, key, done:false, files:[], amt: r.vary ? '' : r.amt, auto: undefined }); }) : [];
+  const rows = prev ? L.months[prev].rows.filter(r => r.rep).map(r => { const key = r.key || r.id; return Object.assign({}, r, { id: `${ym}_${key}`, key, done:false, files:[], amt: r.vary ? '' : r.amt, auto: undefined }, r.dt === 'one' ? { day:'', date:'' } : {});   // [2026.12.09] 비정기 날짜는 다음 달로 안 가져옴
+    }) : [];
   const mo = { rows, memo:'', files:[] };
   if(make){ L.months[ym] = mo; }
   return mo;
@@ -15397,13 +15398,146 @@ const lgNum = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.
 const lgWon = n => Math.round(n).toLocaleString('ko-KR');
 function lgSum(rows, sec){ return rows.filter(r => r.sec === sec).reduce((s, r) => s + lgNum(r.amt), 0); }
 function lgGo(d){ lgYm = d === 0 ? (() => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}`; })() : lgPrevYm(lgYm, -d); renderLedger(); }
+// ===== [2026.12.09] 가계부 일자(정기·비정기) · 결제수단 · 첨부 아이콘(요청) =====
+//   일자: dt 'reg'(정기 - day = 1~31·말일, 연지출은 '월.일') · 'one'(비정기 - date 'YYYY-MM-DD', day = '월.일'). 예전 줄(dt 없음)은 적힌 글자로 짐작해서 보여주기만 함
+const LG_DAY_NONE = '(안 정함)';
+function lgDayOf(x, sec, ym){
+  const t = String(x.day == null ? '' : x.day).trim(), S = (LG_SECS.find(s => s[0] === sec) || [])[2] || {};
+  if(x.dt === 'reg') return { dt:'reg', day:t, date:'' };
+  if(x.dt === 'one') return { dt:'one', day:t, date: x.date || '' };
+  if(sec === 'yearly') return { dt:'reg', day:t, date:'' };
+  const rep = x.rep != null ? x.rep : S.rep;
+  if(!t) return { dt: rep ? 'reg' : 'one', day:'', date:'' };
+  const Y = Number(ym.slice(0, 4)), M = Number(ym.slice(5)), mk = (y, m, d) => { const D = new Date(y, m - 1, d); return D.getMonth() === m - 1 && D.getDate() === d ? `${y}-${pad2(m)}-${pad2(d)}` : ''; };
+  let k = /^(\d{1,2})일?$/.exec(t);
+  if(k){ const n = Number(k[1]); if(rep && n >= 1 && n <= 31) return { dt:'reg', day:String(n), date:'' }; return { dt:'one', day:t, date: mk(Y, M, n) }; }
+  if(t === '말일') return rep ? { dt:'reg', day:t, date:'' } : { dt:'one', day:t, date: mk(Y, M, new Date(Y, M, 0).getDate()) };
+  if((k = /^(\d{1,2})[.\/](\d{1,2})$/.exec(t))){ const m = Number(k[1]); return { dt:'one', day:t, date: mk(m - M > 6 ? Y - 1 : M - m > 6 ? Y + 1 : Y, m, Number(k[2])) }; }
+  if((k = /^(\d{2}|\d{4})[.\/](\d{1,2})[.\/](\d{1,2})$/.exec(t))) return { dt:'one', day:t, date: mk(Number(k[1].length === 2 ? '20' + k[1] : k[1]), Number(k[2]), Number(k[3])) };
+  return { dt: rep ? 'reg' : 'one', day:t, date:'' };
+}
+function lgDayTxt(x, sec){
+  const o = lgDayOf(x, sec, lgYm);
+  if(o.dt === 'one' && o.date) return o.date.replace(/-/g, '.');
+  if(!o.day) return '<span class="lg-plus">＋</span>';
+  if(o.dt === 'reg' && sec === 'yearly') return '매년 ' + taxjEsc(o.day);
+  if(o.dt === 'reg' && /^\d{1,2}$/.test(o.day)) return `매월 ${Number(o.day)}일`;
+  if(o.dt === 'reg' && o.day === '말일') return '매월 말일';
+  return taxjEsc(o.day);
+}
+function lgDayKey(x){ const o = lgDayOf(x, x.sec, lgYm); if(o.dt === 'one' && o.date){ const k = o.date.slice(0, 7); return k < lgYm ? 0 : k > lgYm ? 40 : Number(o.date.slice(8)); } return o.day === '말일' ? 31 : parseFloat(o.day) || 99; }
+function lgDayFields(sec, x){
+  const o = lgDayOf(x, sec, lgYm), t = todayStr(), days = [LG_DAY_NONE, ...Array.from({ length:31 }, (_, i) => `${i + 1}일`), '말일'];
+  const dv = !o.day ? LG_DAY_NONE : /^\d{1,2}$/.test(o.day) ? `${Number(o.day)}일` : o.dt === 'reg' || o.day === '말일' ? o.day : LG_DAY_NONE;
+  return [
+    { label:'일자', options:['정기', '비정기'], value: o.dt === 'reg' ? '정기' : '비정기' },
+    sec === 'yearly' ? { label:'매년 (월.일)', value: o.dt === 'reg' ? o.day : '', placeholder:'예: 5.1' } : { label:'매월 며칠', options: days.includes(dv) ? days : days.concat([dv]), value: dv },
+    { label:'연월일', type:'date', value: o.date || (x.name ? '' : t.slice(0, 7) === lgYm ? t : '') },
+  ];
+}
+function lgDayRead(sec, a, x){
+  if(a[0] === '정기'){ const v = String(a[1] || '').trim(); return { dt:'reg', date:'', day: v === LG_DAY_NONE ? '' : sec !== 'yearly' && /^\d{1,2}일$/.test(v) ? v.slice(0, -1) : v }; }
+  const d = String(a[2] || '');
+  if(d) return { dt:'one', date:d, day:`${Number(d.slice(5, 7))}.${Number(d.slice(8))}` };
+  const o = x ? lgDayOf(x, sec, lgYm) : null;
+  return { dt:'one', date:'', day: o && o.dt === 'one' && !o.date ? o.day : '' };   // 날짜로 못 읽는 예전 글자(11.1~11.3 등)는 그대로 둠
+}
+// 입력창: 정기면 '매월 며칠', 비정기면 '연월일'만 보이게. 정기·비정기를 바꾸면 '매월 반복'도 따라 바뀜(다시 고를 수 있음)
+function lgFormWire(i){
+  const w = [...document.querySelectorAll('.sm-modal-backdrop')].pop(); if(!w) return;
+  const md = w.querySelector('.sm-modal'); md.style.maxHeight = 'calc(100vh - 32px)'; md.style.overflowY = 'auto';   // 작은 화면에서도 저장 버튼까지 보이게
+  const el = n => w.querySelector(`[data-i="${n}"]`), box = n => el(n).closest('.sm-modal-field'), k = el(i); if(!k) return;
+  const show = () => { const reg = k.value === '정기'; box(i + 1).style.display = reg ? '' : 'none'; box(i + 2).style.display = reg ? 'none' : ''; };
+  k.addEventListener('change', () => { show(); const rep = [...w.querySelectorAll('.sm-modal-field')].find(f => f.querySelector('span') && f.querySelector('span').textContent.startsWith('매월 반복')); if(rep) rep.querySelector('select').value = k.value === '정기' ? '예' : '아니오'; });
+  show();
+}
+function lgRowOf(sec, id, make){ return sec === 'yearly' ? lgData().yearly.find(y => y.id === id) : lgMonth(lgYm, make).rows.find(y => y.id === id); }
+async function lgDayEdit(sec, id){
+  let x = lgRowOf(sec, id, false); if(!x) return;
+  const pr = smForm(`${x.name} 일자`, lgDayFields(sec, x), { okText:'저장', icon:'✎' }); lgFormWire(0); const r = await pr; if(!r) return;
+  x = lgRowOf(sec, id, true); if(x){ const was = lgDayOf(x, sec, lgYm).dt; Object.assign(x, lgDayRead(sec, r, x)); if(sec !== 'yearly' && x.dt !== was) x.rep = x.dt === 'reg'; renderAll(); }   // 정기로 바꾸면 매월 반복도 같이
+}
+// 결제수단: ledger.cards = [{ id, kind:'신용카드'|'체크카드'|'계좌·현금', co(카드사·은행), name(카드명), del }] · 줄에는 method = 카드 id. 쓰던 카드를 지우면 del로 감춰서 예전 줄에는 그대로 보임
+const LG_CARD_KINDS = ['신용카드', '체크카드', '계좌·현금'], LG_CARD_NONE = '(없음)', LG_CARD_NEW = '＋ 새 결제수단 등록';
+function lgCards(){ const L = lgData(); return L.cards = L.cards || []; }
+function lgCardTxt(c){ return [c.co, c.name].filter(Boolean).join(' '); }
+function lgCardLabel(c){ return (c.kind === '신용카드' ? '[신용] ' : c.kind === '체크카드' ? '[체크] ' : '') + lgCardTxt(c); }
+function lgCardTag(c){ return c.kind === '신용카드' ? '<span class="lg-tag cr">신용</span>' : c.kind === '체크카드' ? '<span class="lg-tag ck">체크</span>' : ''; }
+function lgCardSorted(){ return lgCards().filter(c => !c.del).sort((a, b) => LG_CARD_KINDS.indexOf(a.kind) - LG_CARD_KINDS.indexOf(b.kind) || lgCardTxt(a).localeCompare(lgCardTxt(b), 'ko')); }
+function lgMethodLabel(id){ const c = id && lgCards().find(y => y.id === id); return c ? lgCardLabel(c) : LG_CARD_NONE; }
+function lgMethodOpts(cur){ const l = lgCardSorted().map(lgCardLabel), c = lgMethodLabel(cur); return [...new Set([LG_CARD_NONE, ...l, ...(l.includes(c) ? [] : [c]), LG_CARD_NEW])]; }
+function lgMethodRead(v, x){
+  if(v === LG_CARD_NEW) return undefined;
+  if(v === LG_CARD_NONE) return '';
+  if(x && lgMethodLabel(x.method) === v) return x.method;
+  const c = lgCardSorted().find(y => lgCardLabel(y) === v); return c ? c.id : undefined;
+}
+function lgMethodHtml(x){ const c = x.method && lgCards().find(y => y.id === x.method); return c ? lgCardTag(c) + taxjEsc(lgCardTxt(c)) : '<span class="lg-plus">＋</span>'; }
+async function lgCardEdit(id){
+  const x = id ? lgCards().find(c => c.id === id) : null;
+  const r = await smForm(x ? '결제수단 수정' : '결제수단 등록', [
+    { label:'구분', options: LG_CARD_KINDS, value: x ? x.kind : LG_CARD_KINDS[0] },
+    { label:'카드사 (은행)', value: x ? x.co : '', placeholder:'예: 국민카드, 카카오뱅크' },
+    { label:'카드명 (통장 이름)', value: x ? x.name : '', placeholder:'예: 굿데이카드' },
+  ], { okText: x ? '저장' : '등록', icon:'💳' });
+  if(!r) return null;
+  const o = { kind: r[0], co: String(r[1] || '').trim(), name: String(r[2] || '').trim() };
+  if(!o.co && !o.name){ await smAlert('카드사나 카드명을 적어 주세요'); return null; }
+  const same = lgCards().find(c => !c.del && c.id !== id && lgCardLabel(c) === lgCardLabel(o));
+  if(same && !x) return same.id;
+  if(same){ await smAlert('이미 등록된 결제수단이에요', lgCardLabel(o)); return null; }
+  const nid = x ? id : Date.now().toString(36) + Math.random().toString(36).slice(2, 5), cur = lgCards().find(c => c.id === nid);   // 입력하는 사이 새로 불러왔을 수 있어 다시 찾음
+  if(cur) Object.assign(cur, o); else lgCards().push(Object.assign({ id: nid }, o));
+  renderAll(); lgCardRedraw(); return nid;
+}
+async function lgCardDel(id){
+  const c = lgCards().find(y => y.id === id); if(!c) return;
+  const used = Object.values(lgData().months).reduce((n, m) => n + (m.rows || []).filter(y => y.method === id).length, 0) + lgData().yearly.filter(y => y.method === id).length;
+  if(!(await smConfirm('이 결제수단을 지울까요?', lgCardLabel(c) + (used ? `\n이미 쓴 ${used}줄에는 그대로 보이고, 새로 고를 때만 안 나와요.` : ''), { tone:'danger', icon:'!', okText:'지우기' }))) return;
+  const L = lgData(), k = lgCards().find(y => y.id === id); if(!k) return;
+  if(used) k.del = true; else L.cards = L.cards.filter(y => y.id !== id);
+  renderAll(); lgCardRedraw();
+}
+function lgCardListHtml(){
+  const l = lgCardSorted();
+  return l.length ? l.map(c => `<div style="display:flex; align-items:center; gap:4px; padding:7px 2px; border-bottom:1px solid var(--border); text-align:left;"><span style="flex:1; min-width:0;">${lgCardTag(c)}${taxjEsc(lgCardTxt(c))}</span><button type="button" class="icon-btn" onclick="lgCardEdit('${c.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button type="button" class="icon-btn danger" onclick="lgCardDel('${c.id}')" title="지우기" aria-label="지우기">${ICON_TRASH}</button></div>`).join('') : '<div class="lg-empty">아직 등록한 결제수단이 없어요.</div>';
+}
+function lgCardRedraw(){ const b = document.getElementById('lgCardList'); if(b) b.innerHTML = lgCardListHtml(); }
+function lgCardMgr(){ return smDialog({ title:'결제수단', icon:'💳', okText:'닫기', cancelText:'', html:`<div id="lgCardList">${lgCardListHtml()}</div><div style="margin-top:10px; text-align:center;"><button type="button" class="att-add" style="margin:0;" onclick="lgCardEdit()">＋ 등록</button></div>` }); }
+async function lgCardNewFor(sec, id){ const c = await lgCardEdit(); if(!c) return; const x = lgRowOf(sec, id, true); if(x){ x.method = c; renderAll(); } }
+function lgPopAt(el, html, w){
+  closeDatePopClose();
+  const pop = document.createElement('div'); pop.id = 'closeDatePop'; pop.className = 'cl-pop'; if(w) pop.style.width = w; pop.innerHTML = html; document.body.appendChild(pop);
+  const b = el.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, b.left)) + 'px'; pop.style.top = Math.max(8, b.bottom + pop.offsetHeight + 8 > window.innerHeight ? b.top - pop.offsetHeight - 4 : b.bottom + 4) + 'px';
+  setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
+  return pop;
+}
+function lgMethodPop(td, sec, id){
+  const x = lgRowOf(sec, id, false); if(!x) return;
+  const pop = lgPopAt(td, `<div style="display:flex; flex-direction:column; gap:4px; max-height:300px; overflow:auto;">${lgCardSorted().map(c => `<button type="button" class="att-add" style="margin:0; text-align:left;${c.id === x.method ? ' font-weight:800; color:var(--primary-dark);' : ''}" data-m="${c.id}">${taxjEsc(lgCardLabel(c))}</button>`).join('')}</div>
+    <div class="cl-pop-row" style="justify-content:space-between;"><button type="button" data-n>＋ 등록</button>${x.method ? '<button type="button" class="del" data-m="">비우기</button>' : ''}</div>`, '220px');
+  pop.querySelectorAll('[data-m]').forEach(b => b.onclick = () => { closeDatePopClose(); const y = lgRowOf(sec, id, true); if(y){ y.method = b.dataset.m; renderAll(); } });
+  pop.querySelector('[data-n]').onclick = () => { closeDatePopClose(); lgCardNewFor(sec, id); };
+}
+// 첨부 아이콘: 없으면 파일 고르기, 있으면 작은 그림·파일 이름 창(누르면 크게 보기)
+function lgFilesPick(id){ if(!smUploadReady()) return; const ym = lgYm; smFileInput('lgFileInput', inp => { const fs = Array.from(inp.files || []); if(!fs.length) return; const x = lgMonth(ym, true).rows.find(y => y.id === id); if(x) lgApplyFiles(ym, id, { keep:(x.files || []).map(f => f.id), add: fs }); }); }
+function lgFilesPop(btn, id){
+  const x = lgRowOf('', id, false); if(!x) return;
+  if(!(x.files || []).length) return lgFilesPick(id);
+  const pop = lgPopAt(btn, `<div class="wl-memo-files" style="margin:0; max-height:360px; overflow:auto;">${x.files.map(f => { const t = SM_PV_DIRECT[smExt(f.orig || f.name)] || '', u = wlThumbUrl.get(f.id);
+    return `<div class="wl-memo-file">${/^image\/|pdf$/.test(t) ? `<button type="button" class="wl-memo-th" data-th="${escapeAttr(f.id)}" data-name="${escapeAttr(f.orig || f.name)}" title="크게 보기" onclick="this.parentNode.querySelector('.att-chip a').click()">${u ? `<img src="${u}" alt="">` : '불러오는 중…'}</button>` : ''}${smFilesHtml([f], z => `lgRemoveFile('${x.id}', '${escapeAttr(z.id)}')`)}</div>`; }).join('')}</div>
+    <div class="cl-pop-row" style="justify-content:flex-end;"><button type="button" data-n>＋ 파일</button></div>`, '300px');
+  pop.querySelector('[data-n]').onclick = () => { closeDatePopClose(); lgFilesPick(id); };
+  wlThumbFill(pop);
+}
 function lgFields(sec, x){
   x = x || {}; const S = (LG_SECS.find(s => s[0] === sec) || [])[2] || {};
   const f = [
     { label:'항목', value: x.name || '', placeholder: sec === 'income' ? '예: 급여, 네이버포인트' : sec === 'save' ? '예: 국민청약' : '예: 관리비' },
     { label:'금액', fmt:'money', value: x.amt || '', placeholder:'예: 81,530' },
-    { label: sec === 'yearly' ? '날짜 (월.일)' : '날짜 (일 또는 월.일)', value: x.day || '', placeholder: sec === 'yearly' ? '예: 5.1' : '예: 25 또는 11.23' },
-    { label:'결제수단 · 메모 (비워도 돼요)', value: x.pay || '', placeholder:'예: 카통, 국신, 27.3월까지 4.5%' },
+    ...lgDayFields(sec, x),
+    { label:'결제수단', options: lgMethodOpts(x.method), value: lgMethodLabel(x.method) },
+    { label:'메모 (비워도 돼요)', value: x.pay || '', placeholder:'예: 27.3월까지 4.5%' },
   ];
   if(sec !== 'yearly') f.push({ label:'매월 반복 (다음 달에 그대로 가져오기)', options:['예','아니오'], value: (x.rep != null ? x.rep : S.rep) ? '예' : '아니오' });
   if(sec !== 'yearly') f.push({ label:'금액이 매달 바뀜 (새 달엔 비워서 \'금액 입력\'으로 표시)', options:['아니오','예'], value: x.vary ? '예' : '아니오' });
@@ -15413,9 +15547,10 @@ function lgFields(sec, x){
   if(sec !== 'yearly') f.push({ label:'첨부파일 (영수증 등 · 내 드라이브 SM_첨부파일 폴더)', type:'files', value: x.files || [] });
   return f;
 }
-function lgRead(sec, r){
-  const S = (LG_SECS.find(s => s[0] === sec) || [])[2] || {}; let i = 4;
-  const o = { name: String(r[0] || '').trim(), amt: String(r[1] || '').trim(), day: String(r[2] || '').trim(), pay: String(r[3] || '').trim() };
+function lgRead(sec, r, x){
+  const S = (LG_SECS.find(s => s[0] === sec) || [])[2] || {}; let i = 7;
+  const o = { name: String(r[0] || '').trim(), amt: String(r[1] || '').trim(), pay: String(r[6] || '').trim() };
+  Object.assign(o, lgDayRead(sec, r.slice(2, 5), x)); const mt = lgMethodRead(r[5], x); if(mt !== undefined) o.method = mt;
   if(sec !== 'yearly'){ o.rep = r[i++] === '예'; o.vary = r[i++] === '예'; }
   if(sec === 'fixed'){ const g = r[i++]; o.grp = g; }
   if(S.util) o.util = r[i++] === '예';
@@ -15424,22 +15559,24 @@ function lgRead(sec, r){
 }
 async function lgAdd(sec){
   const t = sec === 'yearly' ? '고정비 · 연지출' : (LG_SECS.find(s => s[0] === sec) || [])[1];
-  const r = await smForm(`${t} 추가`, lgFields(sec), { okText:'추가', wide:true });
+  const pr = smForm(`${t} 추가`, lgFields(sec), { okText:'추가', wide:true }); lgFormWire(2); const r = await pr;
   if(!r || !String(r[0] || '').trim()) return;
   const { o, files } = lgRead(sec, r), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   if(sec === 'yearly') lgData().yearly.push(Object.assign({ id }, o));
   else { const mo = lgMonth(lgYm, true), same = mo.rows.filter(r => r.sec === sec); mo.rows.push(Object.assign({ id, key:id, sec, done:false, files:[] }, same.some(r => r.ord != null) ? { ord: same.length } : {}, o)); }
   renderAll();
   if(files) lgApplyFiles(lgYm, id, files);
+  if(r[5] === LG_CARD_NEW) lgCardNewFor(sec, id);
 }
 async function lgEdit(sec, id){
   const L = lgData(), x = sec === 'yearly' ? L.yearly.find(y => y.id === id) : lgMonth(lgYm, true).rows.find(y => y.id === id); if(!x) return;
-  const r = await smForm('수정', lgFields(sec, x), { okText:'저장', icon:'✎', wide:true });
+  const pr = smForm('수정', lgFields(sec, x), { okText:'저장', icon:'✎', wide:true }); lgFormWire(2); const r = await pr;
   if(!r || !String(r[0] || '').trim()) return;
-  const { o, files } = lgRead(sec, r);
+  const { o, files } = lgRead(sec, r, x);
   if(x.auto && o.amt !== x.amt) x.auto = false;   // 근태경비에서 가져온 금액을 직접 고치면 그 금액으로 고정
   Object.assign(x, o); renderAll();
   if(files) lgApplyFiles(lgYm, id, files);
+  if(r[5] === LG_CARD_NEW) lgCardNewFor(sec, id);
 }
 async function lgDel(sec, id){
   const L = lgData(), list = sec === 'yearly' ? L.yearly : lgMonth(lgYm, true).rows, x = list.find(y => y.id === id); if(!x) return;
@@ -15518,7 +15655,7 @@ async function lgApplyFiles(ym, id, fv){
   }catch(e){ console.error(e); smAlert('첨부하지 못했어요', String(e && e.message || e), { tone:'danger' }); }
   finally{ window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); renderAll(); }
 }
-const LG_THEAD = `<thead><tr><th class="lg-ck"><span class="lg-ckh">완료</span></th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-pay">결제 · 메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청)
+const LG_THEAD = `<thead><tr><th class="lg-ck"><span class="lg-ckh">완료</span></th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-mt">결제수단</th><th class="lg-pay">메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청)
 const LG_GRPS = ['생활비', '투자', '카드대금', '경비', '보험료', '공과금', '저축'];   // 사용자 분류 순서(요청 2026.12.04: 생활비·투자·카드대금·경비·보험료·공과금) + 저축
 // 분류: 직접 정한 값(grp) → 없으면 이름으로 짐작
 function lgGrp(r){
@@ -15548,15 +15685,16 @@ function lgRowsHtml(sec, rows, check){
       <td class="lg-ck">${check ? `<input type="checkbox" ${x.done ? 'checked' : ''} onchange="lgToggle('${x.id}')" title="${x.done ? '납부 완료 취소' : '납부 완료 체크 (돈이 나갔으면 체크)'}">` : ''}</td>
       <td class="lg-name" draggable="true" ondragstart="lgDragS(event, '${sec}', '${x.id}')" title="끌어서 순서 바꾸기">${taxjEsc(x.name)}${x.auto ? `<span class="lg-tag on" title="근태경비 › 경비정산 ${Number(lgPrevYm(lgYm).slice(5))}월분에서 자동으로 가져온 금액 (직접 고치면 그 금액으로 고정)">근태경비</span>` : ''}${x.util && !(sec === 'fixed' && lgGrp(x) === '공과금') ? '<span class="lg-tag" title="공과금 표에 들어가는 줄">공과금</span>' : ''}${sec !== 'save' && lgIsSpecial(x) ? '<span class="lg-tag sp" title="특수거래 - 연간 수입·지출에서 따로 표시">특수</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
       <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="lg-plus">＋</span>'}</td>
-      <td class="lg-day">${x.day ? '(' + taxjEsc(x.day) + ')' : ''}</td>
+      <td class="lg-day" onclick="lgDayEdit('${sec}', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, sec)}</td>
+      <td class="lg-mt" onclick="lgMethodPop(this, '${sec}', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td>
       <td class="lg-pay">${cell(x.pay)}</td>
-      <td class="lg-att">${(x.files || []).length ? `<div class="att-list">${smFilesHtml(x.files, f => `lgRemoveFile('${x.id}', '${f.id}')`)}</div>` : ''}</td>
+      <td class="lg-att"><button type="button" class="cl-dt vp-memo${(x.files || []).length ? ' has' : ''}" onclick="lgFilesPop(this, '${x.id}')" title="${escapeAttr((x.files || []).length ? x.files.map(f => f.name).join('\n') : '파일 첨부')}" aria-label="첨부">${(x.files || []).length ? ICON_CL_CLIP + (x.files.length > 1 ? `<span class="vt-ic-n">${x.files.length}</span>` : '') : ''}</button></td>
       <td class="lg-act"><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgEdit('${sec}', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgDel('${sec}', '${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td>
     </tr>`;
   // [2026.12.04] 고정비는 생활비·카드대금·보험료·공과금·저축으로 나눠 보여줌(요청). 분류 머리줄에 소계·완료 수, 다른 분류 줄 위에 끌어 놓으면 분류도 바뀜
   let body;
   if(sec === 'fixed'){ body = LG_GRPS.map(g => { const l = rows.filter(x => lgGrp(x) === g); if(!l.length) return ''; const dn = l.filter(x => x.done).length;
-      return `<tr class="lg-grp" ondragover="lgDragO(event, 'fixed')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDropGrp(event, '${g}')"><td colspan="7"><b>${g}</b><span>${lgWon(l.reduce((a, x) => a + lgNum(x.amt), 0))}원</span><em>완료 ${dn}/${l.length}</em></td></tr>` + l.map(tr).join(''); }).join(''); }
+      return `<tr class="lg-grp" ondragover="lgDragO(event, 'fixed')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDropGrp(event, '${g}')"><td colspan="8"><b>${g}</b><span>${lgWon(l.reduce((a, x) => a + lgNum(x.amt), 0))}원</span><em>완료 ${dn}/${l.length}</em></td></tr>` + l.map(tr).join(''); }).join(''); }
   else body = rows.map(tr).join('');
   return `<table class="cl-table lg-tbl ${check ? 'lg-has-ck' : ''}">${LG_THEAD}<tbody>${body}</tbody></table>`;
 }
@@ -15805,7 +15943,7 @@ function lgMonthPop(el){
 // [2026.12.04] 줄 순서 바꾸기 - "항목들도 위아래 위치 변경 가능하게"(요청). 줄을 끌어다 놓으면 그 칸 순서(ord)가 저장되고 다음 달에도 그대로 이어짐
 //   순서를 한 번도 안 바꾼 칸은 예전처럼 날짜순
 let lgDragId = null, lgDragSec = '';
-function lgSorted(list){ return list.some(r => r.ord != null) ? list.slice().sort((a, b) => (a.ord ?? 999) - (b.ord ?? 999)) : list.slice().sort((a, b) => (parseFloat(a.day) || 99) - (parseFloat(b.day) || 99)); }
+function lgSorted(list){ return list.some(r => r.ord != null) ? list.slice().sort((a, b) => (a.ord ?? 999) - (b.ord ?? 999)) : list.slice().sort((a, b) => lgDayKey(a) - lgDayKey(b)); }
 function lgDragS(e, sec, id){ if(e.target.closest && e.target.closest('button, input')){ e.preventDefault(); return; } lgDragId = id; lgDragSec = sec; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', id); }catch(err){} }
 function lgDragO(e, sec){ if(!lgDragId || sec !== lgDragSec) return; e.preventDefault(); const tr = e.currentTarget, r = tr.getBoundingClientRect(), up = e.clientY < r.top + r.height / 2; tr.classList.toggle('lg-dropb', up); tr.classList.toggle('lg-dropa', !up); }
 function lgDrop(e, sec, id){
@@ -15842,7 +15980,7 @@ function renderLedger(){
     <div class="lg-mon lg-topmon"><button class="icon-btn" onclick="lgGo(-1)" title="지난달" aria-label="지난달">◀</button><b class="lg-mpick" onclick="lgMonthPop(this)" title="달 고르기">${y}년 ${m}월</b><button class="icon-btn" onclick="lgGo(1)" title="다음 달" aria-label="다음 달">▶</button>${lgYm !== curYm ? '<button class="btn ghost xs" onclick="lgGo(0)">이번 달</button>' : ''}</div>
     <div class="card lg-card">
       <div class="cl-head lg-head">
-        <span style="display:inline-flex; align-items:center; gap:6px;"><button class="icon-btn" onclick="lgImportPick()" title="예전 가계부 가져오기" aria-label="예전 가계부 가져오기">⤓</button><button class="lg-cash" onclick="lgCashOpen=!lgCashOpen; renderLedger();" title="현금 사용내역 보기">💵 현금 <b>${L.cash.amt || (L.cash.log || []).length ? lgWon(lgCashNow()) + '원' : '-'}</b>${(L.cash.log || []).length ? ` <em>(${(L.cash.log || []).map(x => x.date).sort().pop().slice(5).replace('-', '.')})</em>` : L.cash.date ? ` <em>(${taxjEsc(L.cash.date)})</em>` : ''}</button></span>
+        <span style="display:inline-flex; align-items:center; gap:6px;"><button class="lg-cash" onclick="lgCardMgr()" title="결제수단(카드) 등록·관리">💳 결제수단</button><button class="icon-btn" onclick="lgImportPick()" title="예전 가계부 가져오기" aria-label="예전 가계부 가져오기">⤓</button><button class="lg-cash" onclick="lgCashOpen=!lgCashOpen; renderLedger();" title="현금 사용내역 보기">💵 현금 <b>${L.cash.amt || (L.cash.log || []).length ? lgWon(lgCashNow()) + '원' : '-'}</b>${(L.cash.log || []).length ? ` <em>(${(L.cash.log || []).map(x => x.date).sort().pop().slice(5).replace('-', '.')})</em>` : L.cash.date ? ` <em>(${taxjEsc(L.cash.date)})</em>` : ''}</button></span>
       </div>
       ${lgCashHtml()}
       ${lgYearHtml()}
@@ -15855,10 +15993,10 @@ function renderLedger(){
       ${LG_SECS.map(([k, t, S]) => sec(k, t, S)).join('')}
       <div class="lg-sec">
         <div class="lg-sec-h"><b>고정비 · 연지출</b><span class="lg-sum">${lgWon(yearly.reduce((s, r) => s + lgNum(r.amt), 0))}원 <em>/ 년</em></span><button class="att-add" onclick="lgAdd('yearly')">＋ 추가</button></div>
-        ${yearly.length ? `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${yearly.map(x => `<tr class="${yMon(x.day) === m ? 'lg-now' : ''}">
-          <td class="lg-ck"></td><td class="lg-name">${taxjEsc(x.name)}${yMon(x.day) === m ? '<span class="lg-tag on">이번 달</span>' : ''}</td>
-          <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day">${x.day ? '(' + taxjEsc(x.day) + ')' : ''}</td>
-          <td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
+        ${yearly.length ? `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${yearly.map(x => `<tr class="${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? 'lg-now' : ''}">
+          <td class="lg-ck"></td><td class="lg-name">${taxjEsc(x.name)}${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? '<span class="lg-tag on">이번 달</span>' : ''}</td>
+          <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day" onclick="lgDayEdit('yearly', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, 'yearly')}</td>
+          <td class="lg-mt" onclick="lgMethodPop(this, 'yearly', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td><td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
           <td class="lg-act"><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgEdit('yearly', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgDel('yearly', '${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td></tr>`).join('')}</tbody></table>` : '<div class="lg-empty">아직 없어요.</div>'}
       </div>
       <div class="lg-duo"><div class="lg-sec">
@@ -16540,7 +16678,7 @@ function smPreviewFile(f){ if(f && f.id) smPvOpen([f]); }
 // [2026.11.12] 파일 id로 칸 첨부(cellFiles)의 그 파일 찾기 - 미리보기 창 파일 메모용
 function smAttFindById(id){ if(!id) return null; for(const L of Object.values(cellFiles || {})) for(const x of (L || [])) if(x && x.id === id) return x;
   // [2026.11.17] 매뉴얼·링크 첨부도(미리보기 파일 메모·이름 바꾸기)
-  for(const L of [(typeof manuals !== 'undefined' ? manuals : []), (typeof links !== 'undefined' ? links : []), quickMemos]) for(const m of (L || [])) for(const x of (m.files || [])) if(x && x.id === id) return x;
+  for(const L of [(typeof manuals !== 'undefined' ? manuals : []), (typeof links !== 'undefined' ? links : []), quickMemos, ...Object.values((ledger || {}).months || {}).map(z => z.rows), Object.values((ledger || {}).months || {})]) for(const m of (L || [])) for(const x of (m.files || [])) if(x && x.id === id) return x;
   return null; }
 // 미리보기에서 메모를 고치면 열려 있는 칸 창의 파일 줄도 바로 바뀌게(파일 이름 옆 메모)
 function smAttRefreshOpen(){ const pop = document.getElementById('closeDatePop'); if(pop && pop._attRedraw) try{ pop._attRedraw(); }catch(e){} }
