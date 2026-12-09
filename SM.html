@@ -12482,6 +12482,9 @@ function payRecApp(rec){ return !rec || rec.applicable === undefined ? true : !!
 function payTarget(docs, cid, period){ return ((docs.s__filingTargets || {})[cid] || {})[period] || null; }
 function payDualMonth(docs, cid, period){ const t = payTarget(docs, cid, period); return !!(t && t.marked && t.applicable && t.sameMonthPay && t.nextMonthPay); }
 function payDualYear(docs, cid, year){ for(let m = 1; m <= 12; m++) if(payDualMonth(docs, cid, `${year}-${pad2(m)}`)) return true; return false; }
+// [2026.12.09] 회사웹 변경(12/8) 반영 - 연간표는 그해 당월지급만인 달과 익월지급만인 달이 섞여 있어도 두 줄(회사웹 clientHasSplitLanes). 검증 자료 자리는 회사웹 itNxKeyInUse와 같게(익월 자리를 안 쓰는 거래처는 거래처 자리 하나)
+function paySplitYear(docs, cid, year){ if(payDualYear(docs, cid, year)) return true; let a = false, b = false; for(let m = 1; m <= 12; m++){ const t = payTarget(docs, cid, `${year}-${pad2(m)}`); if(t && t.marked && t.applicable){ if(t.sameMonthPay) a = true; if(t.nextMonthPay) b = true; } } return a && b; }
+function payRvKey(docs, cid, lane){ return lane === 'nextMonth' && ((docs.s__reviewFigures || {})[cid + '@nextMonth'] || Object.values((docs.s__filingTargets || {})[cid] || {}).some(t => t && t.marked && t.applicable && t.sameMonthPay && t.nextMonthPay)) ? cid + '@nextMonth' : cid; }
 function payCycleLabelHtml(base, lane){
   if(!lane) return taxjEsc(base);
   return `${taxjEsc(base)}<span style="color:var(--muted); font-weight:600;">/</span><span style="color:${lane === 'sameMonth' ? '#047857' : '#be123c'};">${lane === 'sameMonth' ? '당월' : '익월'}</span>`;
@@ -12900,7 +12903,7 @@ function payStSegHtml(mon, lab){ const b = (v, l, t) => `<button class="btn ${pa
   return `<span class="sm-seg" style="display:inline-flex; gap:4px;">${b('year', '연간대상', '올해 한 달이라도 신고대상인 거래처 - 1~12월 신고 현황')}${b('month', lab || mon + '월 대상', mon + '월 귀속 신고대상 거래처 - 단계 날짜·발생급여·내 항목')}${b('mismatch', '불일치', '그해 검증 금액이 안 맞는 달이 있는 거래처')}</span>`; }
 // 회사웹 검증(itAllVerifyStatus)과 같은 계산 - 검토표(reviewFigures) 급여 합계와 신고서 금액 비교. 'ok' · 'bad' · ''(검증할 신고서 값 없음·반기 중간 달)
 function payRvState(docs, cid, lane, y, m){
-  const rf = docs.s__reviewFigures || {}, Y = ((rf[lane === 'nextMonth' ? cid + '@nextMonth' : cid] || {})[String(y)]) || {};
+  const rf = docs.s__reviewFigures || {}, Y = ((rf[payRvKey(docs, cid, lane)] || {})[String(y)]) || {};
   const md = x => { const d = Y[String(x)] || {}; return { income: d.income || {}, incomeReported: d.incomeReported, tax: d.tax || {}, taxReported: typeof d.taxReported === 'number' ? { 근로: d.taxReported } : (d.taxReported || {}), taxReportedLocal: d.taxReportedLocal, manualCheck: d.manualCheck || {} }; };
   const rec = payCycleAt(docs, cid, `${y}-${pad2(m)}`), half = !!rec && (rec.cycle || '매월') === '반기';
   if(half && m !== 6 && m !== 12) return '';
@@ -13063,8 +13066,8 @@ function payFilingGridHtml(docs){
   const rows = idx.sorted.filter(payIsReg).map(c => {
     const recs = payCycleRecs(docs, c.id);
     if(!months.some(pp => cellOf(c, recs, pp, ''))) return '';
-    const lanes = payDualYear(docs, c.id, y) ? ['sameMonth','nextMonth'] : [''];
-    const badM = L => Array.from({ length:12 }, (_, i) => i + 1).filter(m => rvOf(c, L, m) === 'bad');
+    const lanes = paySplitYear(docs, c.id, y) ? ['sameMonth','nextMonth'] : [''];
+    const badM = L => Array.from({ length:12 }, (_, i) => i + 1).filter(m => rvOf(c, L, m) === 'bad' && (!L || payDualYear(docs, c.id, y) || cellOf(c, recs, months[m - 1], L)));
     if(mis && !lanes.some(L => badM(L).length)) return '';
     const rec = payCycleAt(docs, c.id, months.includes(payMonth) ? payMonth : months[11]);
     const base = !rec ? '미등록' : payRecApp(rec) ? (rec.cycle || '매월') : '미대상';
