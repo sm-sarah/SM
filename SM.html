@@ -12904,7 +12904,7 @@ function payDateInputHtml(key, id, v, label){
   const k = escapeAttr(key);
   return `<div class="date-cell">${label ? `<span class="hint" style="margin:0; white-space:nowrap;">${label}</span>` : ''}${payDateBtnHtml(key, id, v)}</div>`;   // [2026.10.23] ✓로 바꿔서 '발송' 칩은 뺌(요청)
 }
-// 납부확인 창: 날짜 + [완납] [미납안내] [지우기]. 완납 = _payState 완납·_payCheck 날짜 / 미납안내 = _payState 미납·_payCheck·_payMsg 날짜
+// 납부확인 창: [완납|미납안내] 고르기 + 날짜 + 저장(2026.12.10~, 예전: 날짜 + [완납] [미납안내] [지우기]). 완납 = _payState 완납·_payCheck 날짜 / 미납안내 = _payState 미납·_payCheck·_payMsg 날짜
 function payConfirmSet(key0, st, date){
   const [pm, key] = payKp(key0);
   const per = payCustomVals[pm] = payCustomVals[pm] || {}, r = per[key] = per[key] || {};
@@ -12915,20 +12915,33 @@ function payConfirmSet(key0, st, date){
   if(!Object.keys(per).length) delete payCustomVals[pm];
   renderPay(); scheduleGoogleSave();
 }
+// [2026.12.10] "미납이라 오늘 안내했는데 날짜가 전월 10일로 되어 있어 - 오늘 날짜로, 완납·미납 체크 + 날짜 후 저장/지우기로"(요청)
+//   날짜는 항상 오늘로 시작(예전 날짜는 위에 '지금' 줄로만 보여줌), 완납·미납안내 중 하나를 골라 저장. 저장·삭제·닫기는 다른 입력 창과 같이 오른쪽 위
 function payConfirmPop(btn){
   closeDatePopClose();
   const key = btn.dataset.key, v = payCv(key), cur = v._payState === '미납' ? (v._payMsg || v._payCheck) : v._payCheck;
+  let st = v._payState || '';
   const pop = document.createElement('div');
-  pop.id = 'closeDatePop'; pop.className = 'cl-pop';
-  pop.innerHTML = `<input type="date" class="cl-pop-date" value="${/^\d{4}-\d{2}-\d{2}$/.test(cur || '') ? cur : todayStr()}">
-    <div class="cl-pop-row"><button type="button" data-s="완납">✓ 완납</button><button type="button" data-s="미납">미납안내</button>${v._payState ? '<button type="button" data-s="" class="del">지우기</button>' : ''}</div>`;
+  pop.id = 'closeDatePop'; pop.className = 'cl-pop'; pop.style.width = '260px';
+  pop.innerHTML = `${st ? `<div class="hint" style="margin:0 0 6px; font-size:12px;">지금: <b>${st === '완납' ? '✓ 완납' : '미납안내'}</b>${cur ? ' ' + payFmtDate(cur) : ''}</div>` : ''}
+    <div class="rd-lab">납부확인</div>
+    <div class="cl-pop-row rd-modes"><button type="button" data-s="완납">✓ 완납</button><button type="button" data-s="미납">미납안내</button></div>
+    <div class="rd-lab">날짜</div>
+    <div class="cl-pop-range rd-d-row"><input type="date" class="cl-pop-date" value="${todayStr()}"><button type="button" data-a="today">오늘</button></div>
+    <div class="cl-pop-row">${st ? '<button type="button" data-v="__clear" class="del">지우기</button>' : ''}<button type="button" data-a="ok">저장</button></div>`;
   document.body.appendChild(pop);
+  closePopWire(pop);
   const r = btn.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.left)) + 'px';
   pop.style.top = (r.bottom + ph + 8 > window.innerHeight ? r.top - ph - 4 : r.bottom + 4) + 'px';
   const di = pop.querySelector('.cl-pop-date');
-  di.addEventListener('keydown', e => { if(e.key === 'Escape') closeDatePopClose(); });
-  pop.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { const s = b.dataset.s; closeDatePopClose(); payConfirmSet(key, s, di.value || todayStr()); });
+  const paint = () => pop.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', b.dataset.s === st)); paint();
+  pop.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st = b.dataset.s; paint(); });
+  pop.querySelector('[data-a=today]').onclick = () => { di.value = todayStr(); };
+  const save = () => { if(!st) return smToast('완납·미납안내 중 하나를 골라 주세요'); if(di.value && !/^\d{4}-/.test(di.value)) return smAlert('날짜를 확인해 주세요', '연도는 4자리로 입력해요.'); closeDatePopClose(); payConfirmSet(key, st, di.value || todayStr()); };
+  pop.querySelector('[data-a=ok]').onclick = save;
+  const clr = pop.querySelector('[data-v=__clear]'); if(clr) clr.onclick = () => { closeDatePopClose(); payConfirmSet(key, '', ''); };
+  di.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); save(); } if(e.key === 'Escape') closeDatePopClose(); });
   setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
 }
 function setPayState(key, v){
