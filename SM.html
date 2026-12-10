@@ -1456,6 +1456,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .cl-bulk-it span{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
   .cl-bulk-it i{ font-style:normal; font-size:11px; color:var(--muted); white-space:nowrap; }
   .rd-dd{ margin-left:4px; font-size:11px; font-weight:800; color:#059669; }
+  .rd-top-btns{ justify-content:flex-end; margin:-2px 0 4px; } .rd-top-btns .ok{ font-weight:800; color:var(--primary-dark); } .rd-top-btns .del{ color:var(--danger, #d14b6a); }   /* [2026.12.10] 저장·삭제·닫기 오른쪽 위 */
+  .rd-mo-btns{ align-items:stretch; } .rd-mo-v{ margin-left:4px; color:var(--primary-dark); } .rd-mo-wrap{ position:relative; display:inline-flex; } .rd-mo-wrap input.rd-mo{ position:absolute; left:0; bottom:0; width:1px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }   /* [2026.12.10] 월 = 전월·당월·월(달력) */
+  .cl-pop-range.rd-d-row{ align-items:stretch; } .cl-pop-range.rd-d-row input.rd-d{ flex:none; width:150px; padding:4px 8px; } .cl-pop-range.rd-d-row button{ padding:0 10px; }   /* [2026.12.10] 처리날짜 칸 여백 줄이고 오늘 칩은 칸과 같은 높이 */
   .rd-lab{ font-size:11.5px; font-weight:800; color:var(--muted); margin-bottom:-4px; }
   .rd-view{ display:flex; flex-direction:column; gap:4px; background:var(--primary-soft); border-radius:10px; padding:8px 10px; }
   .rd-row{ display:flex; gap:10px; font-size:12.5px; line-height:1.5; }
@@ -6295,6 +6298,7 @@ function closeChClear(pop){
   pop.querySelectorAll('.rd-modes .on, [data-qn].on, [data-qh].on, [data-mon].on').forEach(b => b.classList.remove('on'));
   pop.querySelectorAll('[data-pane]').forEach(p => p.hidden = true);
   const m = pop.querySelector('.rd-m'); if(m) m.dispatchEvent(new Event('input'));
+  const mo = pop.querySelector('.rd-mo'); if(mo) mo.dispatchEvent(new Event('change'));
 }
 function closeHistWire(pop, fill, redraw){
   const h = pop.querySelector('.cl-hist[data-chc]'); if(!h) return;
@@ -6348,17 +6352,17 @@ function closePopX(){ return '<button type="button" class="cl-pop-x" title="닫�
 function closePopWire(pop){ const x = pop.querySelector('.cl-pop-x'); if(x) x.onclick = e => { e.stopPropagation(); closeDatePopClose(); };
   // [2026.11.17] "위는 회차 기록(✎·×), 아래는 입력 + 기록할 회차 고르기"(요청) - 회차 고르기 줄을 저장 버튼 바로 위로, 취소(되돌아가기)는 닫기로
   { const h = pop.querySelector('.cl-hist[data-chc]'), rs = h && h.querySelector('.cl-round-sel'), ok = pop.querySelector('[data-a=ok], [data-v=__ok]');
-    if(rs && ok){ ok.parentElement.insertAdjacentElement('beforebegin', rs); rs.classList.add('bottom'); }
+    if(rs && ok){ if(pop.dataset.topbtn) pop.appendChild(rs); else ok.parentElement.insertAdjacentElement('beforebegin', rs); rs.classList.add('bottom'); }
     if(h && !pop._chInit){ pop._chInit = true; if(closeCellHist(h.dataset.chc, h.dataset.chk).length) closeChClear(pop); pop.querySelectorAll('[data-v=__clear]').forEach(b => b.remove()); }   // 기본 = 새 회차 입력(빈 칸), 지우기는 위 회차 ×로
     const bk = h && pop.querySelector('[data-a=back]'); if(bk){ bk.textContent = '닫기'; bk.addEventListener('click', e => { e.stopImmediatePropagation(); closeDatePopClose(); }); } }
   // [2026.11.16] "미해당을 메모에 계속 치기 힘드니 버튼으로"(요청) - 메모칸이 있는 날짜·기간 창(결산 날짜, 기간·월+처리날짜, 날짜+체크+메모)에 '미해당' 버튼(다시 누르면 빼기)
   { const mi = pop.querySelector('.rd-m') || (pop.querySelector('.cl-pop-date[type=date]') ? pop.querySelector('.cl-pop-text') : null);
-    if(mi && !pop.querySelector('.rd-na')){ const row = document.createElement('div'); row.className = 'cl-pop-row rd-na-row'; row.innerHTML = '<button type="button" class="rd-na">미해당</button>'; mi.insertAdjacentElement('afterend', row);
+    if(mi && !pop.querySelector('.rd-na') && !pop.dataset.nona){ const row = document.createElement('div'); row.className = 'cl-pop-row rd-na-row'; row.innerHTML = '<button type="button" class="rd-na">미해당</button>'; mi.insertAdjacentElement('afterend', row);
       const b = row.firstChild, paint = () => b.classList.toggle('on', mi.value.trim() === '미해당');
       b.onclick = e => { e.stopPropagation(); mi.value = mi.value.trim() === '미해당' ? '' : '미해당'; paint(); }; mi.addEventListener('input', paint); paint(); } }
   // [2026.11.16] "닫기 버튼이 두 개라 헷갈림 - 아래 가운데에 저장·닫기만, 위 ×는 지움"(요청) - 저장 버튼이 있는 창은 위 ×를 빼고 저장 줄을 가운데로, 닫기(또는 취소)가 없으면 넣음
   { const ok = pop.querySelector('[data-a=ok], [data-v=__ok]');
-    if(ok){ if(x) x.remove(); const row = ok.parentElement; row.classList.add('cl-pop-btns');
+    if(ok && !pop.dataset.topbtn){ if(x) x.remove(); const row = ok.parentElement; row.classList.add('cl-pop-btns');
       if(!row.querySelector('[data-a=close], [data-a=back], [data-a=xclose]')){ const b = document.createElement('button'); b.type = 'button'; b.dataset.a = 'xclose'; b.textContent = '닫기'; b.onclick = e => { e.stopPropagation(); closeDatePopClose(); }; row.insertBefore(b, ok); }
       { const cb = row.querySelector('[data-a=close], [data-a=back], [data-a=xclose]'); if(cb) ok.insertAdjacentElement('afterend', cb); } } }   /* [2026.11.17] 저장 · 닫기 순서(요청) */ try{ closeHistWire(pop, v => closeChFill(pop, v)); }catch(e){ console.warn(e); } }
 // [2026.11.16] 회차 ✎ - 그 회차 값을 창의 입력칸에 채움(날짜·월·기간·글자 창 공통, 공통 칸 창은 회차만 고름)
@@ -6367,7 +6371,7 @@ function closeChFill(pop, v){
   // [2026.11.17] 기간·월+처리날짜, 날짜+체크+메모(값이 묶음) - ✎를 누르면 칸마다 채움(예전엔 [object Object]가 들어갔음)
   if(v && typeof v === 'object' && !Array.isArray(v)){
     const q = c => pop.querySelector(c), set = (c, x) => { const e = q(c); if(e) e.value = x || ''; };
-    if(q('.rd-mo')) set('.rd-mo', v.mo);
+    if(q('.rd-mo')){ set('.rd-mo', v.mo); q('.rd-mo').dispatchEvent(new Event('change')); }
     if(q('.cl-r-a')){ const [a, b] = String(v.r || '').split('~'); set('.cl-r-a', a); set('.cl-r-b', b); q('.cl-r-a').dispatchEvent(new Event('change')); }
     set('.rd-d', v.d); set('.rd-m', v.m); if(q('.rd-ck')) q('.rd-ck').checked = !!v.ck;
     const m = q('.rd-m'); if(m) m.dispatchEvent(new Event('input'));
@@ -7245,18 +7249,31 @@ function smcMdPop(btn){
   };
   const edit = () => {
     const o = smcMd(S.get(k, c)), has = !!(o.mo || o.m || o.d);
-    pop.innerHTML = `${closePopX()}${hist()}<div class="rd-lab">월</div>
-      <div class="cl-pop-range"><input type="month" class="rd-mo" value="${/^\d{4}-\d{2}$/.test(o.mo) ? o.mo : ''}"><button type="button" data-a="prev">지난달</button><button type="button" data-a="cur">이번 달</button></div>
-      <input type="text" class="cl-pop-text rd-m" placeholder="메모 (예: 예정, 미해당)" value="${escapeAttr(o.m)}">
+    // [2026.12.10] 요청: "미해당 버튼 없애고(우클릭으로 함), 월은 전월/당월/월(다른 달은 달력 팝업), 처리날짜 칸 여백 줄이고 오늘 칩은 칸과 같은 높이, 순서는 월 → 처리날짜 → 메모 → 회차"
+    pop.dataset.nona = '1'; pop.dataset.topbtn = '1';   // [2026.12.10] 저장·삭제·닫기는 창 오른쪽 위(요청)
+    pop.innerHTML = `<div class="cl-pop-row rd-top-btns"><button type="button" data-a="ok" class="ok">저장</button><button type="button" data-a="delall" class="del">삭제</button><button type="button" data-a="xclose">닫기</button></div>${hist()}<div class="rd-lab">월 <span class="rd-mo-v"></span></div>
+      <div class="cl-pop-row rd-modes rd-mo-btns"><button type="button" data-a="prev">전월</button><button type="button" data-a="cur">당월</button><span class="rd-mo-wrap"><button type="button" data-a="pick">월</button><input type="month" class="rd-mo" tabindex="-1" value="${/^\d{4}-\d{2}$/.test(o.mo) ? o.mo : ''}"></span></div>
       <div class="rd-lab">처리날짜</div>
-      <div class="cl-pop-range"><input type="date" class="rd-d" value="${smcIso(o.d) ? o.d : ''}"><button type="button" data-a="today">오늘</button></div>
-      <div class="cl-pop-row" style="justify-content:space-between;"><button type="button" data-a="${has ? 'back' : 'close'}">${has ? '취소' : '닫기'}</button><button type="button" data-a="ok" style="font-weight:800; color:var(--primary-dark);">저장</button></div>`;
+      <div class="cl-pop-range rd-d-row"><input type="date" class="rd-d" value="${smcIso(o.d) ? o.d : ''}"><button type="button" data-a="today">오늘</button></div>
+      <input type="text" class="cl-pop-text rd-m" placeholder="메모 (예: 예정)" value="${escapeAttr(o.m)}">
+`;
     closePopWire(pop);
     const imo = pop.querySelector('.rd-mo'), im = pop.querySelector('.rd-m'), id = pop.querySelector('.rd-d');
-    pop.querySelector('[data-a=prev]').onclick = () => { imo.value = ym(-1); };
-    pop.querySelector('[data-a=cur]').onclick = () => { imo.value = ym(0); };
+    const moPaint = () => { const v = imo.value, k = v === ym(-1) ? 'prev' : v === ym(0) ? 'cur' : v ? 'pick' : '';
+      pop.querySelectorAll('.rd-mo-btns [data-a]').forEach(b => b.classList.toggle('on', b.dataset.a === k));
+      pop.querySelector('.rd-mo-v').textContent = v ? `${v.slice(0, 4)}년 ${Number(v.slice(5))}월` : ''; };
+    imo.addEventListener('change', moPaint); imo.addEventListener('input', moPaint); moPaint();
+    pop.querySelector('[data-a=prev]').onclick = () => { imo.value = imo.value === ym(-1) ? '' : ym(-1); moPaint(); };   // 다시 누르면 빼기
+    pop.querySelector('[data-a=cur]').onclick = () => { imo.value = imo.value === ym(0) ? '' : ym(0); moPaint(); };
+    pop.querySelector('[data-a=pick]').onclick = () => { try{ imo.showPicker(); }catch(e){ imo.focus(); imo.click(); } };
     pop.querySelector('[data-a=today]').onclick = () => { id.value = todayStr(); };
-    pop.querySelector('[data-a=back], [data-a=close]').onclick = e => { e.stopPropagation(); if(has) view(); else closeDatePopClose(); };
+    pop.querySelector('[data-a=xclose]').onclick = e => { e.stopPropagation(); closeDatePopClose(); };
+    pop.querySelector('[data-a=delall]').onclick = async e => { e.stopPropagation();   // 이 칸 전체 삭제(결산은 모든 회차 기록까지)
+      if(!has && !(S.hist && closeCellHist(k, c).length)) return closeDatePopClose();
+      closeDatePopClose();
+      if(!(await smConfirm('이 칸을 모두 지울까요?', S.hist ? '월·처리날짜·메모와 모든 회차 기록이 지워져요. 되돌릴 수 없어요.' : '월·처리날짜·메모가 모두 지워져요. 되돌릴 수 없어요.', { tone:'danger', icon:'!', okText:'삭제' }))) return;
+      if(s === 'close'){ closeCellHist(k, c, true).splice(0); closeRoundPick = null; closeSetValRaw(k, c, ''); renderClose(); } else S.set(k, c, '');
+    };
     const save = () => {
       if([imo, id].some(i => i.value && !/^\d{4}-/.test(i.value))) return smAlert('날짜를 확인해 주세요', '연도는 4자리로 입력해요.');
       const v = {}; if(imo.value) v.mo = imo.value; if(im.value.trim()) v.m = im.value.trim(); if(id.value) v.d = id.value;
