@@ -1183,6 +1183,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   /* [2026.12.10] 큰제목 아래 건별 할 일 · 처리율 표시 */
   .task-list .wl-prog{ display:inline-block; margin-left:6px; padding:0 6px; border-radius:8px; background:var(--primary-soft); color:var(--primary-dark); font-size:10.5px; font-weight:700; line-height:17px; vertical-align:middle; cursor:pointer; white-space:nowrap; }
   .task-list .wl-subs{ display:block; margin-top:4px; }
+  .task-list .wl-checklog{ display:block; margin-top:3px; font-size:12px; color:var(--primary-dark); cursor:pointer; }
+  .task-list li.wl-ghost{ opacity:.55; cursor:pointer; }
+  .task-list .wl-ghost-ic{ flex:none; width:18px; text-align:center; color:var(--primary); font-weight:700; }
   .task-list .wl-period{ display:inline-block; margin-left:6px; font-size:10.5px; font-weight:700; color:var(--amber); white-space:nowrap; vertical-align:middle; }
   .task-list .wl-sub{ display:flex; align-items:center; gap:6px; padding:2px 0; font-size:12.5px; cursor:pointer; }
   .task-list .wl-sub-box{ flex:none; width:13px; height:13px; border:1.5px solid var(--muted-soft); border-radius:4px; display:inline-flex; align-items:center; justify-content:center; font-size:9px; line-height:1; color:#fff; }
@@ -4469,7 +4472,7 @@ function wlTaskPeriodHtml(t){
   const st = wlTaskStart(t); if(!st || st >= t.date) return '';
   const end = t.done ? t.date : (todayStr() > t.date ? todayStr() : t.date);
   const n = Math.round((new Date(end + 'T00:00:00') - new Date(st + 'T00:00:00')) / 86400000) + 1;
-  return `<span class="wl-period" title="${st}부터${t.done ? ` ${t.date}에 끝냄` : ' 진행 중'}">${shortDate(st)}~${t.done ? shortDate(t.date) : ''} · ${n}일${t.done ? '' : '째'}</span>`;
+  return `<span class="wl-period" title="${st}부터${t.done ? ` ${t.date}에 끝냄` : ' 진행 중'}">${shortDate(st)}~${t.done ? shortDate(t.date) : ''} · ${n}일${t.done ? '' : '째'}${t.done && wlChecks(t).length ? ` · 확인 ${wlChecks(t).length}회` : ''}</span>`;
 }
 function wlSubs(t){ return Array.isArray(t.subs) ? t.subs.filter(x => x && String(x.t || '').trim()) : []; }
 function wlTaskPct(t){ const S = wlSubs(t); return S.length ? Math.round(S.reduce((n, x) => n + (x.done ? 100 : (Number(x.pct) || 0)), 0) / S.length) : (Number(t.pct) || 0); }
@@ -4545,6 +4548,55 @@ function wlSplitPartial(t){
   pushHist(t, '남은 건만 넘김', [{ label:'남은 건', from:S.map(x => x.t).join(', '), to:left.map(x => x.t).join(', ') }]);
   t.subs = left;
 }
+// [2026.12.10] "확인하기를 하고 확인시간 체크했는데 처리가 안 돼서 내일 또 확인해야 할 때"(요청) - 「확인함 → 내일」 버튼
+//   확인 일시(현재시각 또는 직접 입력)·결과를 checks[{ at:'YYYY-MM-DD HH:MM', r }]에 쌓고, 다시 확인할 날(기본 다음 날)로 넘김(완료 체크는 안 함).
+//   할 일 아래에 '확인 3회 · 마지막 12/10 09:44 미성립'(누르면 전체 기록), 확인한 날의 Today·History에는 '확인함 → 12/11'로 흐리게 남고 남은 일 건수에서는 빠짐.
+//   다시 확인할 날을 그날 그대로 두면 기록만 남기고 넘기지 않음
+const ICON_CHECKED_AGAIN = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M8 11l2 2 4-4"/><path d="M16.5 16.5L21 21"/></svg>';
+function wlNowLocal(){ const d = new Date(); return `${todayStr()}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+function wlChecks(t){ return Array.isArray(t.checks) ? t.checks.filter(c => c && c.at) : []; }
+function wlCheckAtShort(at){ return `${shortDate(at.slice(0, 10))} ${at.slice(11, 16)}`.trim(); }
+function wlCheckLogHtml(t){
+  const C = wlChecks(t); if(!C.length) return '';
+  const L = C[C.length - 1];
+  return `<span class="wl-checklog" onclick="showTaskChecks(${t.id})" title="눌러서 확인 기록 전체 보기">확인 ${C.length}회 · 마지막 ${wlCheckAtShort(L.at)}${L.r ? ` ${taxjEsc(L.r)}` : ''}</span>`;
+}
+function showTaskChecks(id){
+  const t = tasks.find(x => x.id === id); if(!t) return;
+  smAlert('확인 기록', `${t.text}\n\n` + wlChecks(t).map((c, i) => `${i + 1}. ${wlCheckAtShort(c.at)}${c.r ? ` - ${c.r}` : ''}`).join('\n'), { icon:'✓' });
+}
+async function checkTask(id){
+  const t = tasks.find(x => x.id === id); if(!t) return;
+  const base = t.date > todayStr() ? t.date : todayStr();
+  const pr = smForm('확인함', [
+    { label:'확인 일시', type:'datetime-local', value: wlNowLocal() },
+    { label:'결과 (비워도 돼요)', value:'', placeholder:'예: 미성립, 회신 대기' },
+    { label:'다시 확인할 날 (그대로 두면 오늘은 기록만)', type:'date', value: addDaysStr(base, 1) },
+  ], { okText:'저장', icon:'✓' });
+  const w = [...document.querySelectorAll('.sm-modal-backdrop')].pop(), dt = w && w.querySelector('input[type="datetime-local"]');
+  if(dt){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost xs'; b.textContent = '현재시각'; b.style.cssText = 'margin-top:6px;';
+    b.onclick = () => { dt.value = wlNowLocal(); }; dt.insertAdjacentElement('afterend', b); }
+  const r = await pr; if(!r) return;
+  const at = String(r[0] || wlNowLocal()).replace('T', ' ').slice(0, 16), res = String(r[1] || '').trim(), nd = /^\d{4}-\d{2}-\d{2}$/.test(r[2] || '') ? r[2] : t.date;
+  wlKeepMaster(t);
+  const c = { at }; if(res) c.r = res;
+  t.checks = wlChecks(t).concat(c).sort((a, b) => a.at.localeCompare(b.at));
+  pushHist(t, '확인함', [{ label:'확인', from:'', to: at + (res ? ` ${res}` : '') }]);
+  if(nd !== t.date){
+    wlSplitPartial(t);
+    if(t.source === 'moved') hideMasterKey('hiddenMasterTasks', (t.movedFrom || t.date) + '|' + t.text);
+    if(!t.postponedFrom) t.postponedFrom = t.date;
+    pushHist(t, '다시 확인할 날', [{ label:'날짜', from:t.date, to:nd }]);
+    t.date = nd;
+  }
+  wlTaskRerender();
+}
+// 그날 확인하고 다른 날로 넘긴 할 일(흐리게 한 줄)
+function wlCheckedOn(date){ return tasks.filter(t => t.date !== date && wlChecks(t).some(c => c.at.slice(0, 10) === date)); }
+function wlCheckGhostHtml(t, date){
+  const c = wlChecks(t).filter(x => x.at.slice(0, 10) === date).pop();
+  return `<li class="wl-ghost" onclick="setWorklistDay('${t.date}')" title="${escapeAttr(t.date)}로 넘김 - 눌러서 그 날로"><span class="wl-ghost-ic">✓</span><span class="task-text">${t.text}<span class="wl-checklog">확인함 ${c.at.slice(11, 16)}${c.r ? ` · ${taxjEsc(c.r)}` : ''} → ${t.done ? '완료' : shortDate(t.date)}</span></span></li>`;
+}
 function wlTaskItem(t, opts = {}){
   const todayS = todayStr();
   const canCarry = !t.done && t.date < todayS;
@@ -4552,10 +4604,10 @@ function wlTaskItem(t, opts = {}){
     <li class="${t.done ? 'done' : ''}" data-wlrow="${t.id}">
       ${opts.carryPick ? `<input type="checkbox" class="carry-pick" ${carryPicked.has(t.id) ? 'checked' : ''} onchange="toggleCarryPick(${t.id})" title="넘길 일로 고르기">` : `<input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})">`}
       ${opts.showDate ? `<span class="task-date" style="cursor:pointer;" onclick="setWorklistDay('${t.date}')" title="이 날짜로 이동">${shortDate(t.date)}</span>` : ''}
-      <span class="task-text">${t.text}${wlTaskProgHtml(t)}${wlTaskPeriodHtml(t)}${t.movedFrom ? `<span class="wl-dot moved" data-tip="${shortDate(t.movedFrom)}에서 넘어옴"></span>` : ''}${t.postponedFrom ? `<span class="wl-dot postponed" data-tip="${shortDate(t.postponedFrom)}에서 미룸"></span>` : ''}${opts.carryPick ? '' : `<button type="button" class="wl-note-add" onclick="noteTask(${t.id})" title="특이사항 ${t.note ? '수정' : '적기'}" aria-label="특이사항">${ICON_PLUS}</button>`}${opts.carryPick || t.done ? '' : `<button type="button" class="wl-note-add" onclick="subsTask(${t.id})" title="건별 할 일 - 큰제목 아래 건별로 나눠 체크·처리율(%)" aria-label="건별 할 일"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M5 12v6"/></svg></button>`}${wlSubsHtml(t)}${t.note ? `<span class="task-note">${escapeAttr(t.note)}</span>` : ''}</span>
+      <span class="task-text">${t.text}${wlTaskProgHtml(t)}${wlTaskPeriodHtml(t)}${t.movedFrom ? `<span class="wl-dot moved" data-tip="${shortDate(t.movedFrom)}에서 넘어옴"></span>` : ''}${t.postponedFrom ? `<span class="wl-dot postponed" data-tip="${shortDate(t.postponedFrom)}에서 미룸"></span>` : ''}${opts.carryPick ? '' : `<button type="button" class="wl-note-add" onclick="noteTask(${t.id})" title="특이사항 ${t.note ? '수정' : '적기'}" aria-label="특이사항">${ICON_PLUS}</button>`}${opts.carryPick || t.done ? '' : `<button type="button" class="wl-note-add" onclick="subsTask(${t.id})" title="건별 할 일 - 큰제목 아래 건별로 나눠 체크·처리율(%)" aria-label="건별 할 일"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h16"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M5 12v6"/></svg></button>`}${wlSubsHtml(t)}${wlCheckLogHtml(t)}${t.note ? `<span class="task-note">${escapeAttr(t.note)}</span>` : ''}</span>
       ${opts.carryPick ? `<button class="icon-btn wl-done-btn" onclick="toggleTask(${t.id})" title="완료 - 원래 날짜(${shortDate(t.date)})에 한 일로 표시하고 목록에서 빼요" aria-label="완료"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button>` : ''}<!-- [2026.11.03] "못한 일 목록에서 체크 누락분을 바로 완료"(요청) - 이 목록의 동그라미는 '넘길 일 고르기'라 완료 버튼을 따로 둠 -->
       ${canCarry ? `<button class="btn xs" onclick="carryTaskToToday(${t.id})" title="오늘 할 일로 옮기기">오늘로 →</button>` : ''}
-      ${actionIcons(`editTask(${t.id})`, `showTaskHistory(${t.id})`, `deleteTask(${t.id})`).replace('<span class="row-actions">', '<span class="row-actions">' + ((!t.done && t.date >= todayS) ? `<button class="icon-btn" onclick="postponeTask(${t.id})" title="다음 날로 미루기" aria-label="다음 날로 미루기">${ICON_POSTPONE}</button>` : ''))}
+      ${actionIcons(`editTask(${t.id})`, `showTaskHistory(${t.id})`, `deleteTask(${t.id})`).replace('<span class="row-actions">', '<span class="row-actions">' + (!t.done ? `<button class="icon-btn" onclick="checkTask(${t.id})" title="확인함 → 내일 - 확인 일시·결과를 남기고 다시 확인할 날로 넘겨요" aria-label="확인함, 내일 다시">${ICON_CHECKED_AGAIN}</button>` : '') + ((!t.done && t.date >= todayS) ? `<button class="icon-btn" onclick="postponeTask(${t.id})" title="다음 날로 미루기" aria-label="다음 날로 미루기">${ICON_POSTPONE}</button>` : ''))}
     </li>`;
 }
 
@@ -4733,9 +4785,9 @@ function renderWlHistory(){
       <button class="wl-navbtn" onclick="setWlHistDay(addDaysStr('${date}', 1))" title="다음 날" aria-label="다음 날">›</button>
     </div>
     <div class="wl-agenda wl-hist-agenda"><!-- [2026.11.03] 요청: History엔 세무일정 빼기(달력에서 확인) -->
-      ${list.length ? `
-        <div class="wl-day-head">${list.length}건 · 완료 ${list.length - left}건 · 못한 일 ${left}건</div>
-        <ul class="task-list">${list.map(t => wlTaskItem(t)).join('')}</ul>`
+      ${(list.length || wlCheckedOn(date).length) ? `
+        <div class="wl-day-head">${list.length}건 · 완료 ${list.length - left}건 · 못한 일 ${left}건${wlCheckedOn(date).length ? ` · 확인함 ${wlCheckedOn(date).length}건` : ''}</div>
+        <ul class="task-list">${list.map(t => wlTaskItem(t)).join('')}${wlCheckedOn(date).map(t => wlCheckGhostHtml(t, date)).join('')}</ul>`
       : `<div class="empty">이 날은 등록된 할 일이 없어요.</div>`}
     </div>`}`;
 }
@@ -4943,9 +4995,10 @@ function renderWorklistBody(){
     const tj = taxjCalItemsHtml(mk, date) + wlEvChips(wlEvsOn(date)), hol = mk && mk.hol ? `<span class="tj-att" style="color:var(--rose);">${taxjEsc(mk.hol)}</span>` : '';
     if(ch || tj || hol) sched = `<div class="wl-sched"><span class="wl-sched-h">일정</span><div class="wl-sched-b">${hol ? `<div class="tj-atts">${hol}</div>` : ''}${tj}${ch ? `<div class="cal-tasks">${ch}</div>` : ''}</div></div>`;
   }catch(e){ console.warn('Today 일정 표시 실패', e); }
-  body.innerHTML = sched + (dayTasks.length ? `
-      <div class="wl-day-head" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${dayTasks.length}건 · 남은 일 ${left}건</span>${(left && date >= todayS) ? `<button class="btn ghost xs" onclick="postponeDayLeft('${date}')" title="이 날 남은 일을 모두 다음 날로">남은 일 ${date === todayS ? '내일로' : '다음 날로'} →</button>` : ''}</div>
-      <ul class="task-list">${dayTasks.map(t => wlTaskItem(t)).join('')}</ul>`
+  const ghosts = wlCheckedOn(date);   // [2026.12.10] 이 날 확인하고 넘긴 일
+  body.innerHTML = sched + (dayTasks.length || ghosts.length ? `
+      <div class="wl-day-head" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${dayTasks.length}건 · 남은 일 ${left}건${ghosts.length ? ` · 확인함 ${ghosts.length}건` : ''}</span>${(left && date >= todayS) ? `<button class="btn ghost xs" onclick="postponeDayLeft('${date}')" title="이 날 남은 일을 모두 다음 날로">남은 일 ${date === todayS ? '내일로' : '다음 날로'} →</button>` : ''}</div>
+      <ul class="task-list">${dayTasks.map(t => wlTaskItem(t)).join('')}${ghosts.map(t => wlCheckGhostHtml(t, date)).join('')}</ul>`
     : `<div class="empty">이 날은 등록된 할 일이 없어요.</div>`);
 }
 
