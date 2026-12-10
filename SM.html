@@ -14811,6 +14811,7 @@ const SM_WEB_PARTS = [
   ['공유 드라이브 01.기장대리', '결재 첨부파일, 1시간 자동백업(0004.전자결재첨부 › 자동백업), 비상용 예전 저장소'],
   ['Google 로그인 (taxj-504707)', 'Tax.J 버튼 - 회사 계정. works와 같은 로그인 클라이언트. 2026.11.13 게시(프로덕션)라 테스트 사용자 등록 필요 없음(심사 전 100명 한도·"확인되지 않은 앱" 경고). 출입은 회사 계정·명단·미등록 차단이 막음'],
   ['Google 로그인 (taxj-guest)', '청인 버튼 - 타팀(회사 밖 계정 포함). 이메일만 확인, 명단(총괄 › 팀·권한)에 있어야 들어옴'],
+  ['Apps Script 웹앱 (기초자료 제출)', '[2026.12.10~] 거래처용 기초자료 제출 페이지. 회사웹과 별개로 accdesk@ciacc.co.kr 계정 Apps Script에서 실행(액세스: 모든 사용자). 제출하기 → 확인 → sendIntake가 accdesk로 메일 발송(본문 + PDF 첨부, 회신은 거래처 대표 이메일). 작성 중 내용은 거래처 기기 브라우저에만 임시저장, 다른 기기는 내보내기/불러오기(코드·파일). 서버·Firestore에 저장하지 않음'],
   ['각 PC·휴대폰 브라우저', '자료 사본을 두지 않음(2026.11.16~) - 오래 안 켠 기기를 열어도 서버 내용만 받고 서버를 덮지 않음. 직원 목록만 첫 화면용 읽기 전용 거울, 그 밖엔 Firebase 자체 임시 저장(서버를 덮지 않음)'],
 ];
 const SM_WEB_DEPLOY = [
@@ -14818,6 +14819,7 @@ const SM_WEB_DEPLOY = [
   ['보안 규칙 (firestore-rules.txt)', 'Firebase 콘솔 › Firestore › 규칙 전체를 바꿔 붙이고 게시. 앱과 짝이 맞아야 하면 앱 배포 바로 다음에'],
   ['알림 서버 (index.js)', 'Google Cloud › Cloud Run › sendpush › 소스 수정 → 저장 및 재배포 (프로젝트 taxj-a3e01 확인)'],
   ['로그인 화면 (로더 index.html)', 'GitHub sm-sarah/Tax.J › Add file › Upload files → Commit (앱 파일과 이름이 같으니 헷갈리지 않게)'],
+  ['기초자료 제출 페이지', 'Apps Script(accdesk 계정) › index 파일에 새 html 통째로 붙여넣기·저장 → 배포 › 배포 관리 › ✏️ › 버전: 새 버전 › 배포. "새 배포"를 누르면 주소가 바뀌어 보낸 링크·QR이 안 맞음'],
 ];
 // [2026.11.17] "백업 구조 설명을 설정 › 웹에 넣어 달라"(요청) - 회사웹 자료가 어디에 몇 겹으로 백업되는지
 const SM_WEB_BACKUP = [
@@ -16400,7 +16402,7 @@ const ICON_LINK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 // [2026.10.22] "Claude 작업할 때 주는 관리 사이트 링크를 링크 메뉴 '클로드' 분야에 계속 업데이트"(요청)
 //   [구분, 이름, 주소, 용도]. 이 목록은 앱 코드에 들어 있어 화면에서 고치지 않고, Claude가 작업하다 관리 사이트 링크가 새로 생기거나 바뀌면
 //   요청이 없어도 여기에 넣고 배포함(규칙: 이 저장소와 Tax.J-src의 CLAUDE.md). 맨 아래 줄일수록 최근에 넣은 것
-const SM_CLAUDE_LINKS_AT = '2026-12-04';
+const SM_CLAUDE_LINKS_AT = '2026-12-10';
 const SM_CLAUDE_LINKS = [
   ["앱", "Tax.J", "https://sm-sarah.github.io/Tax.J/", "직원 접속 주소"],
   ["GitHub", "저장소", "https://github.com/sm-sarah/Tax.J-src", "앱 원본 보관(비공개) · 앱의 배포 버튼이 같이 저장"],
@@ -16440,6 +16442,9 @@ const SM_CLAUDE_LINKS = [
   ["Google Cloud", "API 할당량(taxj-504707)", "https://console.cloud.google.com/iam-admin/quotas?project=taxj-504707", "표준 등급 한도 대비 사용량 확인 · 2027.4.1부터 아무 조치 없으면 표준(무료) 한도 적용"],
   ["Google Cloud", "예산·알림", "https://console.cloud.google.com/billing/budgets?project=taxj-a3e01", "예산 알림 설정 확인 · 결제 계정을 고르면 예산 목록이 나옴"],
   ["Firebase", "Firestore 사용량", "https://console.firebase.google.com/project/taxj-a3e01/firestore/databases/-default-/usage", "읽기·쓰기·삭제 건수 확인(무료: 하루 읽기 5만·쓰기 2만, 전송 월 10GiB) · 배포 잦은 날 확인"]
+  ["Apps Script", "기초자료 제출 페이지(거래처용)", "https://script.google.com/macros/s/AKfycbxGIYEcw9yeW8FNnh2up_5DSX9smsXRdNXstdnCyVU32knYrL8f52A8Hhh5BAiQYNE5/exec", "[2026.12.10] 거래처에 보내는 기초자료 제출 웹앱 주소(accdesk 계정 실행·모든 사용자). 메일엔 글자 링크, QR 이미지는 이 주소. 주소 유지하려면 수정 때 '새 배포' 말고 '배포 관리 › 새 버전'"],
+  ["Apps Script", "Apps Script 프로젝트 목록", "https://script.google.com/home", "기초자료 제출 페이지 코드(Code.gs: doGet·sendIntake / index.html) 편집·배포 - accdesk@ciacc.co.kr 계정으로 열기"],
+  ["Google 도움말", "Apps Script 웹앱 배포", "https://developers.google.com/apps-script/guides/web", "웹앱 배포·실행 계정·액세스 권한 설명"],
 ];
 const SM_CLAUDE_GROUP = '클로드';
 // [2026.11.05] "회사웹 작업에 필요한 링크는 설정 › 웹으로 옮겨줘"(요청) - 위 목록(클로드)과, 내가 넣은 링크 중 회사웹 관리 사이트 주소인 것은
