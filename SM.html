@@ -3262,6 +3262,12 @@ function allDeadlines(){
   return list.sort((a,b) => a.date.localeCompare(b.date));
 }
 
+// [2026.12.10] 입력칸에 적은 글은 큰제목으로, 날짜는 옆 날짜 칸 그대로 - 건별 할 일 창에서 이어 적고 추가
+async function addTaskSubs(){
+  const dateEl = document.getElementById('newTaskDate'), textEl = document.getElementById('newTaskText');
+  const t = { id: nextTaskId++, date: (dateEl && dateEl.value) || todayStr(), text: textEl ? textEl.value.trim() : '', done:false };
+  if(await subsTask(t.id, t)){ if(textEl) textEl.value = ''; }
+}
 function addTask(){
   const dateEl = document.getElementById('newTaskDate');
   const textEl = document.getElementById('newTaskText');
@@ -4070,6 +4076,7 @@ function renderWorklist(){
         <input type="date" id="newTaskDate" value="${worklistViewDate}">
         <input type="text" id="newTaskText" placeholder="할 일을 입력하세요 (Enter로 추가)" style="flex:1; min-width:200px;" onkeydown="if(event.key==='Enter' && !event.isComposing) addTask()" onpaste="pasteTasks(event)">
         <!-- [2026.11.05] "할 일 입력할 때 메모는 같이 입력 안 하게"(요청) - 메모 칸을 뺌. 특이사항은 등록 후 줄에 마우스를 올리면 나오는 + 로 적음(noteTask) -->
+        <button class="btn ghost" onclick="addTaskSubs()" title="큰제목 + 건별 할 일로 추가" aria-label="건별로 추가">건별</button><!-- [2026.12.10] 바로 추가에서도 큰제목·건별 할 일(요청) -->
         <button class="btn primary" onclick="addTask()">추가</button>
       </div>
     </div>
@@ -4497,8 +4504,9 @@ function toggleTaskSub(id, i){
   if(S.every(z => z.done) && !t.done){ t.done = true; pushHist(t, '완료'); }
   wlTaskRerender();
 }
-async function subsTask(id){
-  const t = tasks.find(x => x.id === id); if(!t) return;
+// [2026.12.10] "바로 추가할 때도 바뀌어야"(요청) - draft(아직 목록에 없는 새 할 일)를 받으면 같은 창으로 큰제목·건별 할 일을 적어 바로 추가
+async function subsTask(id, draft){
+  const t = draft || tasks.find(x => x.id === id); if(!t) return;
   const esc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
   let S = wlSubs(t).map(x => Object.assign({}, x)), title = t.text;
   const pctSel = (v, k) => `<select data-sp="${k}" class="wl-sub-sel">${Array.from({ length:11 }, (_, j) => j * 10).map(z => `<option value="${z}" ${z === (Number(v) || 0) ? 'selected' : ''}>${z}%</option>`).join('')}</select>`;
@@ -4507,7 +4515,7 @@ async function subsTask(id){
     <div class="wl-prog-sec"><b>건별 할 일 <span class="hint" style="margin:0; font-weight:400;">· 끝낸 건 체크, 진행 중이면 처리율</span></b><div class="wl-subs-list">${S.map(row).join('')}</div><button type="button" class="btn ghost xs wl-subs-add" style="align-self:flex-start;">+ 건 추가</button>
     <div class="hint" style="margin:0;">일부만 끝내고 넘기면 끝낸 건은 이 날짜에 완료로 남고, 남은 건만 넘어가요.</div></div>
     <div class="wl-prog-sec wl-prog-one"><b>처리율 <span class="hint" style="margin:0; font-weight:400;">· 건별 할 일이 없을 때</span></b>${pctSel(t.pct, 'one')}</div>`;
-  const pr = smDialog({ title:'건별 할 일', html, icon:'≡', okText:'저장', wide:true });
+  const pr = smDialog({ title: draft ? `할 일 추가 · ${shortDate(t.date)}` : '건별 할 일', html, icon: draft ? '+' : '≡', okText: draft ? '추가' : '저장', wide:true });
   const box = [...document.querySelectorAll('.sm-modal-backdrop')].pop(), list = box.querySelector('.wl-subs-list');
   const sync = () => { box.querySelector('.wl-prog-one').style.display = list.children.length ? 'none' : 'flex'; };
   const bind = r => { r.querySelector('.wl-subs-x').onclick = () => { r.remove(); sync(); }; };
@@ -4515,8 +4523,19 @@ async function subsTask(id){
   box.querySelector('.wl-subs-add').onclick = () => { list.insertAdjacentHTML('beforeend', row({ t:'', done:false }, 'n')); const r = list.lastElementChild; bind(r); r.querySelector('[data-st]').focus(); sync(); };
   sync();
   if(!S.length) box.querySelector('.wl-subs-add').click();
+  if(draft && !title) box.querySelector('[data-title]').focus();
   if(!(await pr)) return;
   const nTitle = String(box.querySelector('[data-title]').value || '').trim() || t.text;
+  if(draft){
+    if(!nTitle) return;
+    const nS0 = [...list.children].map(r => { const x = { t: String(r.querySelector('[data-st]').value || '').trim(), done: r.querySelector('[data-sd]').checked }; const v = Number(r.querySelector('select').value) || 0; if(v && !x.done) x.pct = v; return x; }).filter(x => x.t);
+    const one = nS0.length ? 0 : (Number(box.querySelector('[data-sp="one"]').value) || 0);
+    t.text = nTitle; if(nS0.length) t.subs = nS0; if(one) t.pct = one;
+    t.done = nS0.length ? nS0.every(x => x.done) : one === 100;
+    pushHist(t, '추가'); tasks.push(t);
+    wlTaskRerender();
+    return true;
+  }
   const nS = [...list.children].map(r => { const x = { t: String(r.querySelector('[data-st]').value || '').trim(), done: r.querySelector('[data-sd]').checked }; const v = Number(r.querySelector('select').value) || 0; if(v && !x.done) x.pct = v; return x; }).filter(x => x.t);
   const onePct = nS.length ? 0 : (Number(box.querySelector('[data-sp="one"]').value) || 0);
   const fmt = L => L.map(x => `${x.done ? '✓' : '·'} ${x.t}${!x.done && x.pct ? ` ${x.pct}%` : ''}`).join(' / ');
