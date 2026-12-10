@@ -1456,9 +1456,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .cl-bulk-it span{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-weight:700; }
   .cl-bulk-it i{ font-style:normal; font-size:11px; color:var(--muted); white-space:nowrap; }
   .rd-dd{ margin-left:4px; font-size:11px; font-weight:800; color:#059669; }
-  .rd-top-btns{ justify-content:flex-end; margin:-2px 0 4px; } .rd-top-btns .ok{ font-weight:800; color:var(--primary-dark); } .rd-top-btns .del{ color:var(--danger, #d14b6a); }   /* [2026.12.10] 저장·삭제·닫기 오른쪽 위 */
+  .rd-top-btns{ justify-content:flex-end; margin:-2px 0 4px; } .rd-top-btns .ok{ font-weight:800; color:var(--primary-dark); } .rd-top-btns .del{ color:var(--danger, #d14b6a); } .rd-top-btns button.ico{ width:28px; height:28px; padding:0; display:inline-flex; align-items:center; justify-content:center; } .rd-top-btns button.ico svg{ display:block; }   /* [2026.12.10] 저장·삭제·닫기 오른쪽 위 */
   .rd-mo-btns{ align-items:stretch; } .rd-mo-v{ margin-left:4px; color:var(--primary-dark); } .rd-mo-wrap{ position:relative; display:inline-flex; } .rd-mo-wrap input.rd-mo{ position:absolute; left:0; bottom:0; width:1px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }   /* [2026.12.10] 월 = 전월·당월·월(달력) */
-  .cl-pop-range.rd-d-row{ align-items:stretch; } .cl-pop-range.rd-d-row input[type=date]{ flex:none; width:150px; padding:4px 8px; } .cl-pop-range.rd-d-row button{ padding:0 10px; }   /* [2026.12.10] 처리날짜 칸 여백 줄이고 오늘 칩은 칸과 같은 높이 */
+  .cl-pop-range.rd-d-row{ align-items:stretch; } .cl-pop-range.rd-d-row input[type=date]{ flex:none; width:150px; padding:4px 8px; } .cl-pop-range.rd-d-row button{ padding:0 10px; } .cl-pop-range.rd-d-row .rd-go{ font-weight:800; color:var(--primary-dark); border-color:var(--primary); }   /* [2026.12.10] 처리날짜 칸 여백 줄이고 오늘 칩은 칸과 같은 높이 */
   .rd-lab{ font-size:11.5px; font-weight:800; color:var(--muted); margin-bottom:-4px; }
   .rd-view{ display:flex; flex-direction:column; gap:4px; background:var(--primary-soft); border-radius:10px; padding:8px 10px; }
   .rd-row{ display:flex; gap:10px; font-size:12.5px; line-height:1.5; }
@@ -6364,18 +6364,22 @@ function closePopWire(pop){ const x = pop.querySelector('.cl-pop-x'); if(x) x.on
     if(ok && !pop.querySelector('.rd-top-btns')){ pop.dataset.topbtn = '1'; if(x) x.remove();
       const row = ok.parentElement, clr = row.querySelector('[data-v=__clear], [data-a=del]'), cb = row.querySelector('[data-a=close], [data-a=back], [data-a=xclose]'), h = pop.querySelector('.cl-hist[data-chc]');
       const top = document.createElement('div'); top.className = 'cl-pop-row rd-top-btns';
-      ok.removeAttribute('style'); ok.classList.add('ok'); top.appendChild(ok);
-      if(clr || h || pop._delAll){ const d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.dataset.a = 'delall'; d.textContent = '삭제'; d.title = '이 칸 전체 삭제'; top.appendChild(d);
+      // [2026.12.10] "저장/삭제/닫기는 아이콘으로, 저장 누르면 저장됨 뜨게"(요청)
+      const ico = (b, svg, t) => { b.innerHTML = svg; b.title = t; b.setAttribute('aria-label', t); b.classList.add('ico'); };
+      ok.removeAttribute('style'); ok.classList.add('ok'); ico(ok, SM_POP_ICO.save, '저장'); top.appendChild(ok);
+      ok.addEventListener('click', () => setTimeout(() => { if(!pop.isConnected) smToast('저장됨'); }, 0));
+      if(clr || h || pop._delAll){ const d = document.createElement('button'); d.type = 'button'; d.className = 'del'; d.dataset.a = 'delall'; ico(d, ICON_TRASH, '삭제 (이 칸 전체)'); top.appendChild(d);
         if(clr){ clr.hidden = true; top.appendChild(clr); }
         d.onclick = async e => { e.stopPropagation(); const hc = h ? closeCellHist(h.dataset.chc, h.dataset.chk).length : 0; closeDatePopClose();
           if(!(await smConfirm('이 칸을 모두 지울까요?', hc ? '값과 모든 회차 기록이 지워져요. 되돌릴 수 없어요.' : '이 칸에 넣은 내용이 모두 지워져요. 되돌릴 수 없어요.', { tone:'danger', icon:'!', okText:'삭제' }))) return;
           if(pop._delAll) pop._delAll();
           else if(h){ closeCellHist(h.dataset.chc, h.dataset.chk, true).splice(0); closeRoundPick = null; closeSetValRaw(h.dataset.chc, h.dataset.chk, ''); renderClose(); }
           else clr.click(); }; }
-      const c2 = document.createElement('button'); c2.type = 'button'; c2.dataset.a = 'xclose2'; c2.textContent = '닫기'; c2.onclick = e => { e.stopPropagation(); closeDatePopClose(); }; top.appendChild(c2);
+      const c2 = document.createElement('button'); c2.type = 'button'; c2.dataset.a = 'xclose2'; ico(c2, SM_POP_ICO.close, '닫기'); c2.onclick = e => { e.stopPropagation(); closeDatePopClose(); }; top.appendChild(c2);
       if(cb){ cb.hidden = true; top.appendChild(cb); }
       pop.insertBefore(top, pop.firstChild);
       if(!row.querySelector('button:not([hidden])')) row.remove(); } }  try{ closeHistWire(pop, v => closeChFill(pop, v)); }catch(e){ console.warn(e); } }
+const SM_POP_ICO = { save:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><path d="M17 21v-8H7v8"/><path d="M7 3v5h8"/></svg>', close:'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>' };   // [2026.12.10] 입력 창 위 아이콘
 // [2026.11.16] 회차 ✎ - 그 회차 값을 창의 입력칸에 채움(날짜·월·기간·글자 창 공통, 공통 칸 창은 회차만 고름)
 function closeChFill(pop, v){
   if(pop.querySelector('.rd-ck')) v = smcDcm(v);   // [2026.12.08] 체크+날짜+메모 창 - 예전 방식으로 적힌 회차도 칸마다 채움
@@ -12927,7 +12931,7 @@ function payConfirmPop(btn){
     <div class="rd-lab">납부확인</div>
     <div class="cl-pop-row rd-modes"><button type="button" data-s="완납">✓ 완납</button><button type="button" data-s="미납">미납안내</button></div>
     <div class="rd-lab">날짜</div>
-    <div class="cl-pop-range rd-d-row"><input type="date" class="cl-pop-date" value="${todayStr()}"><button type="button" data-a="today">오늘</button></div>
+    <div class="cl-pop-range rd-d-row"><input type="date" class="cl-pop-date" value="${todayStr()}"><button type="button" data-a="today">오늘</button><button type="button" data-a="go" class="rd-go">확인</button></div>
     <div class="cl-pop-row">${st ? '<button type="button" data-v="__clear" class="del">지우기</button>' : ''}<button type="button" data-a="ok">저장</button></div>`;
   document.body.appendChild(pop);
   closePopWire(pop);
@@ -12939,9 +12943,10 @@ function payConfirmPop(btn){
   pop.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { st = b.dataset.s; paint(); });
   pop.querySelector('[data-a=today]').onclick = () => { di.value = todayStr(); };
   const save = () => { if(!st) return smToast('완납·미납안내 중 하나를 골라 주세요'); if(di.value && !/^\d{4}-/.test(di.value)) return smAlert('날짜를 확인해 주세요', '연도는 4자리로 입력해요.'); closeDatePopClose(); payConfirmSet(key, st, di.value || todayStr()); };
-  pop.querySelector('[data-a=ok]').onclick = save;
+  const okB = pop.querySelector('[data-a=ok]'); okB.onclick = save;
+  pop.querySelector('[data-a=go]').onclick = () => okB.click();   // [2026.12.10] 오늘 칩 오른쪽 확인 = 저장(요청)
   const clr = pop.querySelector('[data-v=__clear]'); if(clr) clr.onclick = () => { closeDatePopClose(); payConfirmSet(key, '', ''); };
-  di.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); save(); } if(e.key === 'Escape') closeDatePopClose(); });
+  di.addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); okB.click(); } if(e.key === 'Escape') closeDatePopClose(); });
   setTimeout(() => document.addEventListener('mousedown', closeDatePopOutside, true), 0);
 }
 function setPayState(key, v){
