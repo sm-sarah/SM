@@ -4758,11 +4758,19 @@ async function wlAddDated(raw){
   return true;
 }
 async function addTaskPopup(dateStr){
-  const r = await smForm('할 일 추가', [
+  const pr = smForm('할 일 추가', [
     { label:'날짜', type:'date', value:dateStr || todayStr() },
     { label:'할 일 (여러 줄이면 한 줄씩 따로 등록)', type:'textarea', placeholder:'할 일을 입력하거나 목록을 붙여넣으세요', rows:4 },
     // [2026.11.05] 메모 칸은 뺌(요청) - 특이사항은 등록 후 줄의 + 로
   ], { okText:'추가', wide:true });
+  // [2026.12.10] "History + 로 추가할 때도 건별로"(요청) - '건별로 적기'를 누르면 적은 날짜·첫 줄(큰제목)을 가지고 건별 할 일 창으로
+  let toSubs = null;
+  { const w = [...document.querySelectorAll('.sm-modal-backdrop')].pop(), f = w && w.querySelector('.sm-modal-fields');
+    if(f){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn ghost xs'; b.textContent = '≡ 큰제목 + 건별 할 일로 적기'; b.style.cssText = 'align-self:flex-start; margin-top:4px;';
+      b.onclick = () => { const v = [...w.querySelectorAll('[data-i]')].map(x => x.value); toSubs = { date: v[0] || dateStr || todayStr(), text: String(v[1] || '').split(/\r?\n/).map(x => x.trim()).filter(Boolean)[0] || '' }; (w.querySelector('.sm-modal-cancel') || w.querySelector('.sm-modal-x')).click(); };
+      f.appendChild(b); } }
+  const r = await pr;
+  if(toSubs){ const t = { id: nextTaskId++, date: toSubs.date, text: toSubs.text, done:false }; if(await subsTask(t.id, t)){ wlHistDate = t.date; renderAll(); } return; }
   if(!r) return;
   if(await wlAddDated(r[1])) return;
   const date = r[0] || dateStr || todayStr();
