@@ -1925,6 +1925,18 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .cl-pop.sm-quick .cl-hist{ min-width:220px; }   /* [2026.11.12] ★ 확인 필요 - works 골드 */
   .vp-mg-ic .vp-mb{ width:28px; padding:0; justify-content:center; }
   /* [2026.10.19] "저장 표시는 비우기(휴지통) 아래 오른쪽에, 스크롤해도 고정"(요청) - 높이 0 줄이라 아래 칸 배치는 그대로 */
+  /* [2026.12.11] 위쪽 가운데 저장 표시 + 되돌리기 */
+  #smSaveFloat{ position:fixed; top:8px; left:50%; transform:translate(-50%, -6px); z-index:9998; display:flex; align-items:center; gap:4px; padding:4px 6px 4px 12px; border-radius:999px; background:#fff; border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.10); font-size:12px; font-weight:700; color:var(--muted); opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; white-space:nowrap; }
+  #smSaveFloat.on{ opacity:1; transform:translate(-50%, 0); pointer-events:auto; }
+  #smSaveFloat.on.dim{ opacity:.55; padding-left:6px; }
+  #smSaveFloat.on.dim:hover{ opacity:1; }
+  #smSaveFloat.pending .sf-t, #smSaveFloat.saving .sf-t{ color:var(--amber); }
+  #smSaveFloat.saved .sf-t{ color:var(--mint); }
+  #smSaveFloat.fail .sf-t, #smSaveFloat.reload .sf-t{ color:var(--rose); }
+  #smSaveFloat .sf-t:empty{ display:none; }
+  #smSaveFloat .sf-b{ border:none; background:transparent; color:var(--text, #333); font-size:15px; line-height:1; padding:3px 6px; border-radius:8px; cursor:pointer; }
+  #smSaveFloat .sf-b:hover:not(:disabled){ background:var(--primary-soft); }
+  #smSaveFloat .sf-b:disabled{ opacity:.3; cursor:default; }
   .vp-save-row{ position:sticky; top:90px; z-index:5; height:0; display:flex; justify-content:flex-end; margin-top:-4px; pointer-events:none; }
   .vp-save-row .vp-save{ pointer-events:auto; padding-right:4px; }
   .vp-mb-primary:hover{ background:var(--primary-dark); color:#fff; }
@@ -9807,7 +9819,70 @@ function vpSaveSet(st){
   vpSaveState = { st, at: new Date() };
   const el = document.getElementById('vpSaveBadge');
   if(el){ el.className = 'vp-save ' + st; el.textContent = vpSaveBadgeText(); }
-  smSavePaint();
+  smSavePaint(); smFloatPaint();
+}
+// [2026.12.11] "텍스트 입력 후 바로 저장되는 곳은 상단에 저장중/저장됨 진행상황, Ctrl+Z 되돌리기·다시 하기(자동저장이라 필요)"(요청)
+//   ① 화면 맨 위 가운데 떠 있는 표시(스크롤해도 보임): 저장 중… → 저장됨 시:분:초(3초 뒤 흐려짐), 실패는 빨갛게 남음. 옆에 ↶ ↷ 버튼(되돌릴 게 있을 때만)
+//   ② 되돌리기: 저장될 때마다(scheduleGoogleSave) 바뀐 데이터 칸만 직전 내용을 기억(최근 30단계, 1.2초 안의 연속 입력은 한 단계로).
+//      Ctrl/⌘+Z = 되돌리기, Ctrl/⌘+Shift+Z·Ctrl+Y = 다시 하기. 글 입력칸 안에 커서가 있으면 그 칸 글자 되돌리기(브라우저 기본)를 그대로 둠.
+//      새로고침·다른 기기 최신본 불러오기(applySnapshot)를 하면 기록을 비움. works 데이터만(회사웹 자료는 이 기록에 없음)
+const smUndo = { map:null, undo:[], redo:[], applying:false, lastAt:0, LIMIT:30 };
+function smUndoStrs(){ const o = collectGoogleSnapshot(), m = {}; Object.keys(o).forEach(k => { try{ m[k] = JSON.stringify(o[k]); }catch(e){} }); return m; }
+function smUndoReset(){ smUndo.map = smUndoStrs(); smUndo.undo = []; smUndo.redo = []; smUndo.lastAt = 0; smFloatPaint(); }
+function smUndoRecord(){
+  if(smUndo.applying) return;
+  try{
+    const cur = smUndoStrs();
+    if(!smUndo.map){ smUndo.map = cur; return; }
+    const ch = {};
+    Object.keys(cur).forEach(k => { if(cur[k] !== smUndo.map[k]) ch[k] = { b: smUndo.map[k], a: cur[k] }; });
+    smUndo.map = cur;
+    if(!Object.keys(ch).length) return;
+    const now = Date.now(), last = smUndo.undo[smUndo.undo.length - 1];
+    if(last && now - smUndo.lastAt < 1200 && Object.keys(ch).every(k => last.ch[k])){ Object.keys(ch).forEach(k => { last.ch[k].a = ch[k].a; }); }   // 연속 입력은 한 단계로
+    else { smUndo.undo.push({ at: new Date(), ch }); if(smUndo.undo.length > smUndo.LIMIT) smUndo.undo.shift(); }
+    smUndo.lastAt = now; smUndo.redo = [];
+  }catch(e){ console.warn('되돌리기 기록 실패', e); }
+}
+function smUndoStep(dir){
+  const from = dir < 0 ? smUndo.undo : smUndo.redo, to = dir < 0 ? smUndo.redo : smUndo.undo;
+  const e = from.pop();
+  if(!e){ smToast(dir < 0 ? '되돌릴 변경이 없어요' : '다시 할 변경이 없어요', 1800); return; }
+  const snap = collectGoogleSnapshot();
+  try{ Object.keys(e.ch).forEach(k => { snap[k] = JSON.parse(dir < 0 ? e.ch[k].b : e.ch[k].a); }); }catch(err){ smToast('되돌리지 못했어요'); return; }
+  smUndo.applying = true;
+  try{ smDropOk = lastSyncedContent; applySnapshot(snap); renderAll(); smUndo.map = smUndoStrs(); scheduleGoogleSave(); }
+  finally{ smUndo.applying = false; }
+  to.push(e); smUndo.lastAt = 0;
+  const hms = `${pad2(e.at.getHours())}:${pad2(e.at.getMinutes())}:${pad2(e.at.getSeconds())}`;
+  smToast(dir < 0 ? `${hms} 변경을 되돌렸어요 · 다시 하기 Ctrl+Shift+Z` : `${hms} 변경을 다시 했어요`, 2600);
+  smFloatPaint();
+}
+{ const raw = applySnapshot; applySnapshot = function(){ const r = raw.apply(this, arguments); if(!smUndo.applying) smUndoReset(); return r; }; }
+{ const raw = loadFromGoogleSheet; loadFromGoogleSheet = async function(){ const r = await raw.apply(this, arguments); if(r !== false && !smUndo.applying) smUndoReset(); return r; }; }   // 시트 최신본을 받으면 기록 비움(다른 기기 변경을 되돌리지 않게)
+document.addEventListener('keydown', ev => {
+  if(!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+  const k = String(ev.key || '').toLowerCase(); if(k !== 'z' && k !== 'y') return;
+  const a = document.activeElement;
+  if(a && (a.isContentEditable || /^(TEXTAREA|SELECT)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|submit|range|color|file)$/i.test(a.type)))) return;   // 입력칸 안이면 브라우저 기본
+  ev.preventDefault();
+  smUndoStep(k === 'y' || ev.shiftKey ? 1 : -1);
+}, true);
+let smFloatT = null;
+function smFloatPaint(){
+  let el = document.getElementById('smSaveFloat');
+  if(!el){ if(!document.body) return; el = document.createElement('div'); el.id = 'smSaveFloat';
+    el.innerHTML = '<span class="sf-t"></span><button type="button" class="sf-b" data-u="-1" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기">↶</button><button type="button" class="sf-b" data-u="1" title="다시 하기 (Ctrl+Shift+Z)" aria-label="다시 하기">↷</button>';
+    el.querySelectorAll('[data-u]').forEach(b => b.onclick = () => smUndoStep(Number(b.dataset.u)));
+    document.body.appendChild(el); }
+  const st = vpSaveState.st, txt = st ? vpSaveBadgeText() : '', can = smUndo.undo.length || smUndo.redo.length;
+  el.className = 'sf ' + st; el.querySelector('.sf-t').textContent = txt;
+  el.querySelector('[data-u="-1"]').disabled = !smUndo.undo.length; el.querySelector('[data-u="1"]').disabled = !smUndo.redo.length;
+  el.querySelectorAll('.sf-b').forEach(b => b.hidden = !can);
+  const show = !!(txt || can);
+  el.classList.toggle('on', show); el.classList.remove('dim');
+  clearTimeout(smFloatT);
+  if(show && !(st === 'fail' || st === 'pending' || st === 'saving')){ smFloatT = setTimeout(() => { if(can){ el.classList.add('dim'); el.querySelector('.sf-t').textContent = ''; } else el.classList.remove('on'); }, 3000); }
 }
 // [2026.12.03] "개인웹에서도 자동으로 저장되는 곳 있으면 저장됨 표시"(요청) - 이 앱은 입력하면 모두 자동 저장(Google 시트)이라
 //   모든 화면 제목 줄 오른쪽에 같은 표시(저장 중… → 저장됨 시:분:초). 이번에 아무것도 안 바꿨으면 안 보임. 부가세 진행처럼 표 위에 따로 표시가 있는 화면은 그 표시만
@@ -10638,6 +10713,7 @@ let smEditSeq = 0;   // [2026.11.03] 변경할 때마다 +1 - 자동 새로고�
 function smModalOpen(){ return !!document.querySelector('.sm-modal-backdrop'); }
 function scheduleGoogleSave(){
   smEditSeq++;
+  smUndoRecord();   // [2026.12.11] 되돌리기 기록
   recordPendingChanges();
   if(!googleAccessToken || !googleSpreadsheetId || !sheetLoadedOnce){ vpSaveSet('local'); return; }
   vpSaveSet('pending');
