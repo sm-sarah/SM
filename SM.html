@@ -15672,13 +15672,16 @@ function renderManuals(){
         ${sel ? `<div class="mn-view">
           ${sel ? `
             <div class="mn-view-head">
-              <div><div class="mn-view-cat">${taxjEsc(sel.cat)}</div><div class="mn-view-title">${smFavBtn('manual', sel.id, sel.fav)}${taxjEsc(sel.title)}</div><div class="hint" style="margin:2px 0 0;">마지막 수정 ${when(sel.at)}</div></div>
+              <div><div class="mn-view-cat">${taxjEsc(sel.cat)}</div><div class="mn-view-title">${smFavBtn('manual', sel.id, sel.fav)}${taxjEsc(sel.title)}</div></div>
+              <div style="display:flex; flex-direction:column; align-items:flex-end; gap:2px;"><!-- [2026.12.11] 수정 일자는 오른쪽(아이콘 아래)으로(요청) -->
               <span class="row-actions" style="display:inline-flex; gap:2px;">
                 <button class="icon-btn" onclick="manualEdit(${sel.id})" title="수정" aria-label="수정">${ICON_EDIT}</button>
                 <button class="icon-btn" onclick="manualHistory(${sel.id})" title="이력" aria-label="이력">${ICON_HISTORY}</button>
                 <button class="icon-btn danger" onclick="manualDelete(${sel.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button>
                 <button class="icon-btn" onclick="manualSel=null; renderManuals();" title="닫기 (목록만 보기)" aria-label="닫기"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
               </span>
+              <div class="hint" style="margin:0; white-space:nowrap;">마지막 수정 ${when(sel.at)}</div>
+              </div>
             </div>
             ${(sel.refs || []).length ? `<div class="mn-refs"><span class="mn-refs-l">참고 사이트</span>${sel.refs.map(r => `<a class="mn-ref" href="${escapeAttr(linkHref(r.url))}" target="_blank" rel="noopener" title="${escapeAttr(r.url)}">${taxjEsc(r.name)} ↗</a>`).join('')}</div>` : ''}
             <!-- [2026.10.22] "매뉴얼에 첨부파일 올리고 싶어"(요청) - 참고 사이트 줄과 같은 모양의 첨부 줄. 링크·서식처럼 내 드라이브 'SM_첨부파일'에 올림(여러 개·끌어다 놓기 가능) -->
