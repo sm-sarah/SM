@@ -15341,6 +15341,32 @@ function smRtClean(html){
   walk(root);
   return root.innerHTML.replace(/(<br>\s*){3,}/g, '<br><br>').trim();
 }
+// [2026.12.11] "수정해서 붙여넣기 했더니 스타일이 다 깨졌어"(요청) - 웹 화면(매뉴얼 보기·다른 웹페이지)에서 복사하면 브라우저가 그 화면의 글자색·굵기·배경을
+//   모든 줄에 박아 넣어서 전부 분홍·굵게가 됨. 붙여넣을 때 글 대부분(절반 이상)에 똑같이 깔린 색·굵기·배경은 '화면 기본 모양'으로 보고 뺌(일부만 칠한 색·굵게는 그대로).
+//   Ctrl+Shift+V는 서식 없이 글자만 붙여넣기
+function smRtPasteNormalize(html){
+  try{
+    const doc = new DOMParser().parseFromString(`<div>${String(html || '')}</div>`, 'text/html'), root = doc.body.firstChild;
+    const props = ['color', 'background-color', 'font-weight'], tally = { color:{}, 'background-color':{}, 'font-weight':{} };
+    let total = 0;
+    const tw = doc.createTreeWalker(root, 4);
+    for(let t = tw.nextNode(); t; t = tw.nextNode()){
+      const len = t.nodeValue.replace(/\s+/g, '').length; if(!len) continue; total += len;
+      props.forEach(k => { let e = t.parentElement, v = '';
+        while(e && e !== root){ const x = e.style && e.style.getPropertyValue(k); if(x){ v = x.replace(/\s+/g, ''); break; } e = e.parentElement; }
+        if(k === 'font-weight' && v) v = (/^(bold|bolder)$/.test(v) || Number(v) >= 600) ? 'bold' : '';
+        if(v) tally[k][v] = (tally[k][v] || 0) + len; });
+    }
+    if(!total) return html;
+    const drop = {};
+    props.forEach(k => Object.entries(tally[k]).forEach(([v, n]) => { if(n / total >= 0.5) (drop[k] = drop[k] || new Set()).add(v); }));
+    if(!Object.keys(drop).length) return html;
+    root.querySelectorAll('[style]').forEach(e => props.forEach(k => { const x = e.style.getPropertyValue(k); if(!x || !drop[k]) return;
+      let v = x.replace(/\s+/g, ''); if(k === 'font-weight') v = (/^(bold|bolder)$/.test(v) || Number(v) >= 600) ? 'bold' : v;
+      if(drop[k].has(v)) e.style.removeProperty(k); }));
+    return root.innerHTML;
+  }catch(e){ console.warn('붙여넣기 서식 정리 실패', e); return html; }
+}
 function smRtText(v){
   if(!smRtIs(v)) return String(v == null ? '' : v);
   const d = document.createElement('div'); d.innerHTML = smRtClean(v.slice(SM_RT.length));
@@ -15401,12 +15427,14 @@ function smRtFromTextarea(ta, legacy){
     if(cd.files && cd.files.length && !cd.getData('text/html')) return;   // 캡처·파일은 첨부 쪽에서
     e.preventDefault();
     const html = cd.getData('text/html');
-    if(html){ exec('insertHTML', smRtClean(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, ''))); return; }
+    if(html && !ed._plainPaste){ exec('insertHTML', smRtClean(smRtPasteNormalize(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, '')))); return; }
+    ed._plainPaste = false;
     const t = cd.getData('text/plain') || '', L = t.replace(/\r/g, '').split('\n');
     if(L.filter(l => l.includes('\t')).length >= 2){ exec('insertHTML', `<table><tbody>${L.filter(l => l.length).map(l => `<tr>${l.split('\t').map(c => `<td>${taxjEsc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><br>`); return; }   // 엑셀 칸
     exec('insertHTML', taxjEsc(t).replace(/\n/g, '<br>'));
   });
   ed.addEventListener('keydown', e => {
+    if((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key).toLowerCase() === 'v'){ ed._plainPaste = true; setTimeout(() => { ed._plainPaste = false; }, 800); }   // [2026.12.11] 서식 없이 붙여넣기
     if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); sync(); const p = ta.closest('.cl-pop, .sm-modal'); const ok = p && p.querySelector('[data-a=ok], [data-v=__ok], .sm-modal-ok'); if(ok) ok.click(); }
     if(e.key === 'Tab'){ e.preventDefault(); exec('insertHTML', '&nbsp;&nbsp;&nbsp;&nbsp;'); }
   });
