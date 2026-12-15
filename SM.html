@@ -15338,6 +15338,10 @@ function smRtClean(html){
     const tg = n.tagName.toUpperCase();
     if(SM_RT_DROP.has(tg)){ n.remove(); return; }
     walk(n);
+    // [2026.12.15] "초기화하고 새로 붙여넣었는데 또 전부 분홍·굵게"(요청) - 구글 문서는 복사한 내용 전체를 <b style="font-weight:normal" id="docs-internal-guid-…">로 감싸서
+    //   굵기 normal이 빠지면 전체가 굵은 글씨(편집칸에서 분홍)가 됨 → 굵기·기울임이 '보통'으로 지정된 b/strong/i/em은 껍데기만 벗김
+    if(((tg === 'B' || tg === 'STRONG') && /^(normal|400|lighter)$/i.test((n.style && n.style.fontWeight) || '')) || ((tg === 'I' || tg === 'EM') && /^normal$/i.test((n.style && n.style.fontStyle) || '')) || /^docs-internal-guid/.test(n.id || '')){
+      const f = doc.createDocumentFragment(); while(n.firstChild) f.appendChild(n.firstChild); n.replaceWith(f); return; }
     if(tg === 'FONT' && n.getAttribute('color')){ const sp = doc.createElement('span'); sp.style.color = n.getAttribute('color'); while(n.firstChild) sp.appendChild(n.firstChild); n.replaceWith(sp); return; }
     if(!SM_RT_TAGS.has(tg)){ const f = doc.createDocumentFragment(); while(n.firstChild) f.appendChild(n.firstChild); if(/^(P|DIV|SECTION|ARTICLE|HEADER|FOOTER|MAIN)$/.test(tg)) f.appendChild(doc.createElement('br')); n.replaceWith(f); return; }
     const keep = {};
