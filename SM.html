@@ -1696,6 +1696,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .mn-layout{ display:grid; grid-template-columns:260px 1fr; gap:18px; margin-top:14px; align-items:start; }
   .mn-layout.list-only{ grid-template-columns:1fr; } .mn-layout.list-only .mn-list{ border-right:none; padding-right:0; }   /* [2026.12.03] 첫 화면 = 목록만 */
   .mn-list{ display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--border); padding-right:14px; min-height:max(320px, calc(100vh - 260px)); }   /* [2026.11.04] 화면 세로로 꽉 차게(요청) */
+  .mn-list select.mn-sort{ width:auto; align-self:flex-start; font-family:inherit; font-size:12.5px; padding:6px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:#fff; margin-bottom:6px; }   /* [2026.12.15] 정렬 */
   .mn-list input{ font-family:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); margin-bottom:6px; }
   .mn-item{ font-family:inherit; text-align:left; border:none; background:transparent; border-radius:10px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
   .mn-item:hover{ background:#fdf3f7; }
@@ -15596,10 +15597,23 @@ function manualParseRefs(t){
     return url ? { name: name || url.replace(/^https?:\/\//, '').replace(/\/$/, ''), url } : null;
   }).filter(Boolean);
 }
+// [2026.12.15] "매뉴얼 정렬순서 최신순·이름순·수정순 선택, 등록할 때 뒤죽박죽 같아"(요청) - 이 기기에 고른 정렬을 기억
+//   이름순 = 가나다(앞의 괄호·기호는 빼고 비교), 최근 등록순 = 만든 날(예전 것은 번호 순서), 최근 수정순 = 마지막 수정
+//   "처음 화면은 최신 등록순으로(수정순 말고)"(요청) - 열 때마다 최근 등록순에서 시작(기억하지 않음)
+const MANUAL_SORTS = [['new', '최근 등록순'], ['name', '이름순'], ['mod', '최근 수정순']];
+let manualSort = 'new';
+function setManualSort(v){ manualSort = v; renderManuals(); }
+function manualSortCmp(a, b){
+  const nm = x => String(x.title || '').replace(/^[\s(（\[【〔<「『"'*★☆·-]+/, '');
+  if(manualSort === 'new') return (String(b.created || '') || '').localeCompare(String(a.created || '') || '') || (b.id - a.id);
+  if(manualSort === 'mod') return String(b.at || '').localeCompare(String(a.at || '')) || (b.id - a.id);
+  return nm(a).localeCompare(nm(b), 'ko', { numeric:true }) || String(a.title).localeCompare(String(b.title), 'ko');
+}
 async function manualAdd(){
   const r = await smForm('매뉴얼 추가', manualFields(), { okText:'추가', wide:true, xl:true });
   if(!r || !(r[1] || '').trim()) return;
-  const m = { id: nextManualId++, cat: r[0], title: r[1].trim(), refs: manualParseRefs(r[2]), body: r[4] || '', at: new Date().toISOString(), history: [] };
+  const now = new Date().toISOString();
+  const m = { id: nextManualId++, cat: r[0], title: r[1].trim(), refs: manualParseRefs(r[2]), body: r[4] || '', at: now, created: now, history: [] };
   manuals.push(m); manualSel = m.id; manualCat = manualCat && manualCat !== m.cat ? m.cat : manualCat;
   renderAll();
   manualApplyFiles(m.id, r[3]);
@@ -15751,7 +15765,7 @@ function renderManuals(){
   const inFile = m => !!hits && (m.files || []).some(f => hits.has(f.id));
   const textHit = m => [m.title, smRtText(m.body), m.cat, ...(m.refs || []).map(r => r.name + ' ' + r.url), ...(m.files || []).map(f => f.name)].some(v => String(v || '').toLowerCase().includes(q));
   const list = manuals.filter(m => (!manualCat || m.cat === manualCat) && (!q || textHit(m) || inFile(m)))
-    .sort((a, b) => (!!b.fav - !!a.fav) || manualCats.indexOf(a.cat) - manualCats.indexOf(b.cat) || String(a.title).localeCompare(String(b.title), 'ko'));   // [2026.12.03] 자주 찾는(★) 먼저
+    .sort((a, b) => (!!b.fav - !!a.fav) || manualSortCmp(a, b));   // [2026.12.03] 자주 찾는(★) 먼저   // [2026.12.15] 정렬은 고른 순서대로(이름·최근 등록·최근 수정)
   // [2026.12.03] "매뉴얼 첫 화면은 목록+검색+분야 관리·매뉴얼 추가만, 뭘 눌렀을 때 지금 화면"(요청) - 처음엔 고른 매뉴얼 없이 목록만(가로 꽉), 누르면 왼쪽 목록 + 오른쪽 내용
   if(!list.some(m => m.id === manualSel)) manualSel = null;
   const sel = manuals.find(m => m.id === manualSel);
@@ -15768,7 +15782,9 @@ function renderManuals(){
       </div>
       <div class="mn-layout${sel ? '' : ' list-only'}">
         <div class="mn-list">
+          <div style="display:flex; gap:8px; align-items:flex-start;"><!-- [2026.12.15] 검색칸 옆에 정렬 -->
           <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oninput="manualOnSearch(this.value)"${sel ? '' : ' style="max-width:360px;"'}>
+          <select class="mn-sort" onchange="setManualSort(this.value)" title="정렬">${MANUAL_SORTS.map(([v, l]) => `<option value="${v}" ${v === manualSort ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           ${list.length && !sel ? (() => {   // [2026.12.03] "목록만 보면 여백이 너무 많음"(요청) - 첫 화면은 카드 바둑판(제목·내용 첫 줄·분야·날짜), 자주 찾는(★) 묶음이 맨 위, 전체면 분야별 묶음
               const card = m => `<div class="mn-card" role="button" tabindex="0" onclick="manualSel=${m.id}; renderManuals();" onkeydown="if(event.key==='Enter'){ manualSel=${m.id}; renderManuals(); }">${smFavBtn('manual', m.id, m.fav)}<span class="mn-card-t">${taxjEsc(m.title)}</span><span class="mn-card-p">${taxjEsc(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120)) || '<span style="color:var(--muted-soft);">내용 없음</span>'}</span><span class="mn-card-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${(m.files || []).length ? ` · 첨부 ${m.files.length}` : ''}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></div>`;
               const favs = list.filter(m => m.fav), rest = list.filter(m => !m.fav), secs = [];
