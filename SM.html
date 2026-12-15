@@ -6338,7 +6338,7 @@ function renderVatInner(){
       <select onchange="setVatPick('year', this.value)">${[...years].sort((a, b) => b - a).map(y => `<option value="${y}" ${y === vatYear ? 'selected' : ''}>${y}년</option>`).join('')}</select>
       <select onchange="setVatPick('half', this.value)"><option value="1" ${vatHalf === '1' ? 'selected' : ''}>1기</option><option value="2" ${vatHalf === '2' ? 'selected' : ''}>2기</option></select>
       <select onchange="setVatPick('kind', this.value)"><option value="pre" ${vatKind === 'pre' ? 'selected' : ''}>예정</option><option value="final" ${vatKind === 'final' ? 'selected' : ''}>확정</option></select>
-      <input type="text" placeholder="거래처 검색" value="${escapeAttr(vatQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="vatQuery=this.value; if(event.isComposing) return; clearTimeout(window._vatQT); window._vatQT=setTimeout(()=>{ renderVat(); const s=document.querySelector('#tab-vat input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">
+      <input type="text" placeholder="거래처 검색" value="${escapeAttr(vatQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="vatQuery=this.value; clearTimeout(window._vatQT); window._vatQT=setTimeout(()=>{ if(window.smIme){ smQuickFilter(this, this.value); return; } renderVat(); const s=document.querySelector('#tab-vat input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">
     </div>
     ${vatView === 'prog' ? vatProgHtml(docs) : !docs ? '<div class="empty">Tax.J에 연결하면 회사웹 부가세 화면이 여기에 채워져요.</div>' : vatTableHtml(docs) + `
     <div class="hint" style="margin-top:10px; text-align:center;">${f.year}년 ${VAT_T_LABEL[f.period]} · ${f.due.getMonth() + 1}/${f.due.getDate()} 마감 <b style="color:${f.dday <= 3 ? '#e11d48' : 'inherit'};">${dday}</b> · 대상 <b>${f.total}</b> · 완료 <b style="color:#059669;">${f.done}</b> · 남음 <b style="color:${f.pending ? '#b45309' : 'inherit'};">${f.pending}</b></div>`}
@@ -6356,6 +6356,15 @@ function renderVatInner(){
    항목 closeCols = [{ id, label, type:'date'|'text'|'check'|'num', carry }] - 모든 회차 공통. 값은 works에만 저장
    ========================================================= */
 // [2026.12.15] "결산 검색에 '우영'을 치면 '우'만 검색돼"(요청) - 거래처 검색칸들: 한글 조합 중(isComposing)에는 표를 다시 그리지 않고(다시 그리면 칸이 새로 만들어져 조합이 끊김) 글자가 완성되면(compositionend) 검색
+// [2026.12.15] "또 두 글자 쓰면 한 글자로 돼"(요청) - 한글은 마지막 글자가 조합 중인 채로 남아 있어서, 그동안 표를 새로 그리면 검색칸이 새로 만들어지며 글자가 끊김
+//   → 조합 중에는 표를 다시 그리지 않고 지금 보이는 줄만 상호명으로 숨기기/보이기(smQuickFilter), 조합이 끝나면 원래대로 다시 그림
+window.smIme = false;
+document.addEventListener('compositionstart', () => { window.smIme = true; }, true);
+document.addEventListener('compositionend', () => { window.smIme = false; }, true);
+function smQuickFilter(inp, v){
+  const tab = (inp && inp.closest('.tab')) || document, q = String(v || '').trim().toLowerCase();
+  tab.querySelectorAll('.table-scroll tbody tr').forEach(tr => { const c = tr.querySelector('.vp-sticky, .tx-name, .cl-name-cell, .vt-name'); if(!c) return; tr.style.display = !q || c.textContent.toLowerCase().includes(q) ? '' : 'none'; });
+}
 let closeYear = '', closeRound = '', closeQuery = '', closePicked = new Set();
 // [2026.12.15] "목록이 많아서 헷갈려 - 특정 거래처만 골라서 보고 싶어"(요청) - 왼쪽 체크박스로 고른 거래처만 보기(켜고 끄기). 연도를 바꾸면 고른 것과 함께 풀림
 let closeOnlyPicked = false;
@@ -7923,7 +7932,7 @@ function renderClose(){
     <div class="toolbar" style="justify-content:center;">
       <select onchange="closeYear=this.value; closeRound=''; closePicked=new Set(); closeOnlyPicked=false; renderClose();">${[...years].sort((a, b) => b - a).map(y => `<option value="${y}" ${y === closeYear ? 'selected' : ''}>${y}년</option>`).join('')}</select>
       <!-- [2026.11.04] 회차·결산일 고르기 뺌(요청) - 연도마다 표 하나, 칸마다 입력 기록이 쌓임 -->
-      <input type="text" placeholder="거래처 검색" value="${escapeAttr(closeQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="closeQuery=this.value; if(event.isComposing) return; clearTimeout(window._closeQT); window._closeQT=setTimeout(()=>{ renderClose(); const s=document.querySelector('#tab-close input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">
+      <input type="text" placeholder="거래처 검색" value="${escapeAttr(closeQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="closeQuery=this.value; clearTimeout(window._closeQT); window._closeQT=setTimeout(()=>{ if(window.smIme){ smQuickFilter(this, this.value); return; } renderClose(); const s=document.querySelector('#tab-close input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">
     </div>
     <div class="toolbar"><div class="spacer"></div>
       ${d ? '' : `<button class="btn primary xs" onclick="closeNewRound()">+ ${closeYear}년 결산 만들기</button>`}
@@ -8666,7 +8675,7 @@ function clientAccountsHtml(){
       <td>${clAccVal(get('공동인증서').idVal)}</td><td>${clAccVal(get('여신금융협회').idVal)}</td><td>${clAccVal(get('여신금융협회').pwVal)}</td>
       <td style="text-align:left;">${platHtml}</td></tr>`;
   }).join('');
-  return `<div class="toolbar"><input type="text" placeholder="거래처 검색" value="${escapeAttr(clAccQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="clAccQuery=this.value; if(event.isComposing) return; clearTimeout(window._clAccQT); window._clAccQT=setTimeout(()=>{ renderClients(); const s=document.querySelector('#tab-clients input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">
+  return `<div class="toolbar"><input type="text" placeholder="거래처 검색" value="${escapeAttr(clAccQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="clAccQuery=this.value; clearTimeout(window._clAccQT); window._clAccQT=setTimeout(()=>{ if(window.smIme){ smQuickFilter(this, this.value); return; } renderClients(); const s=document.querySelector('#tab-clients input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">
       <div class="spacer"></div>${clAccData.failed ? `<span class="hint" style="margin:0;">${clAccData.failed}곳은 풀지 못했어요</span>` : ''}<button class="btn ghost xs" onclick="clAccLock()">🔒 잠그기</button></div>
     <div class="table-scroll vat-prog cl-acc"><table><thead><tr><th class="tx-seq">순번</th><th class="vp-sticky">상호명</th><th>통장비번</th><th>홈택스 ID</th><th>홈택스 PW</th><th>공인인증서 PW</th><th>여신 ID</th><th>여신 PW</th><th>판매대행</th></tr></thead>
     <tbody>${rows || `<tr><td colspan="9"><div class="empty" style="padding:18px;">${q ? '검색 결과가 없어요.' : '거래처가 없어요.'}</div></td></tr>`}</tbody></table></div>`;
@@ -9024,7 +9033,7 @@ function pListHtml(){
     </div>`;
 }
 function pSearchHtml(){
-  return `<input type="text" placeholder="거래처 검색" value="${escapeAttr(pQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="pQuery=this.value; if(event.isComposing) return; clearTimeout(window._pQT); window._pQT=setTimeout(()=>{ renderPClients(); const s=document.querySelector('#tab-pclients input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">`;
+  return `<input type="text" placeholder="거래처 검색" value="${escapeAttr(pQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="pQuery=this.value; clearTimeout(window._pQT); window._pQT=setTimeout(()=>{ if(window.smIme){ smQuickFilter(this, this.value); return; } renderPClients(); const s=document.querySelector('#tab-pclients input[placeholder=&quot;거래처 검색&quot;]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);">`;
 }
 function pPerPickHtml(kind){
   const p = pPerOf(kind), nowY = new Date().getFullYear();
@@ -12869,7 +12878,7 @@ function payCycleLabelHtml(base, lane){
   return `${taxjEsc(base)}<span style="color:var(--muted); font-weight:600;">/</span><span style="color:${lane === 'sameMonth' ? '#047857' : '#be123c'};">${lane === 'sameMonth' ? '당월' : '익월'}</span>`;
 }
 // [2026.11.02] "원천세 총괄·신고현황 검색은 없어도 됨"(요청) - 두 화면에서 검색칸을 뺌(검색어는 비워 둠). 함수는 남겨 둠
-function paySearchHtml(){ return `<input type="text" placeholder="상호 검색" value="${escapeAttr(payQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="payQuery=this.value; if(event.isComposing) return; clearTimeout(window._payQT); window._payQT=setTimeout(()=>{ renderPay(); const s=document.querySelector('#tab-pay input[placeholder="상호 검색"]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);" style="width:170px;">`; }
+function paySearchHtml(){ return `<input type="text" placeholder="상호 검색" value="${escapeAttr(payQuery)}" oncompositionend="this.dispatchEvent(new Event('input'))" oninput="payQuery=this.value; clearTimeout(window._payQT); window._payQT=setTimeout(()=>{ if(window.smIme){ smQuickFilter(this, this.value); return; } renderPay(); const s=document.querySelector('#tab-pay input[placeholder="상호 검색"]'); if(s){ s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 250);" style="width:170px;">`; }
 
 // ── 1. 총괄 ──
 function payShowNote(cid){
