@@ -15474,9 +15474,32 @@ function smRtFromTextarea(ta, legacy){
   box.querySelectorAll('[data-fc]').forEach(b => b.onclick = () => { box.querySelectorAll('[data-pal]').forEach(x => x.hidden = true); exec('foreColor', b.dataset.fc || '#3f3f46'); });
   box.querySelectorAll('[data-hc]').forEach(b => b.onclick = () => { box.querySelectorAll('[data-pal]').forEach(x => x.hidden = true); exec('hiliteColor', b.dataset.hc || 'transparent'); });
   // [2026.11.19] "여기 내용 초기화 버튼 있으면 좋겠어"(요청) - 편집칸 내용을 한 번에 비움. 전체 선택 후 지우기라 Ctrl+Z로 되돌릴 수 있음(저장 전이면 취소해도 원래대로)
-  box.querySelector('[data-clr]').onclick = () => { ed.focus(); document.execCommand('selectAll'); document.execCommand('delete'); sync(); smToast('내용을 비웠어요. 되돌리려면 Ctrl+Z (저장 전이면 취소해도 원래대로)'); };
+  // [2026.12.15] 지운 뒤 남던 첫 줄 글자 모양까지 없애려고 칸을 통째로 비움. 바로 Ctrl+Z 하면 비우기 전 내용으로 되돌림
+  box.querySelector('[data-clr]').onclick = () => { ed._beforeClr = ed.innerHTML; ed.innerHTML = ''; ed.focus(); sync(); smToast('내용을 비웠어요. 되돌리려면 Ctrl+Z (저장 전이면 취소해도 원래대로)'); };
   box.querySelector('[data-hr]').onclick = () => exec('insertHTML', '<hr><p><br></p>');   // [2026.12.03] 구분선(요청 "그림·내용 사이에 구분선 넣는 기능")
   box.querySelector('[data-tbl]').onclick = () => exec('insertHTML', `<table><tbody>${[0, 1, 2].map(r => `<tr>${[0, 1, 2].map(() => r ? '<td><br></td>' : '<th><br></th>').join('')}</tr>`).join('')}</tbody></table><br>`);
+  // [2026.12.15] "초기화하고 다시 붙여넣어도 저장된 것까지 전부 분홍·굵게"(요청) - 브라우저의 붙여넣기 명령(insertHTML)은 커서 자리의 글자 모양
+  //   (지운 첫 제목의 분홍·굵게가 남아 있음)을 붙여넣는 글 전체에 덧입혀서 저장까지 그렇게 됐음 → 붙여넣기는 명령 대신 직접 끼워 넣음(빈 칸이면 통째로)
+  const putHtml = h => {
+    ed.focus();
+    if(!ed.textContent.trim() && !ed.querySelector('img, table')){ ed.innerHTML = h; }
+    else {
+      const sel = getSelection();
+      if(!sel.rangeCount || !ed.contains(sel.getRangeAt(0).commonAncestorContainer)){ ed.insertAdjacentHTML('beforeend', h); }
+      else {
+        const r = sel.getRangeAt(0); r.deleteContents();
+        let top = r.startContainer; while(top && top.parentNode !== ed) top = top.parentNode;   // 커서가 든 맨 위 줄
+        const frag = r.createContextualFragment(h), last = frag.lastChild;
+        if(top && top !== ed && top.nodeType === 1 && /^(H\d|P|DIV|BLOCKQUOTE|SPAN|B|STRONG|FONT)$/.test(top.tagName)){
+          const tail = document.createRange(); tail.setStart(r.startContainer, r.startOffset); tail.setEnd(top, top.childNodes.length);
+          if(!tail.toString().trim()) top.after(frag); else r.insertNode(frag);   // 줄 끝에서 붙여넣으면 그 줄 모양을 물려받지 않게 다음 줄로
+          if(!top.textContent.trim() && !top.querySelector('img, table')) top.remove();
+        } else r.insertNode(frag);
+        if(last && last.parentNode){ const c = document.createRange(); c.setStartAfter(last); c.collapse(true); sel.removeAllRanges(); sel.addRange(c); }
+      }
+    }
+    sync();
+  };
   ed.addEventListener('paste', e => {
     const cd = e.clipboardData; if(!cd) return;
     const pics = [...(cd.files || [])].filter(f => /^image\//.test(f.type));
@@ -15484,14 +15507,16 @@ function smRtFromTextarea(ta, legacy){
     if(cd.files && cd.files.length && !cd.getData('text/html')) return;   // 캡처·파일은 첨부 쪽에서
     e.preventDefault();
     const html = cd.getData('text/html');
-    if(html && !ed._plainPaste){ exec('insertHTML', smRtClean(smRtPasteNormalize(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, '')))); return; }
+    if(html && !ed._plainPaste){ putHtml(smRtClean(smRtPasteNormalize(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, '')))); return; }
     ed._plainPaste = false;
     const t = cd.getData('text/plain') || '', L = t.replace(/\r/g, '').split('\n');
-    if(L.filter(l => l.includes('\t')).length >= 2){ exec('insertHTML', `<table><tbody>${L.filter(l => l.length).map(l => `<tr>${l.split('\t').map(c => `<td>${taxjEsc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><br>`); return; }   // 엑셀 칸
-    if(smRtLooksMd(t)){ exec('insertHTML', smRtClean(smRtMd(t))); return; }   // [2026.12.15] Claude '복사' 버튼(마크다운)
+    if(L.filter(l => l.includes('\t')).length >= 2){ putHtml(`<table><tbody>${L.filter(l => l.length).map(l => `<tr>${l.split('\t').map(c => `<td>${taxjEsc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table><br>`); return; }   // 엑셀 칸
+    if(smRtLooksMd(t)){ putHtml(smRtClean(smRtMd(t))); return; }   // [2026.12.15] Claude '복사' 버튼(마크다운)
     exec('insertHTML', taxjEsc(t).replace(/\n/g, '<br>'));
   });
+  ed.addEventListener('input', () => { ed._beforeClr = null; });
   ed.addEventListener('keydown', e => {
+    if((e.ctrlKey || e.metaKey) && !e.shiftKey && String(e.key).toLowerCase() === 'z' && ed._beforeClr != null && !ed.textContent.trim()){ e.preventDefault(); ed.innerHTML = ed._beforeClr; ed._beforeClr = null; sync(); return; }   // 초기화 되돌리기
     if((e.ctrlKey || e.metaKey) && e.shiftKey && String(e.key).toLowerCase() === 'v'){ ed._plainPaste = true; setTimeout(() => { ed._plainPaste = false; }, 800); }   // [2026.12.11] 서식 없이 붙여넣기
     if(e.key === 'Enter' && (e.ctrlKey || e.metaKey)){ e.preventDefault(); sync(); const p = ta.closest('.cl-pop, .sm-modal'); const ok = p && p.querySelector('[data-a=ok], [data-v=__ok], .sm-modal-ok'); if(ok) ok.click(); }
     if(e.key === 'Tab'){ e.preventDefault(); exec('insertHTML', '&nbsp;&nbsp;&nbsp;&nbsp;'); }
