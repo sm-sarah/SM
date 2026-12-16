@@ -3045,6 +3045,7 @@ const NAV_SUBMENUS = {
     {anchor:'settings-deploy',  label:'GitHub 배포'},
     {anchor:'settings-web',     label:'웹'},
     {anchor:'settings-ment',    label:'실시간멘트'},   // [2026.11.05] 회사웹·타팀웹 실시간 근무현황 캐릭터 멘트 모음(요청)   // [2026.11.05] 회사웹·타팀웹 구성 설명 + 관리 사이트 링크(링크 › 클로드에서 옮김, 요청)
+    {anchor:'settings-ai',      label:'AI기초세팅'},   // [2026.12.16] "초기화 상태에서 Claude·Aside 설정을 그대로 다시 할 수 있게 참고 메뉴로"(요청)
     {anchor:'settings-recurring', label:'반복 할 일'},
     {anchor:'settings-backup',  label:'자동 백업'},
     {anchor:'settings-reset',   label:'데이터 초기화'},
@@ -3074,7 +3075,7 @@ function settingsApplyView(el){
     if(on) shown.push(b);
   });
   if(shown.length) shown[shown.length - 1].style.marginBottom = '0';
-  const card = el.querySelector('.settings-card'); if(card) card.classList.toggle('sm-wide', settingsView === 'settings-web' || settingsView === 'settings-ment');   // [2026.11.05] 웹·실시간멘트 화면만 넓게(요청)
+  const card = el.querySelector('.settings-card'); if(card) card.classList.toggle('sm-wide', settingsView === 'settings-web' || settingsView === 'settings-ment' || settingsView === 'settings-ai');   // [2026.11.05] 웹·실시간멘트 화면만 넓게(요청) · [2026.12.16] AI기초세팅도 같은 폭
 }
 
 let activeTab = 'home';
@@ -15134,6 +15135,74 @@ const SM_WEB_DEPLOY = [
   ['로그인 화면 (로더 index.html)', 'GitHub sm-sarah/Tax.J › Add file › Upload files → Commit (앱 파일과 이름이 같으니 헷갈리지 않게)'],
   ['기초자료 제출 페이지', 'Apps Script(accdesk 계정) › index 파일에 새 html 통째로 붙여넣기·저장 → 배포 › 배포 관리 › ✏️ › 버전: 새 버전 › 배포. "새 배포"를 누르면 주소가 바뀌어 보낸 링크·QR이 안 맞음'],
 ];
+// [2026.12.16] 설정 › AI기초세팅(요청) - "초기화 상태에서 이 설정을 그대로 세팅하려고 할 때 참고"
+//   2026.12.15~16 Claude 데스크톱 앱(Code 탭)·Aside 사전설정 기록. 공개 저장소라 API 키·비밀번호 같은 값은 넣지 않는다(어디서 받는지만).
+const SM_AI_SETUP_AT = '2026-12-16';
+const SM_AI_SETUP = [
+  { title: '0. 순서 한눈에', note: '새 PC나 초기화 뒤에는 이 순서대로 하면 돼요. 1~4는 Claude Code 탭에 말로 시키면 Claude가 설치해요.', rows: [
+    ['1단계', 'Claude 앱 설치(claude.com/download) → 로그인 → Code 탭에서 "https://github.com/minsooparkk/claude-beginner-setup 이거 안내대로 설정해줘"'],
+    ['2단계', 'Aside 브라우저 직접 설치(aside.com/download) → Google 계정으로 로그인'],
+    ['3단계', 'Code 탭에서 스킬 링크 두 개 붙여 넣고 "이 링크의 스킬 설치해 줘" (아래 4번)'],
+    ['4단계', '커넥터 4개 연결(아래 5번) · API 키는 직접 입력'],
+    ['5단계', 'Claude 앱 설정·Aside 설정을 아래 6·7번 표대로 맞추기'],
+  ]},
+  { title: '1. 프로그램', note: 'winget으로 설치(관리자 확인 창은 "예"). 이미 있으면 건너뜀.', rows: [
+    ['Git', 'winget 아이디 Git.Git (2.56.1)'],
+    ['Python', 'Python.Python.3.14 (3.14.11) · 없으면 3.13'],
+    ['Node.js', 'OpenJS.NodeJS.LTS (v26.15.0 / npm 11.21.3)'],
+    ['파이썬 기본 패키지', 'pandas · openpyxl · xlrd · pdfplumber · python-docx · python-pptx · matplotlib'],
+    ['스킬용 추가 패키지', '각 스킬 폴더 requirements.txt (pymupdf · pikepdf · pypdf · formulas · jsonschema · pyyaml · pywin32 · python-calamine · python-dateutil · pytest)'],
+    ['Git 설정', 'user.name(이름) · user.email(이메일) · core.quotepath false(한글 파일명)'],
+  ]},
+  { title: '2. Aside', note: 'Aside는 내 로그인 상태로 웹사이트를 대신 조작하는 AI 브라우저예요. 홈택스·위하고·4대보험 작업용.', rows: [
+    ['Aside 브라우저', 'aside.com/download 에서 직접 설치 · Google 계정 로그인'],
+    ['Aside CLI', 'releases.aside.com/install.ps1 (서명 "AT YOUR SIDE INC" 확인 후 실행) → %LOCALAPPDATA%\\Aside\\CLI'],
+    ['Claude 연결 스킬', 'aside skills install --target claude-code → ~/.claude/skills/aside-browser'],
+    ['로그인 확인', 'aside account list (안 되어 있으면 aside login → 8자리 코드를 Aside 설정 › 계정 › 기기에서 승인)'],
+    ['⚠ 주의', 'Claude 앱 안에서 설치하면 앱 전용 공간에 깔려 실패함 → Claude가 "터미널" 탭에서 실행하게 할 것'],
+  ]},
+  { title: '3. 비밀번호·로그인', note: 'Claude는 비밀번호·인증서 암호를 직접 입력하지 않아요.', rows: [
+    ['Aside Vault', '홈택스·위하고·4대보험 EDI 로그인 정보를 사이트 주소와 함께 저장 (wehago.com과 wehagot.com은 따로)'],
+    ['로그인 순서', '사람이 로그인(또는 Vault 자동완성 승인) → 그 뒤 조회·입력은 Claude/Aside'],
+    ['제출·전송 버튼', '신고서 제출·전송처럼 되돌릴 수 없는 버튼은 확인받거나 직접 누름'],
+  ]},
+  { title: '4. 스킬', note: 'Code 탭에 링크를 주고 "이 링크의 스킬 설치해 줘".', rows: [
+    ['세무·회계 실무 26개', 'github.com/hany202507/finance-ai-skills/tree/main/skills → ~/.claude/skills (옛 이름 폴더 "원천세신고"는 빼기)'],
+    ['기장 웹작업 13개', 'github.com/minsooparkk/gijang-web-work → ~/.aside/u/0/skills 와 ~/.claude/skills 둘 다'],
+    ['적용', 'Claude 앱을 완전히 껐다 켜야 새 스킬이 보임'],
+  ]},
+  { title: '5. MCP 커넥터', note: '계정 커넥터는 설정 › 커넥터 › 커스텀 커넥터 추가(다른 PC·휴대폰에도 따라옴). OpenDART만 이 PC 설정 파일에 등록.', rows: [
+    ['회계위키', 'https://accountingwiki.co.kr/api/mcp (계정 커넥터)'],
+    ['TaxDoctor', 'https://mcp.taxdoctorai.com/mcp (계정 커넥터, taxdoctorai.com 무료 가입)'],
+    ['법령(국가법령정보센터)', 'https://mcp.gomdori.app/law?oc=법제처OC (계정 커넥터) · OC = open.law.go.kr 가입 아이디(이메일 @ 앞), OPEN API 신청 시 법령·행정규칙·판례·해석례·별표서식·조세심판원 모두 체크'],
+    ['OpenDART', 'npm opendart-mcp@0.1.0 · ~/.claude.json 의 mcpServers.opendart 에 DART_API_KEY(40자)로 등록 · 키는 opendart.fss.or.kr › 인증키 신청/관리 · Claude Code 전용(휴대폰 X)'],
+    ['확인 질문', '"삼성전자 최근 공시 5개 보여줘" · "부가가치세법 찾아줘"'],
+  ]},
+  { title: '6. Claude 앱 설정 (설정 › Claude Code)', note: '2026.12.16 기준 값. 권한 우회·원격 제어는 연습용 PC에서만 켜고, 원격 제어를 켜면 Claude 계정 2단계 인증 필수.', rows: [
+    ['권한 우회 모드 허용', '켜기'],
+    ['새 세션을 원격 제어에 연결', '켜기'],
+    ['휴대폰·claude.ai에서 이 컴퓨터로 세션 시작 허용', '켜기 (휴대폰으로 이 PC를 쓸 때)'],
+    ['작업 중 컴퓨터 깨어 있기', '켜기'],
+    ['배터리 사용 중에도 깨어 있기', '켜기'],
+    ['동적 워크플로', '켜기 (사용량 빨리 줄어듦)'],
+    ['다음 질문 추천 · 요약 및 다음 단계', '켜기 · 켜기'],
+    ['다른 주제 요청 시', '매번 물어보기'],
+    ['브라우저 도구', '켜기'],
+    ['출력 스타일', '기본'],
+    ['세션 자동 보관 · PR 종료 후 보관', '안 함 · 끄기'],
+    ['브랜치 이름 앞머리', 'claude'],
+    ['알림(권한 요청·질문·작업 완료)', '배너 · 소리: 시스템 · 작업 표시줄 깜빡임: 끄기'],
+  ]},
+  { title: '7. Aside 설정', note: '바꾼 항목만 적음(나머지는 기본값).', rows: [
+    ['시간대 · 언어', 'Asia/Seoul · 자동'],
+    ['사용 분석 데이터 전송', '끄기'],
+    ['외부 비밀번호 관리자', '없음'],
+    ['CLI 작업을 채팅 목록에 저장', '끄기'],
+    ['화면 맥락 인식(Context Awareness)', '켜짐 · 보관 14일 · 입력 글자 기록 켜짐 · 화면 OCR 켜짐 · 예외 규칙 없음 ⚠ 주민번호·고객정보가 남을 수 있어 홈택스·위하고 예외 추가 또는 끄기 권장'],
+    ['동기화', '브라우저 데이터·기억·스킬 켜기 / 웹사이트·AI 로그인·작업 기록 끄기'],
+    ['실험 기능', '동기화 켜기 / 카카오톡·Aside Code 끄기'],
+  ]},
+];
 // [2026.11.17] "백업 구조 설명을 설정 › 웹에 넣어 달라"(요청) - 회사웹 자료가 어디에 몇 겹으로 백업되는지
 const SM_WEB_BACKUP = [
   ['드라이브 자동백업', '1시간마다(저장이 있을 때) · 관리자 기기에서만 · 서버 자료를 받은 뒤에만. 7일 보관(하루 첫 백업은 60일). 기록 수가 직전보다 크게 줄면 ⚠. 앱 설정 › 데이터 › 백업복구의 시점 복구·빠진 항목만 되살리기로 바로 복원'],
@@ -15280,6 +15349,20 @@ function renderSettings(){
             <div class="table-scroll" style="margin-top:8px;"><table style="width:100%; table-layout:fixed;"><colgroup><col style="width:28%;"><col></colgroup>
               <thead><tr><th>상황</th><th>멘트</th></tr></thead>
               <tbody>${sec.groups.map(g => `<tr><td style="text-align:left; font-weight:700; vertical-align:top;">${taxjEsc(g.label)}</td><td style="text-align:left; font-size:13px; line-height:1.7;">${g.msgs.map(m => `<div>· ${taxjEsc(m.t)}${m.main ? ' <span style="font-size:10.5px; font-weight:800; color:var(--primary-dark); border:1px solid currentColor; border-radius:6px; padding:0 4px;">회사웹만</span>' : ''}</div>`).join('')}</td></tr>`).join('')}</tbody>
+            </table></div>
+          </details>`).join('')}
+        </div>
+      </div>
+      <div class="settings-block" id="settings-ai"><!-- [2026.12.16] 설정 › AI기초세팅(요청) - 초기화 뒤 Claude·Aside를 같은 상태로 다시 맞출 때 보는 기록 -->
+        <div style="flex:1;">
+          <h3>AI기초세팅</h3>
+          <div class="hint" style="max-width:none;">Claude 앱(Code 탭)·Aside를 처음 상태에서 지금과 똑같이 맞출 때 보는 기록이에요(${taxjEsc(SM_AI_SETUP_AT.slice(5).replace('-', '/'))} 기준). API 키·비밀번호는 적지 않았어요.</div>
+          ${SM_AI_SETUP.map((sec, si) => `<details style="margin-top:12px;"${si === 0 ? ' open' : ''}>
+            <summary style="cursor:pointer; font-weight:800; font-size:13.5px; color:var(--primary-dark);">${taxjEsc(sec.title)} <span style="font-weight:600; font-size:12px; color:var(--muted);">${sec.rows.length}개</span></summary>
+            ${sec.note ? `<div class="hint" style="max-width:none; margin:6px 0 0;">${taxjEsc(sec.note)}</div>` : ''}
+            <div class="table-scroll" style="margin-top:8px;"><table style="width:100%; table-layout:fixed;"><colgroup><col style="width:28%;"><col></colgroup>
+              <thead><tr><th>항목</th><th>설정 · 방법</th></tr></thead>
+              <tbody>${sec.rows.map(([a, b]) => `<tr><td style="text-align:left; font-weight:700; vertical-align:top;">${taxjEsc(a)}</td><td style="text-align:left; font-size:13px; line-height:1.7;">${taxjEsc(b)}</td></tr>`).join('')}</tbody>
             </table></div>
           </details>`).join('')}
         </div>
@@ -16816,7 +16899,7 @@ const ICON_LINK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" s
 // [2026.10.22] "Claude 작업할 때 주는 관리 사이트 링크를 링크 메뉴 '클로드' 분야에 계속 업데이트"(요청)
 //   [구분, 이름, 주소, 용도]. 이 목록은 앱 코드에 들어 있어 화면에서 고치지 않고, Claude가 작업하다 관리 사이트 링크가 새로 생기거나 바뀌면
 //   요청이 없어도 여기에 넣고 배포함(규칙: 이 저장소와 Tax.J-src의 CLAUDE.md). 맨 아래 줄일수록 최근에 넣은 것
-const SM_CLAUDE_LINKS_AT = '2026-12-10';
+const SM_CLAUDE_LINKS_AT = '2026-12-16';
 const SM_CLAUDE_LINKS = [
   ["앱", "Tax.J", "https://sm-sarah.github.io/Tax.J/", "직원 접속 주소"],
   ["GitHub", "저장소", "https://github.com/sm-sarah/Tax.J-src", "앱 원본 보관(비공개) · 앱의 배포 버튼이 같이 저장"],
@@ -16859,6 +16942,12 @@ const SM_CLAUDE_LINKS = [
   ["Apps Script", "기초자료 제출 페이지(거래처용)", "https://script.google.com/macros/s/AKfycbxGIYEcw9yeW8FNnh2up_5DSX9smsXRdNXstdnCyVU32knYrL8f52A8Hhh5BAiQYNE5/exec", "[2026.12.10] 거래처에 보내는 기초자료 제출 웹앱 주소(accdesk 계정 실행·모든 사용자). 메일엔 글자 링크, QR 이미지는 이 주소. 주소 유지하려면 수정 때 '새 배포' 말고 '배포 관리 › 새 버전'"],
   ["Apps Script", "Apps Script 프로젝트 목록", "https://script.google.com/home", "기초자료 제출 페이지 코드(Code.gs: doGet·sendIntake / index.html) 편집·배포 - accdesk@ciacc.co.kr 계정으로 열기"],
   ["Google 도움말", "Apps Script 웹앱 배포", "https://developers.google.com/apps-script/guides/web", "웹앱 배포·실행 계정·액세스 권한 설명"],
+  ["AI 세팅", "Claude 초심자 사전설정", "https://github.com/minsooparkk/claude-beginner-setup", "[2026.12.16] Claude Code 첫 설치 안내(Git·Python·Node.js·Aside) - 설정 › AI기초세팅 1단계"],
+  ["AI 세팅", "세무·회계 실무 스킬", "https://github.com/hany202507/finance-ai-skills/tree/main/skills", "Claude 스킬 26개 원본"],
+  ["AI 세팅", "기장 웹작업 Aside 스킬", "https://github.com/minsooparkk/gijang-web-work", "홈택스·위하고·4대보험 사이트 작업 스킬 13개 원본"],
+  ["AI 세팅", "Aside 다운로드", "https://aside.com/download", "Aside 브라우저 설치"],
+  ["AI 세팅", "법제처 OPEN API", "https://open.law.go.kr", "법령 커넥터 인증값(OC) 신청·관리"],
+  ["AI 세팅", "OpenDART 인증키", "https://opendart.fss.or.kr", "OpenDART API 키 신청·이용현황"],
 ];
 const SM_CLAUDE_GROUP = '클로드';
 // [2026.11.05] "회사웹 작업에 필요한 링크는 설정 › 웹으로 옮겨줘"(요청) - 위 목록(클로드)과, 내가 넣은 링크 중 회사웹 관리 사이트 주소인 것은
