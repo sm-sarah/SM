@@ -8326,9 +8326,9 @@ function openClientDetail(id, tx){
     const contacts = (t.contacts && t.contacts.length) ? t.contacts : (t.contact || t.phone || t.email) ? [{ name: t.contact, phone: t.phone, email: t.email }] : [];
     info += sec('실무자 정보', t.contactSameAsRep ? row('실무자', '대표자와 동일') : !contacts.length ? row('등록 인원', '없음')
       : contacts.map((x, k) => { const n = contacts.length > 1 ? k + 1 : ''; return row(`실무자${n} 이름`, x.name) + row(`실무자${n} 연락처`, x.phone) + row(`실무자${n} 이메일`, x.email); }).join(''));
-    const taxTypeDisp = ['기타','용역대행','단건신고'].includes(t.taxType) && t.taxTypeEtc ? `${t.taxType} (${t.taxTypeEtc})` : t.taxType;
+    const taxTypeDisp = t.taxType ? (smTaxCatDetail(t) ? `${smTaxCat(t.taxType)} (${smTaxCatDetail(t)})` : smTaxCat(t.taxType)) : '';   // [2026.12.16] 회사웹과 같은 세 가지
     const prog = t.program === '기타' ? (t.programEtc || '기타') : (t.program && t.program !== '없음' ? t.program : '');
-    let hire = row('수임구분', taxTypeDisp) + row('수임료', t.fee ? Number(t.fee).toLocaleString() + '원' : '') + row('계약일', t.contractDate) + row('수임시작일', t.start)
+    let hire = row('수임구분', taxTypeDisp) + row('수임료', t.fee ? Number(t.fee).toLocaleString() + '원' + (smTaxCat(t.taxType) === '용역대행' && t.feeKind ? (t.feeKind === '건' ? ' (건수임료)' : ' (월수임료)') : '') : '') + row('계약일', t.contractDate) + row('수임시작일', t.start)
       + row('프로그램', prog) + row('회사코드', t.companyCode) + row('진행상황', t.status);
     if(t.status === '해지') hire += row('해지사유', t.terminationReason === '기타' && t.terminationReasonEtc ? `기타 (${t.terminationReasonEtc})` : t.terminationReason) + row('해지일', t.terminationDate) + row('종료월', t.terminationMonth);
     info += sec('수임정보', hire);
@@ -8439,7 +8439,7 @@ async function taxjApplyClients(incomingList, otherList, termList, fromDesc, add
     const digits = v => String(v || '').replace(/\D/g, '');
     const byBiz = {}, byName = {};
     clients.forEach(c => { if(digits(c.biz)) byBiz[digits(c.biz)] = c; byName[c.name] = c; });
-    const LABEL = { seq:'순번', taxType:'수임구분', type:'사업자구분', name:'상호명', biz:'사업자번호', corpNo:'법인등록번호', ceo:'대표자', fee:'수임료', contractDate:'계약일', start:'수임시작일', openDate:'개업일' };
+    const LABEL = { seq:'순번', taxType:'수임구분', type:'사업자구분', name:'상호명', biz:'사업자번호', corpNo:'법인등록번호', ceo:'대표자', fee:'수임료', feeKind:'수임료 구분', contractDate:'계약일', start:'수임시작일', openDate:'개업일' };
     const nowIso = new Date().toISOString(), used = new Set();
     // 요청 배경(2026.10.08): 가져올 때 '업데이트된 내용만'(직접 고친 칸 유지, 기본) / '원데이터'(직접 고친 칸 모두 지우고 Tax.J 값으로)를 고를 수 있게 함.
     // 원데이터는 위험해서 확인창의 '고급 기능'을 펼쳐야 고를 수 있고, 고르면 한 번 더 확인받음.
@@ -8496,27 +8496,37 @@ function sortedClients(){
   return [...clients].sort((a, b) => n(a.seq) - n(b.seq) || String(a.name).localeCompare(String(b.name), 'ko'));
 }
 
+// [2026.12.16] "개인웹 수임구분을 회사웹과 맞추기"(요청) - 회사웹(2026.12.14)처럼 수임구분은 기장대행·신고대리·용역대행 세 가지만 보여줌.
+//   저장값(기타·외부조정·단건신고 등 예전 이름)은 그 거래처를 고쳐 저장할 때까지 그대로 두고 화면에서만 용역대행으로(예전 이름·직접 적은 내용은 말풍선 '수임내용').
+//   용역대행 수임료는 회사웹처럼 월/건 구분(feeKind '월'·'건')
+function smTaxCat(t){ t = String(t || '').trim(); return !t ? '' : (t === '기장대행' || t === '신고대리') ? t : '용역대행'; }
+function smTaxCatDetail(c){ const t = String((c && c.taxType) || '').trim(); if(smTaxCat(t) !== '용역대행') return ''; return [!['용역대행','기타'].includes(t) ? t : '', String(c.taxTypeEtc || '').trim()].filter(Boolean).join(' - '); }
+function smTaxCatTitle(c){ const d = smTaxCatDetail(c); return d ? ` title="수임내용: ${escapeAttr(d)}"` : ''; }
+function smFeeKindTitle(c){ return smTaxCat(c.taxType) === '용역대행' && c.fee && c.feeKind ? ` title="${c.feeKind === '건' ? '건수임료' : '월수임료'}"` : ''; }
+// 수정 창에서 고른 수임구분 저장 - 예전 이름에서 용역대행으로 바뀌면 예전 이름을 수임내용(taxTypeEtc)에 남김
+function smTaxCatOnSave(c, from, to){ if(to === '용역대행' && from && smTaxCat(from) === '용역대행' && !['용역대행','기타'].includes(from) && !String(c.taxTypeEtc || '').trim()) c.taxTypeEtc = from; }
 async function editClient(id){
   const c = clients.find(x => x.id === id);
   if(!c) return;
   const fields = [
     { key:'seq', label:'순번' },
-    { key:'taxType', label:'수임구분', options:['기장대행','신고대리','기타'] },
+    { key:'taxType', label:'수임구분', options:['기장대행','신고대리','용역대행'] },   // [2026.12.16] 회사웹과 같은 세 가지
     { key:'type', label:'사업자구분', options:['법인','개인'] },
     { key:'name', label:'상호명' },
     { key:'biz', label:'사업자번호', placeholder:'000-00-00000' },
     { key:'corpNo', label:'법인등록번호', placeholder:'000000-0000000' },
     { key:'ceo', label:'대표자' },
     { key:'fee', label:'수임료' },
+    { key:'feeKind', label:'수임료 구분 (용역대행)', options:['','월','건'] },   // [2026.12.16] 회사웹처럼 용역대행만 월/건
     { key:'contractDate', label:'계약일', type:'date' },
     { key:'start', label:'수임시작일', type:'date' },
   ];
-  const r = await smForm(`${c.name} 수정`, fields.map(f => ({ ...f, value: c[f.key] || '' })), { okText:'저장', icon:'✎', wide:true });
+  const r = await smForm(`${c.name} 수정`, fields.map(f => ({ ...f, value: f.key === 'taxType' ? (smTaxCat(c.taxType) || c.taxType || '') : (c[f.key] || '') })), { okText:'저장', icon:'✎', wide:true });
   if(!r) return;
   const changes = [];
   fields.forEach((f, i) => {
     const to = (r[i] || '').trim(), from = c[f.key] || '';
-    if(to !== from){ changes.push({ field:f.key, label:f.label, from, to }); c[f.key] = to; }
+    if(to !== from){ changes.push({ field:f.key, label:f.label, from, to }); if(f.key === 'taxType') smTaxCatOnSave(c, from, to); c[f.key] = to; }
   });
   if(!changes.length) return;
   if(!c.name) c.name = changes.find(x => x.field === 'name')?.from || '(이름 없음)';
@@ -8611,9 +8621,9 @@ function renderReadonlyClientTable(list, terminated){
   return `<div class="table-scroll"><table class="cl-table">
     <thead><tr><th>순번</th><th>수임구분</th><th>사업자구분</th><th class="cl-name-th">상호명</th><th>사업자번호</th><th>법인등록번호</th><th>대표자</th><th>사업장 주소</th><th>수임료</th><th>계약일</th><th>수임시작일</th>${terminated ? '<th>해지일</th><th>종료월</th><th>해지사유</th>' : ''}<th>회사 메모</th></tr></thead>
     <tbody>${list.map(c => `<tr>
-      <td class="${na(c.seq)}">${e(c.seq)}</td><td class="cl-taxtype ${c.taxType === '기장대행' ? 'kj' : c.taxType === '신고대리' ? 'sd' : ''} ${na(c.taxType)}">${e(c.taxType)}</td>
+      <td class="${na(c.seq)}">${e(c.seq)}</td><td class="cl-taxtype ${c.taxType === '기장대행' ? 'kj' : c.taxType === '신고대리' ? 'sd' : ''} ${na(c.taxType)}"${smTaxCatTitle(c)}>${e(smTaxCat(c.taxType))}</td>
       <td style="color:${ec(c)}; font-weight:800;">${e(c.type)}</td>
-      <td class="cl-name-cell" style="color:${ec(c)}; font-weight:800;">${e(c.name)}${clSubTagsHtml(c)}</td><td class="${na(c.biz)}">${e(c.biz)}</td><td class="${c.type === '개인' ? 'cl-off' : na(c.corpNo)}">${e(c.corpNo)}</td><td class="${na(c.ceo)}">${e(c.ceo)}</td>${clAddrTd(addrOf(c))}<td class="num ${na(c.fee)}">${e(c.fee)}</td>
+      <td class="cl-name-cell" style="color:${ec(c)}; font-weight:800;">${e(c.name)}${clSubTagsHtml(c)}</td><td class="${na(c.biz)}">${e(c.biz)}</td><td class="${c.type === '개인' ? 'cl-off' : na(c.corpNo)}">${e(c.corpNo)}</td><td class="${na(c.ceo)}">${e(c.ceo)}</td>${clAddrTd(addrOf(c))}<td class="num ${na(c.fee)}"${smFeeKindTitle(c)}>${e(c.fee)}</td>
       <td class="${na(c.contractDate)}">${e(c.contractDate)}</td><td class="${na(c.start)}">${e(c.start)}</td>
       ${terminated ? `<td class="${na(c.terminationDate)}">${e(c.terminationDate)}</td><td class="${na(c.terminationMonth)}">${e(c.terminationMonth)}</td><td class="${na(c.terminationReason)}">${e(c.terminationReason)}</td>` : ''}${smCoMemoTd(memoOf(c), `${c.name} · 거래처 회사 메모`)}
     </tr>`).join('')}</tbody></table></div>`;
@@ -8803,14 +8813,14 @@ function renderClients(){
             return `
             <tr>
               <td class="${na('seq', c.seq)}">${cellV('seq', c.seq)}</td>
-              <td class="cl-taxtype ${c.taxType === '기장대행' ? 'kj' : c.taxType === '신고대리' ? 'sd' : ''}${na('taxType', c.taxType)}">${cellV('taxType', c.taxType)}</td>
+              <td class="cl-taxtype ${c.taxType === '기장대행' ? 'kj' : c.taxType === '신고대리' ? 'sd' : ''}${na('taxType', c.taxType)}"${smTaxCatTitle(c)}>${cellV('taxType', smTaxCat(c.taxType))}</td>
               <td style="color:${ec}; font-weight:800;">${c.type || '-'}</td>
               <td class="cl-name-cell" onclick="openClientDetail(${c.id})" title="거래처 모아보기" style="color:${ec}; font-weight:800;">${cellV('name', c.name)}${clSubTagsHtml(c)}</td>
               <td class="${na('biz', c.biz)}">${cellV('biz', c.biz)}</td>
               <td class="${c.type === '개인' ? 'cl-off' : na('corpNo', c.corpNo)}">${cellV('corpNo', c.corpNo)}</td>
               <td class="${na('ceo', c.ceo)}">${cellV('ceo', c.ceo)}</td>
               ${clAddrTd(addrOf(c))}
-              <td class="num ${c.taxType === '신고대리' ? 'cl-off' : na('fee', c.fee)}">${cellV('fee', feeTxt)}</td>
+              <td class="num ${c.taxType === '신고대리' ? 'cl-off' : na('fee', c.fee)}"${smFeeKindTitle(c)}>${cellV('fee', feeTxt)}</td>
               <td class="${na('contractDate', c.contractDate)}">${cellV('contractDate', c.contractDate)}</td>
               <td class="${na('start', c.start)}">${cellV('start', c.start)}</td>
               ${smCoMemoTd(memoOf(c), `${c.name} · 거래처 회사 메모`)}
@@ -8943,7 +8953,7 @@ async function pAddClientDlg(kind){
 }
 const P_FIELDS = [
   { key:'seq', label:'순번' },
-  { key:'taxType', label:'수임구분', options:['','기장대행','신고대리','기타'] },
+  { key:'taxType', label:'수임구분', options:['','기장대행','신고대리','용역대행'] },   // [2026.12.16] 회사웹과 같은 세 가지
   { key:'type', label:'사업자구분', options:['법인','개인'] },
   { key:'name', label:'상호명' },
   { key:'biz', label:'사업자번호', placeholder:'000-00-00000' },
@@ -8951,6 +8961,7 @@ const P_FIELDS = [
   { key:'ceo', label:'대표자' },
   { key:'addr', label:'사업장 주소' },
   { key:'fee', label:'수임료' },
+  { key:'feeKind', label:'수임료 구분 (용역대행)', options:['','월','건'] },   // [2026.12.16] 회사웹처럼 용역대행만 월/건
   { key:'contractDate', label:'계약일', type:'date' },
   { key:'start', label:'수임시작일', type:'date' },
   { key:'status', label:'수임상태', options:['수임','해임'], def:'수임' },
@@ -8959,10 +8970,10 @@ const P_FIELDS = [
 ];
 async function pEditClient(id){
   const c = pClients.find(x => x.id === id); if(!c) return;
-  const r = await smForm(`${c.name} 수정`, P_FIELDS.map(f => ({ ...f, value: c[f.key] || f.def || '' })), { okText:'저장', icon:'✎', wide:true });
+  const r = await smForm(`${c.name} 수정`, P_FIELDS.map(f => ({ ...f, value: f.key === 'taxType' ? (smTaxCat(c.taxType) || c.taxType || '') : (c[f.key] || f.def || '') })), { okText:'저장', icon:'✎', wide:true });
   if(!r) return;
   const changes = [];
-  P_FIELDS.forEach((f, i) => { const to = String(r[i] || '').trim(), from = c[f.key] || f.def || ''; if(to !== from){ changes.push({ field:f.key, label:f.label, from, to }); c[f.key] = to; } });
+  P_FIELDS.forEach((f, i) => { const to = String(r[i] || '').trim(), from = c[f.key] || f.def || ''; if(to !== from){ changes.push({ field:f.key, label:f.label, from, to }); if(f.key === 'taxType') smTaxCatOnSave(c, from, to); c[f.key] = to; } });
   if(!changes.length) return;
   if(!c.name) c.name = (changes.find(x => x.field === 'name') || {}).from || '(이름 없음)';
   c.history = (c.history || []).concat([{ at: new Date().toISOString(), kind:'직접 수정', changes }]);
@@ -9002,14 +9013,14 @@ function pListHtml(){
     return `<tr${pIsOn(c) ? '' : ' style="opacity:.55;"'}>
       <td class="${na(c.seq)}">${c.seq ? e(c.seq) : i + 1}</td>
       <td><span class="step-chip ${pIsOn(c) ? 'done tone-indiv' : ''}" style="padding:2px 8px; font-size:11px;" onclick="pToggleStatus(${c.id})" title="${pIsOn(c) ? '수임 중 · 누르면 해임으로' : `해임${c.endDate ? ' (' + e(c.endDate) + ')' : ''} · 누르면 다시 수임으로`}">${pIsOn(c) ? '수임' : '해임'}</span></td>
-      <td class="cl-taxtype ${c.taxType === '기장대행' ? 'kj' : c.taxType === '신고대리' ? 'sd' : ''}${na(c.taxType)}">${V(c.taxType)}</td>
+      <td class="cl-taxtype ${c.taxType === '기장대행' ? 'kj' : c.taxType === '신고대리' ? 'sd' : ''}${na(c.taxType)}"${smTaxCatTitle(c)}>${V(smTaxCat(c.taxType))}</td>
       <td style="color:${ec}; font-weight:800;">${V(c.type)}</td>
       <td class="cl-name-cell" onclick="pEditClient(${c.id})" title="눌러서 수정" style="color:${ec}; font-weight:800;">${V(c.name)}</td>
       <td class="${na(c.biz)}">${V(smFmtShow('biz', c.biz))}</td>
       <td class="${c.type === '개인' ? 'cl-off' : na(c.corpNo)}">${V(smFmtShow('corp', c.corpNo))}</td>
       <td class="${na(c.ceo)}">${V(c.ceo)}</td>
       <td class="${na(c.addr)}">${V(c.addr)}</td>
-      <td class="num ${c.taxType === '신고대리' ? 'cl-off' : na(fee)}">${V(fee)}</td>
+      <td class="num ${c.taxType === '신고대리' ? 'cl-off' : na(fee)}"${smFeeKindTitle(c)}>${V(fee)}</td>
       <td class="${na(c.contractDate)}">${V(c.contractDate)}</td>
       <td class="${na(c.start)}">${V(c.start)}</td>
       <td><div class="steps" style="justify-content:center; flex-wrap:nowrap; gap:3px;">${kinds.map(k => `<span class="step-chip ${tx.includes(k) ? 'done tone-indiv' : ''}" style="padding:2px 7px; font-size:11px;" onclick="pToggleTax(${c.id},'${k}')" title="${tx.includes(k) ? `${P_TAX[k]} 메뉴에 나와요 · 누르면 빼기` : `누르면 ${P_TAX[k]} 메뉴에 넣기`}">${P_TAX[k].slice(0, 2)}</span>`).join('')}</div></td>
@@ -11470,7 +11481,7 @@ function taxjLiveClientRows(){
   const w2 = c => c.taxType === '기장대행' ? 0 : c.taxType === '신고대리' ? 1 : 2;
   const sorted = list.map((c, i)=> ({ c, i })).sort((a, b)=> (w1(a.c) - w1(b.c)) || (w2(a.c) - w2(b.c)) || (a.i - b.i)).map(x=> x.c);
   const fee = v => { const n = String(v == null ? '' : v).replace(/[^0-9]/g, ''); return n ? Number(n).toLocaleString() : ''; };
-  const row = (c, i) => ({ seq: String(i + 1), taxType: c.taxType === '기타' && c.taxTypeEtc ? c.taxTypeEtc : (c.taxType || ''), type: c.entityType === '법인' ? '법인' : '개인',
+  const row = (c, i) => ({ seq: String(i + 1), taxType: c.taxType === '기타' && c.taxTypeEtc ? c.taxTypeEtc : (c.taxType || ''), feeKind: c.feeKind || '', type: c.entityType === '법인' ? '법인' : '개인',
     name: c.name || '', biz: c.bizNo || '', corpNo: c.corpRegNo || '', ceo: c.repName || '', fee: fee(c.fee), contractDate: c.contractDate || '', start: c.start || '', openDate: c.openDate || '',
     terminationDate: c.terminationDate || '', terminationMonth: c.terminationMonth || '', terminationReason: c.terminationReason || '', taxjId: c.id });
   const reg = sorted.filter(c=> isReg(c) && c.status !== '해지').map(row);
