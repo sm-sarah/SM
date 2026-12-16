@@ -2048,6 +2048,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   :is(#tab-clients, #tab-pay, #tab-vat, #tab-close, #tab-corp, #tab-indiv, #tab-pclients, #tab-attend) .table-scroll > table,
   :is(#tab-clients, #tab-pay, #tab-vat, #tab-close, #tab-corp, #tab-indiv, #tab-pclients, #tab-attend) table.cl-table{ width:100%; }   /* [2026.11.24] #tab-pclients 추가 - 개인거래처 표가 왼쪽으로 치우침(요청) */
   table.cl-table th, table.cl-table td{ padding:8px 12px; font-size:13px; white-space:nowrap; }
+  #tab-clients .table-scroll.cl-list-scroll{ max-height:calc(100vh - 230px); min-height:260px; overflow:auto; }   /* [2026.12.16] "스크롤 내릴 때 상단 제목행 고정"(요청) - 표 안에서 스크롤, 제목 줄은 위에 붙어 있음 */
+  #tab-clients .cl-list-scroll thead th{ position:sticky; top:0; z-index:3; background:rgb(250, 240, 245); box-shadow:0 1px 0 var(--border); }
+  #tab-clients .cl-list-scroll table.cl-items thead th.cl-name-th{ z-index:7; }
   /* [2026.11.24] 개인거래처 거래처현황 - 칸이 많아 화면이 좁으면 오른쪽 '관리'(수정·이력·삭제)가 잘려 안 보이던 것: 칸 여백을 줄이고 관리 칸은 오른쪽에 붙여 둠 */
   table.cl-table.p-list th, table.cl-table.p-list td{ padding:8px 8px; }
   table.p-it-ov th, table.p-it-ov td{ padding:7px 6px; }
@@ -8784,7 +8787,7 @@ function renderClients(){
       })()}
       ${clientsView !== 'regular' ? '' : `
       <!-- [2026.11.23] 거래처 추가 입력칸은 개인거래처 › 거래처현황으로 옮김(요청 - "회사 거래처랑 섞여 있는 것 같아서") -->
-      <div class="table-scroll">
+      <div class="table-scroll cl-list-scroll"><!-- [2026.12.16] 스크롤 내려도 제목 줄 고정(요청) -->
       <table class="cl-table${taxCols('clients').length ? ' cl-items' : ''}">
         <thead><tr><th>순번</th><th>수임구분</th><th>사업자구분</th><th class="cl-name-th">상호명</th><th>사업자번호</th><th>법인등록번호</th><th>대표자</th><th>사업장 주소</th><th>수임료</th><th>계약일</th><th>수임시작일</th><th>회사 메모</th>${taxColHeadHtml('clients', 'end')}<th style="text-align:center;">관리</th></tr></thead>
         <tbody>
