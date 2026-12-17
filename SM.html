@@ -3031,9 +3031,8 @@ const NAV_SUBMENUS = {
   // [2026.11.23] 개인거래처 - 회사 works 메뉴(거래처·결산·원천세·부가세·법인세·종소세)와 같은 구성(요청)
   pclients: P_VIEWS.map(([k, l]) => ({ js:`setPView('${k}')`, label:l })),
   clients: [
-    {js:"setClientsView('regular')",    label:'기장거래처'},
+    {js:"setClientsView('regular')",    label:'수임거래처'},   // [2026.12.17] 회사웹(2026.12.14)처럼 기장·기타거래처를 수임거래처 하나로(요청)
     {js:"setClientsView('accounts')",   label:'계정정보'},   // [2026.10.14] 거래처별 계정정보(요청)
-    {js:"setClientsView('other')",      label:'기타거래처'},
     {js:"setClientsView('terminated')", label:'해지거래처'},
   ],
   settings: [
@@ -5254,7 +5253,7 @@ function vatTFocus(docs){
   // [2026.11.02] 회사웹 vatFocusFiling(같은 날 수정)와 같게 - 다음 기수 마감일 3주(21일) 전까지는 지난 기수
   const f = cands.filter(c => new Date(c.due.getFullYear(), c.due.getMonth(), c.due.getDate() - 21) <= t).pop() || cands[0];
   let total = 0, done = 0;
-  if(docs) taxjClientIndex(docs).sorted.filter(payIsReg).forEach(c => {
+  if(docs) taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '부가세')).forEach(c => {
     const st = vatTStatus(vatTEntry(docs, c.id, f.year, f.period), f.period, c.entityType);
     if(st !== 'target' && st !== 'filing') return;
     total++; if((vatTFiling(docs, c.id, f.year, f.period) || {}).status === '신고완료') done++;
@@ -5573,7 +5572,7 @@ function vatTableHtml(docs){
     if(needTb && !(en && en.taxbot)) return;
     list.push({ c, en: en || {}, tb: (en && en.taxbot) || {}, hasTb: !!(en && en.taxbot), st: vatTStatus(en, period, c.entityType) });
   };
-  idx.sorted.filter(payIsReg).forEach(c => push(c, false));   // 기장거래처 전체(순번 순)
+  idx.sorted.filter(c => payIsReg(c, '부가세')).forEach(c => push(c, false));   // 기장거래처 전체(순번 순)
   idx.sorted.forEach(c => push(c, true));                      // + 택스봇 값이 있는 기장 외 거래처
   const q = vatQuery.trim().toLowerCase();
   const qList = q ? list.filter(x => String(x.c.name || '').toLowerCase().includes(q)) : list;
@@ -5708,7 +5707,7 @@ function vatProgList(docs){
     const m = String((tb && tb.office) || '').match(/^(.*?)\s*\(([^)]*)\)\s*$/);
     list.push({ c, tb: tb || {}, hasTb: !!tb, office: m ? m[1] : ((tb && tb.office) || ''), tel: m ? m[2] : '' });
   };
-  idx.sorted.filter(payIsReg).forEach(c => push(c, false));
+  idx.sorted.filter(c => payIsReg(c, '부가세')).forEach(c => push(c, false));
   idx.sorted.forEach(c => push(c, true));
   // [2026.10.14] 중간에 나간(해지) 거래처도 이 기수에 적어 둔 값이 있으면 계속 보이게(요청)
   Object.keys(vatProg[`${year}-${period}`] || {}).forEach(id => { if(idx.byId[id]) push(idx.byId[id], false); });
@@ -6850,7 +6849,7 @@ function closeIsDateish(v){ if(v instanceof Date) return true; const s = String(
 function closeSyncRoster(key, docs){
   const d = closeData[key]; if(!d || !docs || key !== closeLatestKey()) return;
   let changed = false;
-  taxjClientIndex(docs).sorted.filter(payIsReg).forEach(c => { if(!d.roster.includes(c.id)){ d.roster.push(c.id); d.snap[c.id] = closeSnapOf(c); changed = true; } });
+  taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '결산')).forEach(c => { if(!d.roster.includes(c.id)){ d.roster.push(c.id); d.snap[c.id] = closeSnapOf(c); changed = true; } });
   if(changed) scheduleGoogleSave();
 }
 function closeRows(docs){
@@ -6860,7 +6859,7 @@ function closeRows(docs){
     const live = idx.byId[id], snap = d.snap[id] || {};
     const c = live ? Object.assign({}, snap, closeSnapOf(live)) : snap;
     if(live) d.snap[id] = closeSnapOf(live);
-    return { id, c, gone: !live || !payIsReg(live), order: live ? live._order : 1e6 };
+    return { id, c, gone: !live || !payIsReg(live, '결산'), order: live ? live._order : 1e6 };
   }).sort((a, b) => a.order - b.order);
 }
 async function closeNewRound(fromKey){
@@ -6874,7 +6873,7 @@ async function closeNewRound(fromKey){
   // [2026.11.02] "모든 항목을 다음으로 이월 - 항목만/항목+내용 항목마다 선택"(요청) - 앞 회차 항목을 골라 넘김(기본: 이어받기(↻) 항목은 항목+내용, 나머지는 항목만)
   const picks = src.length ? await smCarryPick(`${prev.split('-')[0]}년 결산 → ${y}년 결산 이월`, src, c => c.carry ? 'vals' : 'cols') : {};
   if(!picks) return;
-  const active = taxjClientIndex(docs).sorted.filter(payIsReg), snap = {}, v = {};
+  const active = taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '결산')), snap = {}, v = {};
   active.forEach(c => { snap[c.id] = closeSnapOf(c); });
   const cols = smColsCopy(smColsAt(closeColsBy, `${y}-`));   // 회차 없을 때 미리 만든 항목
   delete closeColsBy[`${y}-`];
@@ -6978,7 +6977,7 @@ async function closeImport(input){
     if(!(await smConfirm(`${year}년 결산에 넣을까요?`, msg, { okText:'넣기', icon:'↑' }))) return;
     smColsAt(closeColsBy, key).push(...newCols);
     const d = closeData[key] = closeData[key] || { date: todayStr(), roster: [], snap: {}, v: {} };
-    taxjClientIndex(docs).sorted.filter(payIsReg).forEach(c => { if(!d.roster.includes(c.id)){ d.roster.push(c.id); d.snap[c.id] = closeSnapOf(c); } });
+    taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '결산')).forEach(c => { if(!d.roster.includes(c.id)){ d.roster.push(c.id); d.snap[c.id] = closeSnapOf(c); } });
     const idx = taxjClientIndex(docs);
     Object.keys(vals).forEach(id => { if(!d.roster.includes(id)) d.roster.push(id); d.snap[id] = idx.byId[id] ? closeSnapOf(idx.byId[id]) : snapX[id]; });
     // [2026.11.04] 예전엔 d.v = vals로 통째로 바꿨음 → 칸마다 closeSetVal로 넣어 기록이 쌓이게(빈 칸은 그대로)
@@ -7329,9 +7328,9 @@ function smSearchIndex(){
   try{ scan('vatc', '부가세 내 항목', vatCustomVals, () => vatCustomCols, vatProgKeyLabel, k => { const m = /^(\d{4})-(\d)기(예정|확정)$/.exec(k); if(m){ vatYear = m[1]; vatHalf = m[2]; vatKind = m[3] === '예정' ? 'pre' : 'final'; } setVatView('overview'); }); }catch(e){}
   try{ scan('pay', '신고현황', payCustomVals, k => payColsBy[payColKey(k)], k => { const [y, m] = k.split('-'); return m ? `${y}년 ${Number(m)}월` : k; }, k => { payMonth = k; setPayView('status'); }); }catch(e){}
   ['corp', 'indiv'].forEach(kind => { try{ scan('tax-' + kind, TAX_COL_KINDS[kind].label, (taxColVals || {})[kind], y => (taxColsBy[kind] || {})[y], y => `${y}년`, y => { TAX_COL_KINDS[kind].setYear(y); switchTab(kind); }); }catch(e){} });
-  try{ scan('tax-clients', '기장거래처', (taxColVals || {}).clients, () => (taxColsBy.clients || {}).all, () => '', () => { clientsView = 'regular'; switchTab('clients'); }); }catch(e){}
+  try{ scan('tax-clients', '수임거래처', (taxColVals || {}).clients, () => (taxColsBy.clients || {}).all, () => '', () => { clientsView = 'regular'; switchTab('clients'); }); }catch(e){}
   // 칸 첨부파일
-  const scrOf = { 'tax-clients':['기장거래처', () => ''], close:['결산', closeKeyLabel], vp:['부가세 진행', vatProgKeyLabel], vatc:['부가세 내 항목', vatProgKeyLabel], pay:['신고현황', null], 'tax-corp':['법인세', null], 'tax-indiv':['종소세', null] };
+  const scrOf = { 'tax-clients':['수임거래처', () => ''], close:['결산', closeKeyLabel], vp:['부가세 진행', vatProgKeyLabel], vatc:['부가세 내 항목', vatProgKeyLabel], pay:['신고현황', null], 'tax-corp':['법인세', null], 'tax-indiv':['종소세', null] };
   Object.entries(cellFiles || {}).forEach(([k, L]) => { const [sc, per, row] = k.split('|'); (L || []).forEach(f => out.push({ scr: sc, scrLab: (scrOf[sc] || [sc])[0], per, perLab: sc === 'close' ? `${per}년` : (scrOf[sc] && scrOf[sc][1] ? scrOf[sc][1](per) : per), cid: row, name: nm(row), col: '첨부', text: f.name || '', file: f })); });
   // 회사웹 메모(읽기만)
   try{
@@ -8037,7 +8036,7 @@ function renderPayLegacy(){
    taxColsBy[kind][연도] = [{ id, label, type, pos }] · taxColVals[kind][연도][거래처id][항목id] = 값. pos = 어느 고정 칸 앞(step·co·note·honest) 또는 end */
 const TAX_COL_KINDS = {
   corp: { label:'법인세', year: () => currentCorpYear, setYear: y => { corpYearAuto = false; currentCorpYear = y; }, years: () => corpYears, render: () => renderCorp() },
-  clients: { label:'기장거래처', year: () => 'all', y: () => String(new Date().getFullYear()), render: () => clRenderKeep() },   // [2026.12.08] 기장거래처 목록 내 항목(요청) - 연도 구분 없이 하나('all'), 줄 = 거래처 id
+  clients: { label:'수임거래처', year: () => 'all', y: () => String(new Date().getFullYear()), render: () => clRenderKeep() },   // [2026.12.08] 기장거래처 목록 내 항목(요청) - 연도 구분 없이 하나('all'), 줄 = 거래처 id
   indiv: { label:'종소세', year: () => currentIndivYear, setYear: y => { indivYearAuto = false; currentIndivYear = y; }, years: () => indivYears, render: () => renderIndiv() },
 };
 function taxCols(kind){ return smColsAt(taxColsBy[kind] = taxColsBy[kind] || {}, TAX_COL_KINDS[kind].year()); }
@@ -8139,7 +8138,7 @@ function smApplyFocusYear(kind){
   if(kind === 'corp' && corpYearAuto){ const fy = smFocusYear('corp'); if(!corpYears.includes(fy)){ corpYears.push(fy); corpYears.sort(); } currentCorpYear = fy; }
   if(kind === 'indiv' && indivYearAuto){ const fy = smFocusYear('indiv'); if(!indivYears.includes(fy)){ indivYears.push(fy); indivYears.sort(); } currentIndivYear = fy; }
 }
-function corpClients(){ return clients.filter(c => c.type === '법인'); }
+function corpClients(){ return clientsFor('법인세').filter(c => c.type === '법인'); }   // [2026.12.17] 용역대행은 신고 메뉴에 표시한 것만
 function toggleCorpStep(id, step){
   ensureTaxRows();
   const s = corpData[currentCorpYear][id].steps;
@@ -8210,7 +8209,7 @@ function renderCorp(){
    종합소득세
    ========================================================= */
 
-function indivClients(){ return clients.filter(c => c.type === '개인'); }
+function indivClients(){ return clientsFor('종소세').filter(c => c.type === '개인'); }   // [2026.12.17] 용역대행은 신고 메뉴에 표시한 것만
 function toggleIndivStep(id, step){
   ensureTaxRows();
   const s = indivData[currentIndivYear][id].steps;
@@ -8402,10 +8401,10 @@ async function importTaxjExcel(input){
     const g = (r, i) => i >= 0 ? String(r[i] == null ? '' : r[i]).trim() : '';
     const body = rows.slice(1).filter(r => g(r, iName));
     const regular = body.filter(r => {
-      if(iGroup >= 0 && g(r, iGroup)) return g(r, iGroup) === '기장';
-      const t = g(r, iTax); return (t === '기장대행' || t === '신고대리') && g(r, iStatus) !== '해지';
+      if(iGroup >= 0 && g(r, iGroup)) return g(r, iGroup) === '기장' || g(r, iGroup) === '기타';   // [2026.12.17] 기타거래처도 수임거래처로(회사웹과 같게)
+      return g(r, iStatus) !== '해지';
     });
-    if(!regular.length) throw new Error('기장거래처를 한 건도 찾지 못했어요.');
+    if(!regular.length) throw new Error('수임거래처를 한 건도 찾지 못했어요.');
     const incomingList = regular.map((r, idx) => {
       const feeRaw = g(r, iFee).replace(/[^0-9]/g, '');
       return {
@@ -8424,7 +8423,7 @@ async function importTaxjExcel(input){
     };
     const groupOf = r => g(r, iGroup) || (g(r, iStatus) === '해지' ? '해지' : (['기장대행','신고대리'].includes(g(r, iTax)) ? '기장' : '기타'));
     await taxjApplyClients(incomingList,
-      allRows.filter(r => g(r, iName) && groupOf(r) === '기타').map(plain),
+      [],   // [2026.12.17] 기타거래처는 수임거래처(위 목록)에 들어감
       allRows.filter(r => g(r, iName) && groupOf(r) === '해지').map(plain),
       `"${sheetName}" 시트에서 읽었어요.`, 'Tax.J 엑셀에서 가져옴');
   }catch(e){
@@ -8439,7 +8438,7 @@ async function taxjApplyClients(incomingList, otherList, termList, fromDesc, add
     const digits = v => String(v || '').replace(/\D/g, '');
     const byBiz = {}, byName = {};
     clients.forEach(c => { if(digits(c.biz)) byBiz[digits(c.biz)] = c; byName[c.name] = c; });
-    const LABEL = { seq:'순번', taxType:'수임구분', type:'사업자구분', name:'상호명', biz:'사업자번호', corpNo:'법인등록번호', ceo:'대표자', fee:'수임료', feeKind:'수임료 구분', contractDate:'계약일', start:'수임시작일', openDate:'개업일' };
+    const LABEL = { seq:'순번', taxType:'수임구분', type:'사업자구분', name:'상호명', biz:'사업자번호', corpNo:'법인등록번호', ceo:'대표자', fee:'수임료', feeKind:'수임료 구분', taxTypeEtc:'수임내용', filingMenus:'신고 메뉴에 표시', contractDate:'계약일', start:'수임시작일', openDate:'개업일' };
     const nowIso = new Date().toISOString(), used = new Set();
     // 요청 배경(2026.10.08): 가져올 때 '업데이트된 내용만'(직접 고친 칸 유지, 기본) / '원데이터'(직접 고친 칸 모두 지우고 Tax.J 값으로)를 고를 수 있게 함.
     // 원데이터는 위험해서 확인창의 '고급 기능'을 펼쳐야 고를 수 있고, 고르면 한 번 더 확인받음.
@@ -8462,12 +8461,12 @@ async function taxjApplyClients(incomingList, otherList, termList, fromDesc, add
       return base;
     }); };
     buildMerged();
-    const dropped = clients.filter(c => !used.has(c) && c.source);          // Tax.J 기장거래처에 없는 예전 가져온 거래처
+    const dropped = clients.filter(c => !used.has(c) && c.source);          // Tax.J 수임거래처에 없는 예전 가져온 거래처
     const keepManual = clients.filter(c => !used.has(c) && !c.source && !(typeof c.id === 'number' && c.id <= 8 && /^(110-81|220-11)-\d{5}$/.test(c.biz || '')));
     const hEsc = v => String(v == null ? '' : v).replace(/&/g,'&amp;').replace(/</g,'&lt;');
     window._taxjRawMode = false;
-    const ok = await smDialog({ title:`기장거래처 ${incomingList.length}건으로 맞출까요?`, icon:'↓', okText:'가져오기', html: `
-      <div>${hEsc(fromDesc)}${dropped.length ? `<br>Tax.J 기장거래처에 없는 ${dropped.length}건은 목록에서 빠져요.` : ''}<br>여기서 직접 수정한 칸은 그대로 남아요.</div>
+    const ok = await smDialog({ title:`수임거래처 ${incomingList.length}건으로 맞출까요?`, icon:'↓', okText:'가져오기', html: `
+      <div>${hEsc(fromDesc)}${dropped.length ? `<br>Tax.J 수임거래처에 없는 ${dropped.length}건은 목록에서 빠져요.` : ''}<br>여기서 직접 수정한 칸은 그대로 남아요.</div>
       <details style="margin-top:12px; text-align:left;">
         <summary style="cursor:pointer; font-weight:700;">고급 기능</summary>
         <label style="display:flex; gap:6px; align-items:flex-start; margin-top:8px;"><input type="radio" name="taxjMode" checked onchange="window._taxjRawMode=false"><span><b>업데이트된 내용만 가져오기</b> (기본, 직접 고친 칸 유지)</span></label>
@@ -8487,7 +8486,7 @@ async function taxjApplyClients(incomingList, otherList, termList, fromDesc, add
     const d = new Date();
     settings.taxjImportedAt = `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     renderAll();
-    smAlert('Tax.J 거래처를 가져왔어요', `기장 ${merged.length}건 · 기타 ${clientsOther.length}건 · 해지 ${clientsTerminated.length}건\nTax.J와 같은 순서(법인 → 개인, 기장대행 → 신고대리)예요.`, { icon:'✓' });
+    smAlert('Tax.J 거래처를 가져왔어요', `수임 ${merged.length}건 · 해지 ${clientsTerminated.length}건\nTax.J와 같은 순서(법인 → 개인, 기장대행 → 신고대리 → 용역대행)예요.`, { icon:'✓' });
   }
 }
 
@@ -8581,7 +8580,7 @@ async function deleteClient(id){
   renderAll();
 }
 
-let clientsView = 'regular';
+let clientsView = 'regular';   // [2026.12.17] 'other'(기타거래처)는 없앰 - 수임거래처로
 function setClientsView(v){
   clientsView = v;
   if(activeTab !== 'clients') switchTab('clients'); else renderClients();
@@ -8792,7 +8791,7 @@ function renderClients(){
           const key = c => String(c.biz || '').replace(/[^0-9]/g, '') || taxjNormName(c.name);
           const mine = new Set(clients.filter(c => c.source).map(key)), theirs = new Set(live.reg.map(key));
           const add = live.reg.filter(c => !mine.has(key(c))), gone = clients.filter(c => c.source && !theirs.has(key(c)));
-          return add.length || gone.length ? `<div class="sm-sync-warn">회사웹 기장거래처와 다른 곳이 있어요${add.length ? ` · 새로 생김 ${add.length}곳(${add.slice(0, 3).map(c => taxjEsc(c.name)).join(', ')}${add.length > 3 ? ' 등' : ''})` : ''}${gone.length ? ` · 회사웹에 없음 ${gone.length}곳(${gone.slice(0, 3).map(c => taxjEsc(c.name)).join(', ')}${gone.length > 3 ? ' 등' : ''})` : ''} <button class="btn ghost xs" onclick="importTaxjLiveClients()">회사웹과 맞추기</button></div>` : '';
+          return add.length || gone.length ? `<div class="sm-sync-warn">회사웹 수임거래처와 다른 곳이 있어요${add.length ? ` · 새로 생김 ${add.length}곳(${add.slice(0, 3).map(c => taxjEsc(c.name)).join(', ')}${add.length > 3 ? ' 등' : ''})` : ''}${gone.length ? ` · 회사웹에 없음 ${gone.length}곳(${gone.slice(0, 3).map(c => taxjEsc(c.name)).join(', ')}${gone.length > 3 ? ' 등' : ''})` : ''} <button class="btn ghost xs" onclick="importTaxjLiveClients()">회사웹과 맞추기</button></div>` : '';
         }
         return renderReadonlyClientTable(clientsView === 'other' ? (live ? live.other : clientsOther) : (live ? live.term : clientsTerminated), clientsView === 'terminated');
       })()}
@@ -11481,11 +11480,12 @@ function taxjLiveClientRows(){
   const w2 = c => c.taxType === '기장대행' ? 0 : c.taxType === '신고대리' ? 1 : 2;
   const sorted = list.map((c, i)=> ({ c, i })).sort((a, b)=> (w1(a.c) - w1(b.c)) || (w2(a.c) - w2(b.c)) || (a.i - b.i)).map(x=> x.c);
   const fee = v => { const n = String(v == null ? '' : v).replace(/[^0-9]/g, ''); return n ? Number(n).toLocaleString() : ''; };
-  const row = (c, i) => ({ seq: String(i + 1), taxType: c.taxType === '기타' && c.taxTypeEtc ? c.taxTypeEtc : (c.taxType || ''), feeKind: c.feeKind || '', type: c.entityType === '법인' ? '법인' : '개인',
+  const row = (c, i) => ({ seq: String(i + 1), taxType: c.taxType || '', taxTypeEtc: c.taxTypeEtc || '', feeKind: c.feeKind || '', filingMenus: Array.isArray(c.filingMenus) ? c.filingMenus.join(',') : '', type: c.entityType === '법인' ? '법인' : '개인',
     name: c.name || '', biz: c.bizNo || '', corpNo: c.corpRegNo || '', ceo: c.repName || '', fee: fee(c.fee), contractDate: c.contractDate || '', start: c.start || '', openDate: c.openDate || '',
     terminationDate: c.terminationDate || '', terminationMonth: c.terminationMonth || '', terminationReason: c.terminationReason || '', taxjId: c.id });
-  const reg = sorted.filter(c=> isReg(c) && c.status !== '해지').map(row);
-  const other = sorted.filter(c=> !isReg(c) && c.status !== '해지').map(row);
+  // [2026.12.17] 회사웹처럼 해지 아닌 거래처 전부 = 수임거래처(기타거래처 없음). 순번도 회사웹 수임거래처 표와 같게
+  const reg = sorted.filter(c=> c.status !== '해지').map(row);
+  const other = [];
   const term = sorted.filter(c=> c.status === '해지').map(row);
   return { reg, other, term };
 }
@@ -11493,7 +11493,7 @@ async function importTaxjLiveClients(){
   try{
     await loadTaxjLive(['clients']);
     const { reg, other, term } = taxjLiveClientRows();
-    if(!reg.length) throw new Error('Tax.J 기장거래처를 한 건도 받지 못했어요.');
+    if(!reg.length) throw new Error('Tax.J 수임거래처를 한 건도 받지 못했어요.');
     const strip = r => { const o = { ...r }; delete o.terminationDate; delete o.terminationMonth; delete o.terminationReason; delete o.taxjId; return o; };
     await taxjApplyClients(reg.map(strip), other, term, 'Tax.J 회사 데이터에서 바로 받았어요.', 'Tax.J에서 불러옴');
   }catch(e){
@@ -11520,7 +11520,7 @@ function taxjPayPanelHtml(){
   if(!d || !d.itFilingStatus) return head;
   const period = payMonthPeriod(currentPayMonth);
   const st = (d.itFilingStatus || {})[period] || {}, tg = d.filingTargets || {};
-  const list = taxjLiveClientRows().reg;
+  const list = taxjLiveClientRows().reg.filter(r => smTaxCat(r.taxType) !== '용역대행' || smInFilingMenu(r, '원천세'));   // [2026.12.17] 용역대행은 원천세 메뉴에 표시한 것만
   const rows = [];
   list.forEach(r => {
     const t = (tg[r.taxjId] || {})[period], e = st[r.taxjId] || {};
@@ -12152,7 +12152,7 @@ function submitRows(){
   const ms = submitPeriodMonthsS(), from = `${ms[0]}-01`, to = `${ms[ms.length - 1]}-31`;
   const served = c => { if(c.start && c.start > to) return false; const end = c.terminationMonth ? `${c.terminationMonth}-31` : (c.terminationDate || ''); return !!end && end >= from; };
   const hasRec = cid => Object.keys(fsAll).some(pk => (pk === period || pk.startsWith(period + '-')) && fsAll[pk] && fsAll[pk][cid]);
-  const list = taxjClientIndex(docs).sorted.filter(c => ['기장대행','신고대리'].includes(c.taxType) && (c.status !== '해지' || served(c) || hasRec(String(c.id))))
+  const list = taxjClientIndex(docs).sorted.filter(c => (['기장대행','신고대리'].includes(c.taxType) || smInFilingMenu(c, '지급명세서')) && (c.status !== '해지' || served(c) || hasRec(String(c.id))))
     .filter(c => periods.some(pp => (cycleOk(String(c.id), pp) || (submitMode === '연간' && realContent(pdRead(pp)[String(c.id)]))) && inPeriod(String(c.id), pp)));
   const today = todayStr(), dleft = d => Math.round((new Date(d + 'T00:00:00') - new Date(today + 'T00:00:00')) / 86400000);
   const rows = [];
@@ -12197,7 +12197,7 @@ function submitRows(){
   let prevCnt = 0;
   if(monthly && !dueView){
     const pp = submitAddMonth(period, -1), ppd = pdRead(pp);
-    taxjClientIndex(docs).sorted.filter(payIsReg).forEach(c => {
+    taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '지급명세서')).forEach(c => {
       const cid = String(c.id);
       if(!inPeriod(cid, pp)) return;
       const t = payTarget(docs, cid, pp) || {}, dual = (t.sameMonthPay && t.nextMonthPay) || !!ppd[cid + '@nextMonth'];
@@ -12877,7 +12877,12 @@ function setPayView(v){ payView = v; if(activeTab !== 'pay') switchTab('pay'); e
 function payViewTabsHtml(){ return ''; }   // [2026.10.14] 왼쪽 하위메뉴와 같은 가로 메뉴는 없앰(요청) - 이동은 왼쪽 메뉴 원천세 › 총괄·신고현황·일용직·제출
 const PAY_NA = '<span style="color:#d4c6cd;">-</span>';
 const ICON_COL_GEAR = '<span class="sm-col-gear" aria-hidden="true"><svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg></span>';   // [2026.11.05] 내 항목 머리글 ✎ 대신(요청) - 원천세 신고현황·부가세·법인세·종소세
-function payIsReg(c){ return ['기장대행','신고대리'].includes(c.taxType) && c.status !== '해지'; }
+// [2026.12.17] "개인웹도 회사웹과 구성 일치, 기타거래처가 결산 등에 안 나옴"(요청) - 회사웹 bookkeepingClientList(tax)와 같게:
+//   기장대행·신고대리 + 회사웹 거래처 수정의 '신고 메뉴에 표시'에서 그 세목(tax)을 체크한 용역대행(해지 아님)
+function payIsReg(c, tax){ return c.status !== '해지' && (['기장대행','신고대리'].includes(c.taxType) || smInFilingMenu(c, tax)); }
+function smInFilingMenu(c, tax){ if(typeof tax !== 'string' || !tax) return false; const fm = Array.isArray(c.filingMenus) ? c.filingMenus : String(c.filingMenus || '').split(',').map(x => x.trim()).filter(Boolean); return fm.includes(tax); }
+// 이 앱 수임거래처(clients) 중 그 세목 신고 메뉴에 나올 거래처 - 용역대행은 '신고 메뉴에 표시'에 그 세목이 있을 때만
+function clientsFor(tax){ return clients.filter(c => smTaxCat(c.taxType) !== '용역대행' || smInFilingMenu(c, tax)); }
 // Tax.J filingCycleRecordsOf / filingCycleRecordAt / filingCycleRecApplicable와 같은 기준
 function payCycleRecs(docs, cid){ return ((docs.s__filingCycles || {})[cid] || []).filter(r => r && r.effectiveFrom).slice().sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom)); }
 function payCycleAt(docs, cid, period){ const recs = payCycleRecs(docs, cid); let cur = null; for(const r of recs){ if(r.effectiveFrom <= period) cur = r; else break; } return cur || recs[0] || null; }
@@ -12936,7 +12941,7 @@ function payItMemoShow(cid, lane){
 function payOverviewHtml(docs){
   const idx = taxjClientIndex(docs), ov = docs.s__itOverview || {}, year = String(new Date().getFullYear());
   const q = payQuery.trim().toLowerCase();
-  const list = idx.sorted.filter(payIsReg).filter(c => !q || String(c.name || '').toLowerCase().includes(q));
+  const list = idx.sorted.filter(c => payIsReg(c, '원천세')).filter(c => !q || String(c.name || '').toLowerCase().includes(q));
   const rows = list.map((c, i) => {
     const e = ov[c.id] || {}, recs = payCycleRecs(docs, c.id), last = recs.length ? recs[recs.length - 1] : null, app = last ? payRecApp(last) : null;
     const base = !last ? '미등록' : app ? (last.cycle || '매월') : '미대상';
@@ -13009,7 +13014,7 @@ function payFocusMonth(docs){
   d.setMonth(d.getMonth() - 1);
   const prev = `${d.getFullYear()}-${pad2(d.getMonth() + 1)}`;
   try{
-    const list = taxjClientIndex(docs).sorted.filter(payIsReg);
+    const list = taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '원천세'));
     if(!list.length) return prev;
     if(payPendingCount(docs, prev) > 0) return prev;
   }catch(e){}
@@ -13025,7 +13030,7 @@ function payPendingCount(docs, p){
   const appAt = (cid, per) => { const recs = payCycleRecs(docs, cid); return !recs.length || (per >= recs[0].effectiveFrom && payRecApp(payCycleAt(docs, cid, per))); };
   const filed = (per, cid, k) => { const v = ((st[per] || {})[cid] || {})[k] || {}; return !!(v.national && v.local); };
   let n = 0;
-  taxjClientIndex(docs).sorted.filter(payIsReg).forEach(c => {
+  taxjClientIndex(docs).sorted.filter(c => payIsReg(c, '원천세')).forEach(c => {
     const t = payTarget(docs, c.id, p);
     if(on(t) && t.sameMonthPay && appAt(c.id, p) && !isHalfOff(c.id, p) && !filed(p, c.id, 'sameMonth')) n++;
     const tp = payTarget(docs, c.id, pv);
@@ -13369,7 +13374,7 @@ function payStatusHtml(docs){
   const rows = [], halfRows = [];   // [2026.11.10] halfRows = 이 달 신고 없는 반기 거래처(표 아래 따로)
   payRowsShown = [];
   let n = 0, nHalf = 0, cntPayroll = 0, cntClose = 0, cntFiled = 0, total = 0;
-  idx.sorted.filter(payIsReg).filter(c => !q || String(c.name || '').toLowerCase().includes(q)).forEach(c => {
+  idx.sorted.filter(c => payIsReg(c, '원천세')).filter(c => !q || String(c.name || '').toLowerCase().includes(q)).forEach(c => {
    const laneInfo = per => {
     const [yy, mm] = per.split('-').map(Number), p = per, halfOff = cid => halfOffAt(cid, per);
     const recs = payCycleRecs(docs, c.id), e = ((docs.s__itFilingStatus || {})[per] || {})[c.id] || {};
@@ -13483,7 +13488,7 @@ function payFilingGridHtml(docs){
   };
   const rvOf = (c, lane, m) => { const L = (lane ? [lane] : ['sameMonth','nextMonth']).map(k => payRvState(docs, c.id, k, Y, m)); return L.includes('bad') ? 'bad' : L.includes('ok') ? 'ok' : ''; };
   let n = 0;
-  const rows = idx.sorted.filter(payIsReg).map(c => {
+  const rows = idx.sorted.filter(c => payIsReg(c, '원천세')).map(c => {
     const recs = payCycleRecs(docs, c.id);
     if(!months.some(pp => cellOf(c, recs, pp, ''))) return '';
     const lanes = paySplitYear(docs, c.id, y) ? ['sameMonth','nextMonth'] : [''];
@@ -13537,7 +13542,7 @@ function payPayrollHtml(docs, filing){   // filing = 신고현황 '연간대상'
     return { lanes, done: lanes.every(k => (e[k] || {}).payroll), dates: lanes.map(k => (e[k] || {}).payroll).filter(Boolean) };
   };
   let n = 0;
-  const rows = idx.sorted.filter(payIsReg).map(c => {
+  const rows = idx.sorted.filter(c => payIsReg(c, '원천세')).map(c => {
     const recs = payCycleRecs(docs, c.id);
     if(!months.some(pp => cellOf(c, recs, pp, ''))) return '';
     const rec = payCycleAt(docs, c.id, months.includes(payMonth) ? payMonth : months[11]);
