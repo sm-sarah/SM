@@ -1526,6 +1526,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .calc-f input[type=month]{ color-scheme:dark; text-align:right; }
   /* [2026.11.25] 급여 일할계산 - 추가 항목 줄 */
   .calc-pr-x{ margin-top:8px; gap:6px; } .calc-pr-n{ flex:1; min-width:0; background:transparent; border:none; color:#fff; font:inherit; font-size:13px; font-weight:700; outline:none; } .calc-pr-a{ width:120px; flex:none; text-align:right; }
+  /* [2026.12.18] "추가 항목도 기본급처럼 명칭과 금액 스타일 맞춰"(요청) - 이름은 왼쪽 분홍 굵은 글씨(기본급 이름과 같게), 금액은 기본급과 같은 큰 글씨로 오른쪽 */
+  .calc-f input.calc-pr-n{ flex:0 1 8em; width:8em; padding:0; text-align:left; font-size:13px; font-weight:800; color:#f7a8c6; } .calc-f input.calc-pr-n::placeholder{ color:#9f8a95; font-weight:600; }
+  .calc-f input.calc-pr-a{ flex:1; width:auto; min-width:0; }
   .calc-pr-p{ display:inline-flex; align-items:center; gap:3px; font-size:11.5px; color:#d9c6cf; white-space:nowrap; cursor:pointer; } .calc-pr-p input{ width:auto; margin:0; }
   .calc-pr-del{ border:none; background:transparent; color:#9f8a95; cursor:pointer; font-size:13px; padding:0 2px; } .calc-pr-del:hover{ color:#f7a8c6; }
   .calc-f + .calc-f{ margin-top:8px; }
@@ -14860,9 +14863,10 @@ CALC_RENDER.days = el => {
 //   귀속월의 근무기간 = 그 달 1일~말일 중 입사일~퇴사일과 겹치는 날(입사일·퇴사일 모두 근무일로 셈)
 //   월 기준 = 월액 × 근무 달력일 ÷ 그 달 일수(28~31일) · 근무일수 기준 = 월액 × 근무 평일 ÷ 그 달 평일 수(월~금)
 //   공휴일은 자동으로 빼지 않음 → 근무일수 기준에서 '그 달 근무일·실제 근무일'을 고쳐 넣을 수 있게(비우면 자동 평일 수)
-//   항목마다 '일할' 체크(끄면 전액) · 끝수 = 원 미만 버림(기본) 또는 10원 미만 버림
-const CALC_PR_DEF = () => ({ m:'', js:'', le:'', base:'', xs:[], mode:'cal', ru:'1', wd:'', ww:'' });
-let calcPr = (() => { try{ return Object.assign(CALC_PR_DEF(), JSON.parse(localStorage.getItem('sm_calc_pr') || 'null') || {}); }catch(e){ return CALC_PR_DEF(); } })();
+//   항목마다 '일할' 체크(끄면 전액) · 끝수 = 원 미만 올림(기본, 2026.12.18) · 원 미만 버림 · 10원 미만 버림
+// [2026.12.18] "급여는 원 미만에서 올리는 게 맞지 않아?"(요청) - 끝수 '원 미만 올림'(ru 'u1')을 추가하고 기본으로. 버림 두 가지는 그대로 고를 수 있음
+const CALC_PR_DEF = () => ({ m:'', js:'', le:'', base:'', xs:[], mode:'cal', ru:'u1', wd:'', ww:'' });
+let calcPr = (() => { try{ const o = Object.assign(CALC_PR_DEF(), JSON.parse(localStorage.getItem('sm_calc_pr') || 'null') || {}); if(!o.ruV2){ o.ruV2 = 1; if(o.ru === '1') o.ru = 'u1'; } return o; }catch(e){ return CALC_PR_DEF(); } })();
 function calcPrMonth(v){ if(/^\d{4}-\d{2}$/.test(v.m || '')) return v.m; const s = v.le || v.js; return s ? s.slice(0, 7) : todayStr().slice(0, 7); }
 // [2026.11.25] 공휴일 표(요청 "공휴일은 자동으로 빼줘야지. 임시공휴일 같은 거 있을 수 있으니까 매월 1일에 확인해서")
 //   관공서의 공휴일에 관한 규정 + 대체공휴일 + 임시공휴일 + 선거일 + 근로자의 날(노동절). 주말에 겹친 날도 적어 둠(평일만 빼므로 영향 없음)
@@ -14895,8 +14899,8 @@ function calcPrRun(v){
   const W1 = calcPrWeekdays(ms, me), W2 = calcPrWeekdays(s, e), wdAuto = W1.n, wwAuto = W2.n;
   const num = t => { const n = Number(String(t || '').replace(/[^\d]/g, '')); return n > 0 ? n : null; };
   const basis = v.mode === 'wd' ? (num(v.wd) || wdAuto) : dim, work = v.mode === 'wd' ? (num(v.ww) != null ? num(v.ww) : wwAuto) : Math.round((e - s) / 864e5) + 1;
-  const full = s === ms && e === me, ru = v.ru === '10' ? 10 : 1;
-  const rows = items.map(x => ({ ...x, pay: !x.p || full ? x.a : Math.floor(x.a * work / basis / ru) * ru }));
+  const full = s === ms && e === me, ru = v.ru === '10' ? 10 : 1, up = (v.ru || 'u1') === 'u1';
+  const rows = items.map(x => ({ ...x, pay: !x.p || full ? x.a : up ? Math.ceil(Math.round(x.a * work / basis * 1e6) / 1e6) : Math.floor(x.a * work / basis / ru) * ru }));   // 올림은 나눗셈 오차(…0000001)로 1원 더 붙지 않게 소수 6자리에서 정리
   return { ym, y, m, dim, s: calcYmdStr(s), e: calcYmdStr(e), wdAuto, wwAuto, hol: W1.hol, holMiss: W1.miss, basis, work, full, rows, total: rows.reduce((t, x) => t + x.pay, 0), month: rows.reduce((t, x) => t + x.a, 0) };
 }
 CALC_SUMMARY.prorate = v => { const r = calcPrRun(v); return r && r.rows ? `${r.y}년 ${r.m}월 · ${r.work}/${r.basis}일 → ${calcWon(r.total)}원 (월 ${calcWon(r.month)})` : '-'; };
@@ -14911,13 +14915,13 @@ CALC_RENDER.prorate = el => {
       <label class="calc-f"><span>입사일 <i>(그 달 입사면)</i></span><input class="calc-mid" type="date" data-d="js" value="${escapeAttr(v.js || '')}"></label>
       <label class="calc-f"><span>퇴사일 <i>(그 달 퇴사면)</i></span><input class="calc-mid" type="date" data-d="le" value="${escapeAttr(v.le || '')}"></label>
       <label class="calc-f" style="margin-top:12px;"><span>기본급 <i>(월액)</i></span><input class="calc-big" data-f="base" inputmode="numeric" placeholder="0" value="${escapeAttr(v.base || '')}"><em>원</em></label>
-      ${xs.map((x, i) => `<div class="calc-f calc-pr-x"><input class="calc-pr-n" data-xi="${i}" data-xk="n" placeholder="항목 이름 (예: 식대)" value="${escapeAttr(x.n || '')}"><input class="calc-mid calc-pr-a" data-xi="${i}" data-xk="a" data-fmt="money" inputmode="numeric" placeholder="월액" value="${escapeAttr(x.a || '')}"><em>원</em>
+      ${xs.map((x, i) => `<div class="calc-f calc-pr-x"><input class="calc-pr-n" data-xi="${i}" data-xk="n" placeholder="항목 이름 (예: 식대)" title="항목 이름" value="${escapeAttr(x.n || '')}"><input class="calc-big calc-pr-a" data-xi="${i}" data-xk="a" data-fmt="money" inputmode="numeric" placeholder="월액" value="${escapeAttr(x.a || '')}"><em>원</em>
           <label class="calc-pr-p" title="끄면 일할 없이 전액"><input type="checkbox" data-xi="${i}" data-xk="p" ${x.p !== '0' ? 'checked' : ''}>일할</label><button type="button" class="calc-pr-del" data-xdel="${i}" title="항목 지우기">✕</button></div>`).join('')}
       <div style="text-align:center; margin:8px 0 4px;"><button type="button" class="calc-btn ghost" data-xadd>+ 추가 항목</button></div>
       ${v.mode === 'wd' ? `<div class="calc-pen-g"><div class="calc-pen-t">근무일수 <i style="font-weight:600; color:#9f8a95;">(비우면 월~금에서 공휴일 빼고 자동 · 다르면 고쳐 넣어요)</i></div>
         <label class="calc-f"><span>그 달 근무일</span><input class="calc-mid" data-wd="wd" inputmode="numeric" value="${escapeAttr(v.wd || '')}"><em>일</em></label>
         <label class="calc-f"><span>실제 근무일</span><input class="calc-mid" data-wd="ww" inputmode="numeric" value="${escapeAttr(v.ww || '')}"><em>일</em></label></div>` : ''}
-      <div style="height:10px;"></div>${seg('ru', [['1', '원 미만 버림'], ['10', '10원 미만 버림']])}
+      <div style="height:10px;"></div>${seg('ru', [['u1', '원 미만 올림'], ['1', '원 미만 버림'], ['10', '10원 미만 버림']])}
       <div class="calc-r rest"><span>근무 / 기준 일수</span><b data-o="days" style="cursor:default;"></b></div>
       <div data-prrows></div>
       <div class="calc-r rest k" style="margin-top:8px;"><span>일할 합계</span><b data-o="t" title="누르면 복사"></b></div>
@@ -14936,7 +14940,7 @@ CALC_RENDER.prorate = el => {
       `근무기간 ${r.s.replace(/-/g, '.')} ~ ${r.e.replace(/-/g, '.')}${r.full ? ' (한 달 전체 - 일할 없음)' : ''}`,
       calcPr.mode === 'wd' ? `월액 × 실제 근무일 ${r.work}일 ÷ 그 달 근무일 ${r.basis}일 (월~금, 공휴일 제외${calcPr.wd || calcPr.ww ? ', 고쳐 넣은 값' : ''})` : `월액 × 근무일 ${r.work}일 ÷ ${r.m}월 일수 ${r.dim}일 (입사일·퇴사일 포함)`,
       calcPr.mode === 'wd' ? (r.holMiss.length ? `<b style="color:#f7a8c6;">${r.holMiss.join('·')}년 공휴일 표가 아직 없어서 공휴일을 빼지 못했어요 - 근무일을 고쳐 넣어 주세요</b>` : r.hol.length ? `뺀 공휴일: ${r.hol.map(h => `${+h[0].slice(5, 7)}/${+h[0].slice(8)} ${taxjEsc(h[1])}`).join(', ')}` : '이 달 평일 공휴일 없음') : '',
-      `${calcPr.ru === '10' ? '10원' : '원'} 미만 버림`].filter(Boolean).join('<br>') : '';
+      (calcPr.ru || 'u1') === 'u1' ? '원 미만 올림' : `${calcPr.ru === '10' ? '10원' : '원'} 미만 버림`].filter(Boolean).join('<br>') : '';
   };
   el.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { calcPr[b.dataset.seg] = b.dataset.v; save(); renderCalc(true); });
   el.querySelectorAll('[data-d]').forEach(i => i.addEventListener('change', () => { calcPr[i.dataset.d] = i.value; if(i.dataset.d !== 'm' && i.value) calcPr.m = i.value.slice(0, 7); save(); if(i.dataset.d !== 'm') renderCalc(true); else out(); }));
