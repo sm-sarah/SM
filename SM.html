@@ -1922,7 +1922,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .vat-prog .vp-frz-last{ box-shadow:1px 0 0 var(--border); }
   .vat-prog thead th.vp-frz-last{ box-shadow:1px 0 0 var(--border), 0 1px 0 var(--border); }
   /* [2026.10.19] 부가세 진행 자동 저장 표시 */
-  .wl-sched{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:0 0 10px; border:1px dashed var(--border); border-radius:10px; background:#fffafc; }
+  .wl-sched{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:6px 6px 12px; border:1px dashed var(--border); border-radius:10px; background:#fffafc; }
   .wl-sched-h{ flex:none; font-size:12px; font-weight:800; color:var(--muted); padding-top:3px; }
   .wl-sched-b{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; } .wl-sched-b .cal-tasks{ display:flex; flex-wrap:wrap; gap:4px; } .wl-sched-b .cal-task{ width:auto; }
   .vp-save{ font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap; }
@@ -4735,7 +4735,10 @@ async function wlEvDlg(ev){
   box.style.cssText = 'text-align:left; font-size:13px; margin-top:10px; display:flex; flex-direction:column; gap:8px;';
   const ck = (k, l, on) => `<label style="display:flex; align-items:center; gap:8px; cursor:pointer;"><input type="checkbox" data-ev="${k}" ${on ? 'checked' : ''} style="width:auto; margin:0;"><span>${l}</span></label>`;
   const lead0 = ev && ev.lead != null ? ev.lead : 7;
-  box.innerHTML = `<b style="font-size:12px;">${ev ? '알림' : '같이 반영할 곳 (여러 개 골라도 돼요)'}</b>${ck('today', '<b>Today</b> - 그날 할 일 + 알림', ev ? ev.alert : true)}<div data-lead style="padding-left:26px; align-items:center; gap:6px;">알림 시작 <input type="number" min="0" max="120" value="${lead0}" style="width:64px; text-align:center;"> 일 전부터 (0 = 당일만)</div>${ev ? '' : ck('chk', '<b>체크리스트</b> - 그 달 목록') + ck('hist', '<b>History</b> - 그날 기록')}`;
+  // [2026.12.18] "등록할 땐 반영할 곳이 3개인데 수정 누르면 1개만 나옴"(요청) - 수정에서도 Today·체크리스트·History 셋 다, 지금 반영된 곳에 체크
+  const chkOf = x => { if(!x) return null; const m = `${Number(x.date.slice(5, 7))}월`, L = worklistChecklist[m] || [], nm = `${x.text} (${Number(x.date.slice(5, 7))}/${Number(x.date.slice(8))})`; const i = L.findIndex(it => (x.k && it.ev === x.k) || it.text === nm); return i < 0 ? null : { m, i, it: L[i] }; };
+  const hist0 = ev ? (ev.hist != null ? !!ev.hist : !ev.alert && !!ev.k && tasks.some(t => t.ev === ev.k)) : false;
+  box.innerHTML = `<b style="font-size:12px;">같이 반영할 곳 (여러 개 골라도 돼요)</b>${ck('today', '<b>Today</b> - 그날 할 일 + 알림', ev ? ev.alert : true)}<div data-lead style="padding-left:26px; align-items:center; gap:6px;">알림 시작 <input type="number" min="0" max="120" value="${lead0}" style="width:64px; text-align:center;"> 일 전부터 (0 = 당일만)</div>${ck('chk', '<b>체크리스트</b> - 그 달 목록', !!chkOf(ev)) + ck('hist', '<b>History</b> - 그날 기록', hist0)}`;
   w.querySelector('.sm-modal-fields').appendChild(box);
   const c = k => { const x = box.querySelector(`[data-ev="${k}"]`); return !!(x && x.checked); }, ld = box.querySelector('[data-lead]'), sync = () => { ld.style.display = c('today') ? 'flex' : 'none'; };
   box.addEventListener('change', sync); sync();
@@ -4748,17 +4751,28 @@ async function wlEvDlg(ev){
     const x = events.find(z => z.id === ev.id); if(!x) return;
     const ch = []; if(date !== x.date) ch.push({ label:'날짜', from:x.date, to:date }); if(text !== x.text) ch.push({ label:'내용', from:x.text, to:text }); if(memo !== (x.memo || '')) ch.push({ label:'메모', from:x.memo || '', to:memo });
     if(today !== !!x.alert || (today && lead !== x.lead)) ch.push({ label:'알림', from: x.alert ? `${x.lead || 0}일 전` : '없음', to: today ? `${lead}일 전` : '없음' });
+    const ci = chkOf(x);
+    if(chk !== !!ci) ch.push({ label:'체크리스트', from: ci ? '반영' : '없음', to: chk ? '반영' : '없음' });
+    if(hist !== hist0) ch.push({ label:'History', from: hist0 ? '반영' : '없음', to: hist ? '반영' : '없음' });
     if(!ch.length) return;
     wlEvTasks(x).forEach(t => { if(t.date === x.date) t.date = date; if(t.text === x.text) t.text = text; if((t.note || '') === (x.memo || '')){ if(memo) t.note = memo; else delete t.note; } });   // 같이 넣은 할 일도(따로 고치거나 미룬 건 그대로)
     Object.assign(x, { date, text }); if(memo) x.memo = memo; else delete x.memo;
     if(!x.k) x.k = wlEvKey();
     if(today){ if(!tasks.some(t => t.ev === x.k)) addTask1(x.k, false); x.alert = true; x.lead = lead; } else { delete x.alert; delete x.lead; }
+    if(hist && !tasks.some(t => t.ev === x.k)) addTask1(x.k, !today && date <= todayS);
+    if(hist) x.hist = true; else delete x.hist;
+    if(!today && !hist) tasks.filter(t => t.ev === x.k).forEach(t => { moveToTrash('task', t.text, t); tasks = tasks.filter(z => z !== t); });   // 둘 다 끄면 같이 넣은 할 일은 휴지통으로(되살릴 수 있음)
+    // 체크리스트: 켜면 그 달 목록에 넣고(이미 있으면 날짜·내용에 맞춰 고침), 끄면 뺌
+    const nm = `${text} (${Number(date.slice(5, 7))}/${Number(date.slice(8))})`, m2 = `${Number(date.slice(5, 7))}월`;
+    if(ci){ worklistChecklist[ci.m].splice(ci.i, 1); if(chk){ ci.it.text = nm; ci.it.ev = x.k; (worklistChecklist[m2] = worklistChecklist[m2] || []).push(ci.it); } }
+    else if(chk){ const item = { text: nm, done:false, source:'user', ev:x.k }; pushHist(item, '추가'); (worklistChecklist[m2] = worklistChecklist[m2] || []).push(item); }
+    if(hist){ wlHistDate = date; wlHistOpen = true; }
     pushHist(x, '수정', ch);
   }else{
-    const e = { id: nextEventId++, k: wlEvKey(), date, text }; if(memo) e.memo = memo; if(today){ e.alert = true; e.lead = lead; }
+    const e = { id: nextEventId++, k: wlEvKey(), date, text }; if(memo) e.memo = memo; if(today){ e.alert = true; e.lead = lead; } if(hist) e.hist = true;
     pushHist(e, '추가'); events.push(e);
     if(today || hist) addTask1(e.k, !today && date <= todayS);
-    if(chk){ const m = `${Number(date.slice(5, 7))}월`, item = { text: `${text} (${Number(date.slice(5, 7))}/${Number(date.slice(8))})`, done:false, source:'user' }; pushHist(item, '추가'); (worklistChecklist[m] = worklistChecklist[m] || []).push(item); }
+    if(chk){ const m = `${Number(date.slice(5, 7))}월`, item = { text: `${text} (${Number(date.slice(5, 7))}/${Number(date.slice(8))})`, done:false, source:'user', ev:e.k }; pushHist(item, '추가'); (worklistChecklist[m] = worklistChecklist[m] || []).push(item); }
     if(hist){ wlHistDate = date; wlHistOpen = true; }
   }
   wlCalYM = date.slice(0, 7);
@@ -5109,7 +5123,8 @@ function renderWorklistBody(){
   try{
     const mk = (taxjCalMarks() || {})[date], dl = calendarDeadlines().filter(x => x.date === date);
     const ch = dl.map(x => `<div class="cal-task cal-deadline ${CAL_DEADLINE_CLASS[x.domain] || ''}" title="${escapeAttr(x.label)}">${taxjEsc(x.label)}</div>`).join('');
-    const tj = taxjCalItemsHtml(mk, date) + wlEvChips(wlEvsOn(date)), hol = mk && mk.hol ? `<span class="tj-att" style="color:var(--rose);">${taxjEsc(mk.hol)}</span>` : '';
+    const evShown = new Set(dueEl ? smDueOn(date).filter(x => x.ev).map(x => x.ev) : []);   // [2026.12.18] 위 '일정 알림'에 나온 일정은 여기서 또 보이지 않게(요청 - 두 번 나옴)
+    const tj = taxjCalItemsHtml(mk, date) + wlEvChips(wlEvsOn(date).filter(e => !evShown.has(e.id))), hol = mk && mk.hol ? `<span class="tj-att" style="color:var(--rose);">${taxjEsc(mk.hol)}</span>` : '';
     if(ch || tj || hol) sched = `<div class="wl-sched"><span class="wl-sched-h">일정</span><div class="wl-sched-b">${hol ? `<div class="tj-atts">${hol}</div>` : ''}${tj}${ch ? `<div class="cal-tasks">${ch}</div>` : ''}</div></div>`;
   }catch(e){ console.warn('Today 일정 표시 실패', e); }
   const ghosts = wlCheckedOn(date);   // [2026.12.10] 이 날 확인하고 넘긴 일
