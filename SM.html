@@ -924,6 +924,11 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .chk-tax-row .d{ font-weight:800; color:#2563eb; }
   .chk-tax-row .dchip{ display:inline-block; font-size:11px; font-weight:800; line-height:18px; padding:0 8px; border-radius:999px; background:#fff1f2; color:#e11d48; border:1px solid #fecdd3; vertical-align:1px; }   /* [2026.11.03] 디데이는 다른 색 칩으로(요청) */
   .chk-tax-row .todo{ display:block; color:var(--muted); font-size:12.5px; }
+  /* [2026.12.18] "일정 안내 아이콘 촌스러움, 회사웹처럼 선 아이콘 + 덜 눈에 띄게"(요청, 시안 B) - 상자 없이 선 아이콘 + 일정마다 흰 칩(제목·디데이), 설명은 마우스를 올리면 */
+  .chk-tax2{ display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin:10px 0 12px; }
+  .chk-tax2 > svg{ width:15px; height:15px; flex:none; stroke:#7b8aa0; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .chk-tax2 .chip{ display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:#3d4e62; background:#fff; border:1px solid #d6e2ee; border-radius:999px; padding:3px 10px; line-height:1.4; cursor:default; }
+  .chk-tax2 .chip b{ font-size:10.5px; font-weight:800; color:#c7527f; white-space:nowrap; }
   .chk-tax-l1{ display:flex; align-items:center; justify-content:space-between; gap:8px; } .chk-tax-l1 .dchip{ flex:none; white-space:nowrap; }   /* [2026.12.03] 문장 왼쪽 · 마감 배지 오른쪽 끝 */
 
   /* 요청 배경(2026.10.06): To do 화면을 [왼쪽 체크리스트 길게 | 오른쪽 위 할 일 월 달력 + 아래 Today 목록]으로.
@@ -1923,7 +1928,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .vat-prog thead th.vp-frz-last{ box-shadow:1px 0 0 var(--border), 0 1px 0 var(--border); }
   /* [2026.10.19] 부가세 진행 자동 저장 표시 */
   .wl-sched{ display:flex; gap:10px; align-items:flex-start; padding:10px 12px; margin:14px 0 12px; border:1px dashed var(--border); border-radius:10px; background:#fffafc; }
-  .wl-sched-h{ flex:none; font-size:12px; font-weight:800; color:var(--muted); padding-top:3px; }
+  .wl-sched-h{ flex:none; font-size:12px; font-weight:800; color:var(--muted); line-height:16px; }   /* [2026.12.18] "일정과 재택 칩은 위치 라인이 같아야"(요청) - 칩 높이(16px)와 같은 줄 높이로 가운데 맞춤 */
   .wl-sched-b{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; } .wl-sched-b .cal-tasks{ display:flex; flex-wrap:wrap; gap:4px; } .wl-sched-b .cal-task{ width:auto; }
   .vp-save{ font-size:12px; font-weight:700; color:var(--muted); white-space:nowrap; }
   .vp-save.pending, .vp-save.saving{ color:var(--amber); }
@@ -14327,11 +14332,12 @@ function smTaxChkNoticeHtml(m){
   try{ const a = smTaxAround(todayS); list = a.ongoing.concat(a.due.filter(x => !x.noNotice)); }catch(e){}
   if(!list.length) return '';
   const md = ds => `${Number(ds.slice(5, 7))}/${Number(ds.slice(8))}`;
-  return `<div class="chk-tax"><div class="chk-tax-head">📣 ${list.some(x => x.ev) ? '일정 안내' : '세무일정 안내'}</div>${list.map(x => {
+  // [2026.12.18] 시안 B(요청) - 선 아이콘 + 일정마다 흰 칩(제목·디데이). 안내 문장·할 일은 칩에 마우스를 올리면
+  return `<div class="chk-tax2" title="${list.some(x => x.ev) ? '일정 안내' : '세무일정 안내'}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>${list.map(x => {
     const when = x.date.slice(0, 7) === todayS.slice(0, 7) ? '이번 달은' : `${Number(x.date.slice(5, 7))}월에`;
-    if(x.ev) return `<div class="chk-tax-row" title="${escapeAttr(x.title)}"><div class="chk-tax-l1"><span><b>${taxjEsc(x.title)}</b></span><span class="dchip">${md(x.date)} · ${smDday(x.date, todayS)}</span></div><span class="todo">${taxjEsc(x.memo || (x.date === todayS ? '오늘 일정이에요!' : '미리 준비하세요!'))}</span></div>`;
-    // [2026.12.03] 균형 맞춤(요청) - 1줄: 안내 문장(왼쪽) + 마감·디데이 배지(오른쪽 끝) / 2줄: 할 일(회색)
-    return `<div class="chk-tax-row" title="${escapeAttr(x.title + ' · ' + smTaxDesc(x))}"><div class="chk-tax-l1"><span>${when} <b>${taxjEsc(smTaxShort(x))}</b>${smJosa(smTaxShort(x))}${when === '이번 달은' ? ' 있는 달이에요!' : ' 있어요!'}</span><span class="dchip">${md(x.date)} 마감 · ${smDday(x.date, todayS)}</span></div><span class="todo">${taxjEsc(smTaxTodo(x))}</span></div>`;
+    const name = x.ev ? x.title : smTaxShort(x);
+    const tip = x.ev ? `${x.title} · ${md(x.date)}\n${x.memo || (x.date === todayS ? '오늘 일정이에요!' : '미리 준비하세요!')}` : `${when} ${smTaxShort(x)}${smJosa(smTaxShort(x))}${when === '이번 달은' ? ' 있는 달이에요!' : ' 있어요!'} (${md(x.date)} 마감)\n${smTaxTodo(x)}\n${smTaxDesc(x)}`;
+    return `<span class="chip" title="${escapeAttr(tip)}">${taxjEsc(name)} <b>${smDday(x.date, todayS)}</b></span>`;
   }).join('')}</div>`;
 }
 function smTaxDesc(x){ if(x.ev) return x.memo || '내가 등록한 일정'; return SM_TAX_DESC[x.id] || (x.src === '내 일정' ? '내가 넣은 일정' : '회사웹 세무일정'); }
