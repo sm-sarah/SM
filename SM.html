@@ -1218,6 +1218,31 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .task-list .wl-note-add.star{ font-size:14px; line-height:1; } .task-list .wl-note-add.star.on{ color:#f5b544; opacity:1; }
   .task-list .wl-sub-new{ display:flex; margin-top:5px; } .task-list .wl-sub-new input{ flex:1; min-width:0; font-size:12.5px; padding:5px 10px; }
   .wl-subs-row .wl-bar{ margin-left:2px; }
+  /* [2026.12.18] Today 목록 = 제목 / 진행도 / 완료여부 / 관리 (시안 B 요청) */
+  .task-list.wl-cols li{ display:block; padding:0; }
+  .task-list.wl-cols .wl-g{ display:grid; grid-template-columns:minmax(0, 1fr) 150px 80px 150px; align-items:center; }
+  .task-list.wl-cols .wl-g > div{ padding:0 10px; min-width:0; } .task-list.wl-cols .wl-g > div + div{ border-left:1px solid #f3e8ee; }
+  .task-list.wl-cols li.wl-gh{ border-bottom:1px solid var(--border); } .task-list.wl-cols .wl-gh .wl-g > div{ text-align:center; font-size:11px; font-weight:700; color:var(--muted); padding:6px 10px; }
+  .task-list.wl-cols li.wl-row > .wl-g{ padding:10px 0; }
+  .task-list.wl-cols .wl-gt{ display:block; position:relative; cursor:pointer; } .task-list.wl-cols .wl-g > .wl-gt{ padding-left:28px; }   /* flex로 두면 칸 폭을 0으로 재서 줄이 높아짐 */
+  .task-list.wl-cols .wl-car{ position:absolute; left:10px; top:0; width:12px; color:var(--primary-dark); font-size:10px; line-height:20px; } .task-list.wl-cols .wl-car.nosub{ color:#e3d3db; }
+  .task-list.wl-cols .wl-gt-t{ display:block; line-height:20px; }
+  .task-list.wl-cols .wl-cnt{ margin-left:6px; font-size:11px; color:var(--muted); font-weight:600; }
+  .task-list.wl-cols .wl-gs{ display:flex; justify-content:center; gap:6px; }
+  .task-list.wl-cols .wl-gs .icon-btn{ width:28px; height:28px; border:1px solid var(--border); border-radius:8px; background:#fff; }
+  .task-list.wl-cols .wl-st-ok.on{ background:var(--primary); border-color:var(--primary); color:#fff; }
+  .task-list.wl-cols .wl-st-chk.on{ background:#fff4e0; border-color:#f5c26b; color:#b45309; }
+  .task-list.wl-cols .wl-ga{ display:flex; justify-content:center; gap:2px; margin:0; }
+  .task-list.wl-cols .wl-sr{ padding:4px 0; font-size:12.5px; } .task-list.wl-cols .wl-sr:last-child{ padding-bottom:10px; }
+  .task-list.wl-cols .wl-sn{ display:flex; align-items:center; gap:6px; padding-left:28px !important; cursor:pointer; }
+  .task-list.wl-cols .wl-sr.on .wl-sub-t{ text-decoration:line-through; color:var(--muted); }
+  .task-list.wl-cols .wl-sr.on .wl-sub-box{ background:var(--primary); border-color:var(--primary); }
+  .task-list.wl-cols .wl-sa{ display:flex; justify-content:center; gap:4px; }
+  .task-list.wl-cols .wl-sr:hover .wl-sub-ic{ opacity:1; }
+  .task-list.wl-cols .wl-sub-add{ margin-left:28px; border:none; background:none; padding:0; font:inherit; font-size:12px; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+  .task-list.wl-cols .wl-sub-new{ margin:0 0 0 28px; }
+  .task-list.wl-cols li.done .wl-gt-t{ text-decoration:line-through; color:var(--muted); } .task-list.wl-cols li.done .task-text{ text-decoration:none; }
+  .task-list.wl-cols li.wl-ghost{ display:flex; padding:11px 0; }
   .wl-prog-sec{ text-align:left; font-size:13px; margin-top:10px; display:flex; flex-direction:column; gap:6px; }
   .wl-prog-sec > b{ font-size:12px; }
   .wl-subs-list{ display:flex; flex-direction:column; gap:6px; }
@@ -4757,6 +4782,25 @@ function wlTaskItem(t, opts = {}){
     </li>`;
 }
 
+// [2026.12.18] "리스트는 제목만, 제목을 누르면 펼쳐져서 건별 / 제목·진행도·완료여부·관리"(요청, 시안 B) - Today 그날 목록 전용 줄
+//   완료여부 = ✓ 완료 · 돋보기 확인함→내일(확인은 했지만 처리 못 함). 관리(옮기기·미루기·수정·이력·삭제)는 마우스를 올린 줄에서만
+//   건별은 펼쳤을 때만 보이고, 건마다 진행도 칸·관리 칸(✎·✕)이 제목 줄과 같은 세로줄에 맞음. 맨 아래 '+ 건 추가'
+const wlOpen = new Set();
+function wlToggleOpen(id){ wlOpen.has(id) ? wlOpen.delete(id) : wlOpen.add(id); if(!wlOpen.has(id) && wlSubAdding === id) wlSubAdding = null; wlTaskRerender(); }
+function wlOpenAdd(id){ wlOpen.add(id); addSubInline(id); setTimeout(() => { const i = document.querySelector(`[data-subnew="${id}"]`); if(i) i.focus(); }, 0); }
+function wlTaskRow(t){
+  const todayS = todayStr(), S = wlSubs(t), open = wlOpen.has(t.id) || wlSubAdding === t.id, ic = (js, tip, svg, cls) => `<button type="button" class="icon-btn${cls ? ' ' + cls : ''}" onclick="event.stopPropagation(); ${js}" title="${tip}" aria-label="${tip}">${svg}</button>`;
+  const okSvg = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const pen = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+  const title = `<div class="wl-gt task-text" onclick="wlToggleOpen(${t.id})" title="${S.length ? (open ? '접기' : '펼쳐서 건별 보기') : '펼쳐서 건별 할 일 적기'}"><span class="wl-car${S.length ? '' : ' nosub'}">${open ? '▾' : '▸'}</span><span class="wl-gt-t">${t.text}${S.length ? `<span class="wl-cnt">${S.filter(x => x.done).length}/${S.length}</span>` : ''}${wlTaskPeriodHtml(t)}${t.movedFrom ? `<span class="wl-dot moved" data-tip="${shortDate(t.movedFrom)}에서 넘어옴"></span>` : ''}${t.postponedFrom ? `<span class="wl-dot postponed" data-tip="${shortDate(t.postponedFrom)}에서 미룸"></span>` : ''}<button type="button" class="wl-note-add star${t.note ? ' on' : ''}" onclick="event.stopPropagation(); noteTask(${t.id})" title="특이사항 ${t.note ? '수정' : '적기'}" aria-label="특이사항">${t.note ? '★' : '☆'}</button>${wlCheckLogHtml(t)}${t.note ? `<span class="task-note">${escapeAttr(t.note)}</span>` : ''}</span></div>`;
+  const pct = wlTaskPct(t), prog = t.done ? wlBarHtml(100, '', true) + '<span class="wl-prog-n">100%</span>' : (S.length || pct) ? wlBarHtml(pct, S.length ? '' : `((k)=>setTaskPct(${t.id}, k))`, true) + `<span class="wl-prog-n">${pct}%</span>` : wlBarHtml(0, `((k)=>setTaskPct(${t.id}, k))`, true);
+  const st = `<div class="wl-gs">${ic(`toggleTask(${t.id})`, t.done ? '완료 취소' : '완료', okSvg, 'wl-st-ok' + (t.done ? ' on' : ''))}${t.done ? '' : ic(`checkTask(${t.id})`, '확인함 → 내일 - 확인은 했지만 처리 못 함(확인 일시·결과를 남기고 다음 날로)', ICON_CHECKED_AGAIN, 'wl-st-chk' + (wlChecks(t).length ? ' on' : ''))}</div>`;
+  const acts = `<div class="wl-ga row-actions">${t.date < todayS && !t.done ? ic(`carryTaskToToday(${t.id})`, '오늘 할 일로 옮기기', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h12M13 8l4 4-4 4"/></svg>') : ''}${!t.done && t.date >= todayS ? ic(`postponeTask(${t.id})`, '다음 날로 미루기', ICON_POSTPONE) : ''}${ic(`editTask(${t.id})`, '수정', ICON_EDIT)}${ic(`showTaskHistory(${t.id})`, '이력', ICON_HISTORY)}${ic(`deleteTask(${t.id})`, '삭제', ICON_TRASH, 'danger')}</div>`;
+  const subs = !open ? '' : S.map((x, i) => `<div class="wl-g wl-sr${x.done || t.done ? ' on' : ''}"><div class="wl-sn" onclick="toggleTaskSub(${t.id}, ${i})" title="${x.done ? '체크 풀기' : '이 건 끝냄'}"><span class="wl-sub-box">${x.done || t.done ? '✓' : ''}</span><span class="wl-sub-t">${taxjEsc(x.t)}</span></div><div>${wlBarHtml(x.done || t.done ? 100 : x.pct, t.done ? '' : `((k)=>setSubPct(${t.id}, ${i}, k))`, true)}</div><div></div><div class="wl-sa"><button type="button" class="wl-sub-ic" onclick="editTaskSub(${t.id}, ${i})" title="이 건 고치기" aria-label="이 건 고치기">${pen}</button><button type="button" class="wl-sub-ic" onclick="delTaskSub(${t.id}, ${i})" title="이 건 지우기" aria-label="이 건 지우기">✕</button></div></div>`).join('')
+    + (t.done ? '' : wlSubAdding === t.id ? `<div class="wl-g wl-sr"><div>${wlSubNewHtml(t)}</div><div></div><div></div><div></div></div>` : `<div class="wl-g wl-sr"><div><button type="button" class="wl-sub-add" onclick="wlOpenAdd(${t.id})">+ 건 추가</button></div><div></div><div></div><div></div></div>`);
+  return `<li class="wl-row${t.done ? ' done' : ''}" data-wlrow="${t.id}"><div class="wl-g">${title}<div>${prog}</div>${st}${acts}</div>${subs}</li>`;
+}
+
 // ===== [2026.12.09] Month 일정 등록(요청: "등록 버튼으로 수기 등록, 투데이·체크리스트·히스토리 동시 반영, 투데이도 하면 세무일정처럼 알림") =====
 //   일정 = events[{ id, k(할 일과 잇는 열쇠), date, text, memo, alert, lead }]. Today = 그날 할 일(tasks, ev=k) + 알림(lead일 전부터 체크리스트 위 안내, 당일 Today 위 띠), 체크리스트 = 그 달 목록에 한 줄, History = 그날 한 일로 기록(Today와 같이 고르면 할 일 하나로 둘 다 보임)
 //   이어진 할 일을 끝내면 알림도 멈춤
@@ -5167,7 +5211,7 @@ function renderWorklistBody(){
   const ghosts = wlCheckedOn(date);   // [2026.12.10] 이 날 확인하고 넘긴 일
   body.innerHTML = sched + (dayTasks.length || ghosts.length ? `
       <div class="wl-day-head" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${dayTasks.length}건 · 남은 일 ${left}건${ghosts.length ? ` · 확인함 ${ghosts.length}건` : ''}</span>${(left && date >= todayS) ? `<button class="btn ghost xs" onclick="postponeDayLeft('${date}')" title="이 날 남은 일을 모두 다음 날로">남은 일 ${date === todayS ? '내일로' : '다음 날로'} →</button>` : ''}</div>
-      <ul class="task-list">${dayTasks.map(t => wlTaskItem(t)).join('')}${ghosts.map(t => wlCheckGhostHtml(t, date)).join('')}</ul>`
+      <ul class="task-list wl-cols">${dayTasks.length ? `<li class="wl-gh"><div class="wl-g"><div>제목</div><div>진행도</div><div>완료여부</div><div>관리</div></div></li>` : ''}${dayTasks.map(t => wlTaskRow(t)).join('')}${ghosts.map(t => wlCheckGhostHtml(t, date)).join('')}</ul>`
     : `<div class="empty">이 날은 등록된 할 일이 없어요.</div>`);
 }
 
