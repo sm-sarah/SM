@@ -1065,6 +1065,26 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .wl-memo-text{ font-size:13px; white-space:pre-wrap; word-break:break-word; line-height:1.5; }
   .wl-memo-text mark{ background:#fde68a; border-radius:2px; padding:0 1px; }
   .wl-memo-meta{ display:flex; justify-content:space-between; align-items:center; font-size:11.5px; color:var(--muted); margin-bottom:2px; }
+
+  /* [2026.12.18] 메모 시안 B - 흰 카드, 한 줄 입력, 쪽지 카드(고정 = 금색), 아이콘은 마우스를 올리면 떠 있는 줄 */
+  .wl-col2 > #wlMemo, .wl-side > #wlMemo{ background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-sm); }
+  .wl-memo-one{ display:flex; align-items:center; gap:8px; margin-top:8px; border:1px solid var(--border); border-radius:12px; padding:5px 6px 5px 12px; color:var(--muted-soft); font-size:13px; cursor:text; background:#fff; }
+  .wl-memo-one:hover, .wl-memo-one:focus{ border-color:#e3c3d2; outline:none; } .wl-memo-one.drop{ border-color:var(--primary); background:var(--primary-soft); }
+  .wl-memo-one > span{ flex:1; } .wl-memo-one .icon-btn{ width:26px; height:26px; color:var(--muted); }
+  #wlMemo .wl-memo-item{ position:relative; border:1px solid #f1e4ec; border-radius:12px; background:#fffafc; padding:9px 12px 10px; margin-top:8px; }
+  #wlMemo .wl-memo-item.pin{ background:#fffbf1; border-color:#f6e7c4; }
+  #wlMemo .wl-memo-meta{ gap:8px; margin-bottom:3px; } #wlMemo .wl-memo-head{ min-width:0; flex:1; }
+  #wlMemo .wl-memo-head .wl-memo-title{ display:block; margin:0; color:var(--text); }
+  #wlMemo .wl-memo-pinl{ color:#c58a17; font-weight:700; font-size:11.5px; }
+  #wlMemo .wl-memo-tm{ flex:none; font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  #wlMemo .wl-memo-text{ color:#4a4760; }
+  #wlMemo .wl-memo-acts{ position:absolute; right:6px; top:4px; display:inline-flex; gap:1px; padding:2px 4px; border:1px solid var(--border); border-radius:9px; background:#fff; box-shadow:0 4px 14px -4px rgba(150,50,90,.25); opacity:0; pointer-events:none; transition:opacity .12s; z-index:2; }
+  #wlMemo .wl-memo-item:hover .wl-memo-acts, #wlMemo .wl-memo-item:focus-within .wl-memo-acts{ opacity:1; pointer-events:auto; }
+  #wlMemo .wl-memo-acts .icon-btn.on{ color:#c58a17; }
+  @media (hover:none){ #wlMemo .wl-memo-acts{ position:static; opacity:.8; pointer-events:auto; border:none; box-shadow:none; padding:0; background:none; } }
+  #wlMemo .wl-memo-list{ padding-top:6px; }
+  .wl-memo-past{ display:flex; align-items:center; gap:6px; font-size:11.5px; font-weight:700; color:var(--muted); padding:10px 0 2px; margin-top:10px; border-top:1px solid var(--border); cursor:pointer; user-select:none; }
+  .wl-memo-past .wl-memo-caret{ font-size:10px; width:10px; }
   /* 요청 배경(2026.10.06): 아래 여백 없이 세 칸 모두 화면 맨 아래까지 같은 높이로 채움. 목록이 짧으면 칸 안이 빈 채로 둠.
      높이(--wl-h)는 fitWorklistHeight()가 화면 높이에 맞춰 계산. 3단으로 나란히 보이는 넓은 화면에서만 적용 */
   @media (min-width:1301px){
@@ -1220,7 +1240,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .wl-subs-row .wl-bar{ margin-left:2px; }
   /* [2026.12.18] Today 목록 = 제목 / 진행도 / 완료여부 / 관리 (시안 B 요청) */
   .task-list.wl-cols li{ display:block; padding:0; }
-  .task-list.wl-cols .wl-g{ display:grid; grid-template-columns:minmax(0, 1fr) 150px 80px 150px; align-items:center; }
+  .task-list.wl-cols .wl-g{ display:grid; grid-template-columns:minmax(0, 1fr) 150px 76px; align-items:center; position:relative; }
   .task-list.wl-cols .wl-g > div{ padding:0 10px; min-width:0; } .task-list.wl-cols .wl-g > div + div{ border-left:1px solid #f3e8ee; }
   .task-list.wl-cols li.wl-gh{ border-bottom:1px solid var(--border); } .task-list.wl-cols .wl-gh .wl-g > div{ text-align:center; font-size:11px; font-weight:700; color:var(--muted); padding:6px 10px; }
   .task-list.wl-cols li.wl-row > .wl-g{ padding:10px 0; }
@@ -1229,15 +1249,19 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .task-list.wl-cols .wl-gt-t{ display:block; line-height:20px; }
   .task-list.wl-cols .wl-cnt{ margin-left:6px; font-size:11px; color:var(--muted); font-weight:600; }
   .task-list.wl-cols .wl-gs{ display:flex; justify-content:center; gap:6px; }
-  .task-list.wl-cols .wl-gs .icon-btn{ width:28px; height:28px; border:1px solid var(--border); border-radius:8px; background:#fff; }
+  .task-list.wl-cols .wl-gs{ gap:4px; } .task-list.wl-cols .wl-gs .icon-btn{ width:24px; height:24px; border:1px solid var(--border); border-radius:7px; background:#fff; } .task-list.wl-cols .wl-gs .icon-btn svg{ width:13px; height:13px; }   /* [2026.12.18] "크기가 좀 더 작아도"(요청) */
   .task-list.wl-cols .wl-st-ok.on{ background:var(--primary); border-color:var(--primary); color:#fff; }
   .task-list.wl-cols .wl-st-chk.on{ background:#fff4e0; border-color:#f5c26b; color:#b45309; }
-  .task-list.wl-cols .wl-ga{ display:flex; justify-content:center; gap:2px; margin:0; }
+  /* [2026.12.18] "관리 아이콘들이 피로도가 큼 → 제목에 가까이 가면 플로팅으로"(요청) - 관리 칸을 빼고, 제목 줄에 마우스를 올리면 제목 칸 오른쪽 끝에 떠 있는 작은 아이콘 줄 */
+  .task-list.wl-cols .wl-g > .wl-ga, .task-list.wl-cols .wl-g > .wl-sa{ position:absolute; right:236px; top:50%; transform:translateY(-50%); display:flex; gap:1px; margin:0; padding:2px 4px !important; border:1px solid var(--border) !important; border-radius:9px; background:#fff; box-shadow:0 4px 14px -4px rgba(150,50,90,.25); opacity:0; pointer-events:none; transition:opacity .12s; z-index:2; }
+  .task-list.wl-cols .wl-g > .wl-ga .icon-btn{ width:26px; height:26px; } .task-list.wl-cols .wl-g > .wl-ga svg{ width:15px; height:15px; }
+  .task-list.wl-cols li.wl-row > .wl-g:hover > .wl-ga, .task-list.wl-cols li.wl-row > .wl-g:focus-within > .wl-ga, .task-list.wl-cols .wl-sr:hover > .wl-sa{ opacity:1; pointer-events:auto; }
+  @media (hover:none){ .task-list.wl-cols li.wl-row > .wl-g > .wl-ga{ opacity:0; pointer-events:none; } .task-list.wl-cols li.wl-row.open > .wl-g > .wl-ga{ opacity:1; pointer-events:auto; } .task-list.wl-cols .wl-sr > .wl-sa{ opacity:1; pointer-events:auto; } }   /* 마우스 없는 기기: 펼친 할 일만 */
   .task-list.wl-cols .wl-sr{ padding:4px 0; font-size:12.5px; } .task-list.wl-cols .wl-sr:last-child{ padding-bottom:10px; }
   .task-list.wl-cols .wl-sn{ display:flex; align-items:center; gap:6px; padding-left:28px !important; cursor:pointer; }
   .task-list.wl-cols .wl-sr.on .wl-sub-t{ text-decoration:line-through; color:var(--muted); }
   .task-list.wl-cols .wl-sr.on .wl-sub-box{ background:var(--primary); border-color:var(--primary); }
-  .task-list.wl-cols .wl-sa{ display:flex; justify-content:center; gap:4px; }
+  .task-list.wl-cols .wl-sa .wl-sub-ic{ opacity:1; }
   .task-list.wl-cols .wl-sr:hover .wl-sub-ic{ opacity:1; }
   .task-list.wl-cols .wl-sub-add{ margin-left:28px; border:none; background:none; padding:0; font:inherit; font-size:12px; font-weight:700; color:var(--primary-dark); cursor:pointer; }
   .task-list.wl-cols .wl-sub-new{ margin:0 0 0 28px; }
@@ -1360,6 +1384,31 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .notice-star:hover{ opacity:1; color:#f5b544; }
   .notice-star.on{ color:#f5b544; opacity:1; }
   .notice-item.imp:not(.done) .notice-text{ font-weight:700; }
+
+  /* [2026.12.18] 체크리스트 시안 B(요청: "Today처럼 바뀌면 좋겠고 배경이 촌스러움") - 흰 카드, 오른쪽 5칸 진행도, [항목 | 완료] 칸,
+     중요 = 왼쪽 금색 줄 + ★(아닌 줄의 ☆·수정 아이콘은 마우스를 올릴 때만), 끝낸 항목은 아래로 */
+  .wl-side .notice-card{ background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-sm); }
+  .wl-side .chk-prog{ display:flex; align-items:center; justify-content:flex-end; gap:6px; margin:0 0 8px; font-size:11.5px; font-weight:700; color:var(--muted); }
+  .wl-side .chk-gh{ display:grid; grid-template-columns:minmax(0,1fr) 56px; border-bottom:1px solid var(--border); font-size:11px; font-weight:700; color:var(--muted); text-align:center; padding:6px 0; }
+  .wl-side .notice-items{ border-top:none; }
+  .wl-side .notice-item{ padding:0; align-items:stretch; gap:0; border-bottom:1px solid #f6eff3; }
+  .wl-side .notice-item:hover{ background:#fdf9fb; }
+  .wl-side .notice-item .notice-text{ align-self:center; padding:10px 4px 10px 10px; }
+  .wl-side .notice-item .notice-star, .wl-side .notice-item .row-actions{ align-self:center; }
+  .wl-side .notice-item .notice-star:not(.on){ opacity:0; } .wl-side .notice-item:hover .notice-star:not(.on){ opacity:.55; }
+  .wl-side .notice-item{ position:relative; }
+  .wl-side .notice-item .row-actions{ position:absolute; right:84px; top:50%; transform:translateY(-50%); display:inline-flex; gap:1px; padding:2px 4px; border:1px solid var(--border); border-radius:9px; background:#fff; box-shadow:0 4px 14px -4px rgba(150,50,90,.25); pointer-events:none; z-index:2; }   /* Today와 같이 마우스를 올리면 떠 있는 아이콘 줄 */
+  .wl-side .notice-item:hover .row-actions, .wl-side .notice-item:focus-within .row-actions{ pointer-events:auto; }
+  @media (hover:none){ .wl-side .notice-item .row-actions{ opacity:0; } .wl-side .notice-item:focus-within .row-actions{ opacity:1; } }
+  .wl-side .notice-item.imp:not(.done){ box-shadow:inset 3px 0 0 #f5c26b; }
+  .wl-side .chk-okc{ flex:none; width:56px; display:flex; align-items:center; justify-content:center; border-left:1px solid #f3e8ee; margin:8px 0; }
+  .wl-side .notice-item .chk-okc input{ width:24px; height:24px; border:1px solid var(--border); border-radius:7px; }
+  .wl-side .notice-item .chk-okc input::after{ content:''; position:absolute; left:8px; top:4px; width:5px; height:10px; border:solid #c9bcc4; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .wl-side .notice-item .chk-okc input:checked{ background:var(--primary); border-color:var(--primary); }
+  .wl-side .notice-item .chk-okc input:checked::after{ left:8px; top:4px; border-color:#fff; }
+  .wl-side .notice-item.done .notice-text{ text-decoration:line-through; color:var(--muted); }
+  .wl-side .notice-add{ border:none; background:none; text-align:left; padding:10px 2px 0; width:auto; font-size:12.5px; }
+  .wl-side .notice-add:hover{ background:none; text-decoration:underline; }
   /* [2026.10.14] 원천세 신고현황 당월·익월 두 줄을 한 거래처로 묶어 보이게 */
   tr.pay-lane-1 td:not([rowspan]){ border-bottom:1px dashed var(--border); }
   tr.pay-lane-1 td[rowspan]{ vertical-align:middle; }
@@ -3846,9 +3895,9 @@ function checklistSearchHtml(){
   if(!out.length) return `<div class="empty" style="grid-column:1/-1; padding:10px 0;">"${escapeAttr(checklistSearch)}" 검색 결과가 없어요.</div>`;
   return out.map(({mm, idx, item}) => `
     <div class="notice-item ${item.done ? 'done' : ''}">
-      <input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleWorklistCheck('${mm}', ${idx})">
       <span class="notice-text"><b class="notice-mtag">${mm}</b>${item.text}</span>
       ${actionIcons(`editChecklistItem('${mm}', ${idx})`, `showChecklistHistory('${mm}', ${idx})`, `deleteChecklistItem('${mm}', ${idx})`)}
+      <span class="chk-okc"><input type="checkbox" ${item.done ? 'checked' : ''} onchange="toggleWorklistCheck('${mm}', ${idx})"></span>
     </div>`).join('');
 }
 
@@ -4113,15 +4162,15 @@ function renderWorklist(){
           <div class="notice-sched-label">주요 세무일정</div>
           ${sched.map(x => `<span class="notice-sched-chip">${x}</span>`).join('')}
         </div>` : ''}
-      ${items.length ? `<div class="notice-progress"><span style="width:${Math.round(doneN / items.length * 100)}%"></span></div>
-      <div class="notice-count">${doneN} / ${items.length} 완료</div>` : ''}
+      ${items.length ? `<div class="chk-prog" title="${doneN} / ${items.length} 완료">${wlBarHtml(Math.round(doneN / items.length * 100), '', true)}<span>${doneN}/${items.length}</span></div>` : ''}<!-- [2026.12.18] 체크리스트 시안 B(요청 "Today처럼, 바탕 촌스러움") - 5칸 진행도 + [항목 | 완료] 칸 -->
+      ${checklistSearch.trim() || !allItems.length ? '' : '<div class="chk-gh"><div>항목</div><div>완료</div></div>'}
       <div class="notice-items" id="noticeItems">
-        ${checklistSearch.trim() ? checklistSearchHtml() : allItems.map((item, idx) => ({ item, idx })).sort((a, b) => (!!a.item.carriedTo - !!b.item.carriedTo) || (!!b.item.important - !!a.item.important) || (a.idx - b.idx)).map(({ item, idx }) => `
+        ${checklistSearch.trim() ? checklistSearchHtml() : allItems.map((item, idx) => ({ item, idx })).sort((a, b) => (!!a.item.carriedTo - !!b.item.carriedTo) || (!!a.item.done - !!b.item.done) || (!!b.item.important - !!a.item.important) || (a.idx - b.idx)).map(({ item, idx }) => `
           <div class="notice-item ${item.done ? 'done' : ''} ${item.important ? 'imp' : ''}${item.carriedTo ? ' carried' : ''}"${item.carriedTo ? '' : ` data-wlrow="${idx}" data-wlgrp="${item.important ? 'imp' : 'nor'}"`}>
-            <input type="checkbox" ${item.done ? 'checked' : ''} ${item.carriedTo ? `disabled title="${escapeAttr(item.carriedTo)}로 이월한 항목 - ${escapeAttr(item.carriedTo)}에서 체크해요"` : ''} onchange="toggleWorklistCheck('${m}', ${idx})">
-            <button type="button" class="notice-star ${item.important ? 'on' : ''}" onclick="toggleChecklistImportant('${m}', ${idx})" title="${item.important ? '중요 해제' : '중요 - 맨 위로'}" aria-label="중요">${item.important ? '★' : '☆'}</button>
             <span class="notice-text" onclick="${item.carriedTo ? `selectWorklistMonth('${escapeAttr(item.carriedTo)}')` : `toggleWorklistCheck('${m}', ${idx})`}">${item.text}${item.carriedTo ? ` <span class="notice-carry to" title="눌러서 ${escapeAttr(item.carriedTo)}로">→ ${taxjEsc(item.carriedTo)}로 이월</span>` : item.movedFrom ? ` <span class="notice-carry" title="${escapeAttr(item.movedFrom)}에서 넘어온 항목">${taxjEsc(item.movedFrom)}에서 이월</span>` : ''}</span>
+            <button type="button" class="notice-star ${item.important ? 'on' : ''}" onclick="toggleChecklistImportant('${m}', ${idx})" title="${item.important ? '중요 해제' : '중요 - 맨 위로'}" aria-label="중요">${item.important ? '★' : '☆'}</button>
             ${actionIcons(`editChecklistItem('${m}', ${idx})`, `showChecklistHistory('${m}', ${idx})`, `deleteChecklistItem('${m}', ${idx})`).replace('<span class="row-actions">', '<span class="row-actions">' + ((!item.done && !item.carriedTo) ? `<button class="icon-btn" onclick="carryChecklistItem('${m}', ${idx})" title="${checklistNextMonth(m)}로 이월" aria-label="다음 달로 이월">${ICON_POSTPONE}</button>` : ''))}
+            <span class="chk-okc"><input type="checkbox" title="${item.done ? '완료 취소' : '완료'}" ${item.done ? 'checked' : ''} ${item.carriedTo ? `disabled title="${escapeAttr(item.carriedTo)}로 이월한 항목 - ${escapeAttr(item.carriedTo)}에서 체크해요"` : ''} onchange="toggleWorklistCheck('${m}', ${idx})"></span>
           </div>`).join('') || '<div class="empty" style="padding:10px 0;">이 달의 체크리스트가 없어요.</div>'}
       </div>
       ${checklistSearch.trim() ? '' : `<button class="notice-add" onclick="addChecklistItem('${m}')">+ 항목 추가</button>`}
@@ -4797,8 +4846,8 @@ function wlTaskRow(t){
   const st = `<div class="wl-gs">${ic(`toggleTask(${t.id})`, t.done ? '완료 취소' : '완료', okSvg, 'wl-st-ok' + (t.done ? ' on' : ''))}${t.done ? '' : ic(`checkTask(${t.id})`, '확인함 → 내일 - 확인은 했지만 처리 못 함(확인 일시·결과를 남기고 다음 날로)', ICON_CHECKED_AGAIN, 'wl-st-chk' + (wlChecks(t).length ? ' on' : ''))}</div>`;
   const acts = `<div class="wl-ga row-actions">${t.date < todayS && !t.done ? ic(`carryTaskToToday(${t.id})`, '오늘 할 일로 옮기기', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h12M13 8l4 4-4 4"/></svg>') : ''}${!t.done && t.date >= todayS ? ic(`postponeTask(${t.id})`, '다음 날로 미루기', ICON_POSTPONE) : ''}${ic(`editTask(${t.id})`, '수정', ICON_EDIT)}${ic(`showTaskHistory(${t.id})`, '이력', ICON_HISTORY)}${ic(`deleteTask(${t.id})`, '삭제', ICON_TRASH, 'danger')}</div>`;
   const subs = !open ? '' : S.map((x, i) => `<div class="wl-g wl-sr${x.done || t.done ? ' on' : ''}"><div class="wl-sn" onclick="toggleTaskSub(${t.id}, ${i})" title="${x.done ? '체크 풀기' : '이 건 끝냄'}"><span class="wl-sub-box">${x.done || t.done ? '✓' : ''}</span><span class="wl-sub-t">${taxjEsc(x.t)}</span></div><div>${wlBarHtml(x.done || t.done ? 100 : x.pct, t.done ? '' : `((k)=>setSubPct(${t.id}, ${i}, k))`, true)}</div><div></div><div class="wl-sa"><button type="button" class="wl-sub-ic" onclick="editTaskSub(${t.id}, ${i})" title="이 건 고치기" aria-label="이 건 고치기">${pen}</button><button type="button" class="wl-sub-ic" onclick="delTaskSub(${t.id}, ${i})" title="이 건 지우기" aria-label="이 건 지우기">✕</button></div></div>`).join('')
-    + (t.done ? '' : wlSubAdding === t.id ? `<div class="wl-g wl-sr"><div>${wlSubNewHtml(t)}</div><div></div><div></div><div></div></div>` : `<div class="wl-g wl-sr"><div><button type="button" class="wl-sub-add" onclick="wlOpenAdd(${t.id})">+ 건 추가</button></div><div></div><div></div><div></div></div>`);
-  return `<li class="wl-row${t.done ? ' done' : ''}" data-wlrow="${t.id}"><div class="wl-g">${title}<div>${prog}</div>${st}${acts}</div>${subs}</li>`;
+    + (t.done ? '' : wlSubAdding === t.id ? `<div class="wl-g wl-sr"><div>${wlSubNewHtml(t)}</div><div></div><div></div></div>` : `<div class="wl-g wl-sr"><div><button type="button" class="wl-sub-add" onclick="wlOpenAdd(${t.id})">+ 건 추가</button></div><div></div><div></div></div>`);
+  return `<li class="wl-row${t.done ? ' done' : ''}${open ? ' open' : ''}" data-wlrow="${t.id}"><div class="wl-g">${title}<div>${prog}</div>${st}${acts}</div>${subs}</li>`;
 }
 
 // ===== [2026.12.09] Month 일정 등록(요청: "등록 버튼으로 수기 등록, 투데이·체크리스트·히스토리 동시 반영, 투데이도 하면 세무일정처럼 알림") =====
@@ -5090,8 +5139,7 @@ async function wlMemoAdd(){
   quickMemos.unshift(Object.assign({ id: nextMemoId++, text, at: wlMemoNow() }, title ? { title } : {}, files ? { files } : {}));
   // 올리는 동안 이어 적은 글이 있으면 지우지 않음(저장한 글과 같을 때만 비움)
   [['wlMemoInput', 'text', text], ['wlMemoTitle', 'title', title]].forEach(([id, k, v]) => { const x = document.getElementById(id); if((x ? x.value : wlMemoDraft[k]).trim() === v){ if(x) x.value = ''; wlMemoDraft[k] = ''; } });
-  renderWlMemo(); scheduleGoogleSave();
-  const t = document.getElementById('wlMemoInput'); if(t) t.focus();
+  wlMemoCompose = false; renderWlMemo(); scheduleGoogleSave();
 }
 async function wlMemoEdit(id){
   const m = quickMemos.find(x => x.id === id); if(!m) return;
@@ -5108,6 +5156,15 @@ async function wlMemoDelete(id){
   (gone.files || []).forEach(f => smDriveTrash(f.id));
 }
 function wlMemoOnSearch(v){ wlMemoSearch = v; if(v.trim()) wlMemoOpen = true; renderWlMemo(); const s = document.getElementById('wlMemoSearch'); if(s){ s.focus(); s.setSelectionRange(v.length, v.length); } }
+// [2026.12.18] 메모 시안 B(요청: "바탕 촌스러움, 대대적으로") - 흰 카드 + 메모마다 쪽지 카드, 📌 고정 메모는 금색으로 맨 위, 오늘 메모는 날짜 줄 없이, 지난 메모는 '▸ 지난 메모 N건'으로 접음(검색할 때는 날짜별로 다 펼침)
+let wlMemoCompose = false, wlMemoPastOpen = false;
+function wlMemoShortDay(d){ return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`; }
+function wlMemoPin(id){ const m = quickMemos.find(x => x.id === id); if(!m) return; if(m.pin) delete m.pin; else m.pin = true; renderWlMemo(); scheduleGoogleSave(); }
+function wlMemoStart(){ wlMemoCompose = true; renderWlMemo(); const t = document.getElementById('wlMemoInput'); if(t) t.focus(); }
+function wlMemoMaybeFold(box){ setTimeout(() => { if(!box.isConnected || box.contains(document.activeElement)) return; const t = document.getElementById('wlMemoInput'), tt = document.getElementById('wlMemoTitle'); if((t && t.value.trim()) || (tt && tt.value.trim()) || wlMemoPending.length || wlMemoBusy) return; wlMemoCompose = false; renderWlMemo(); }, 150); }
+function wlMemoCardHtml(m, day, hl){ return `<div class="wl-memo-item${m.pin ? ' pin' : ''}" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this, ${m.id})">
+        <div class="wl-memo-meta"><span class="wl-memo-head">${m.pin ? '<span class="wl-memo-pinl">📌 고정</span>' : m.title ? `<span class="wl-memo-title">${hl(m.title)}</span>` : ''}</span><span class="wl-memo-tm">${taxjEsc(m.pin || day !== todayStr() ? wlMemoShortDay(String(m.at).slice(0, 10)) + ' ' : '')}${taxjEsc(String(m.at).slice(11))}${m.edited ? ` · 수정 ${taxjEsc(m.edited.slice(0,10) === day ? m.edited.slice(11) : m.edited)}` : ''}</span><span class="row-actions wl-memo-acts"><button class="icon-btn${m.pin ? ' on' : ''}" onclick="wlMemoPin(${m.id})" title="${m.pin ? '고정 풀기' : '맨 위에 고정'}" aria-label="고정">${ICON_PIN}</button><button class="icon-btn" onclick="wlMemoPick(${m.id})" title="파일 첨부" aria-label="파일 첨부">${ICON_CLIP}</button><button class="icon-btn" onclick="wlMemoEdit(${m.id})" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="wlMemoDelete(${m.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></div>
+        ${m.pin && m.title ? `<div class="wl-memo-title">${hl(m.title)}</div>` : ''}        <div class="wl-memo-text">${hl(m.text)}</div>${wlMemoFilesHtml(m)}</div>`; }
 function renderWlMemo(){
   const el = document.getElementById('wlMemo'); if(!el) return;
   const keep = document.getElementById('wlMemoInput'), draft = keep ? keep.value : wlMemoDraft.text, keepT = document.getElementById('wlMemoTitle'), draftT = keepT ? keepT.value : wlMemoDraft.title;
@@ -5118,12 +5175,14 @@ function renderWlMemo(){
   el.innerHTML = `
     <div class="notice-top"><span></span><div class="today-title" onclick="wlMemoOpen=!wlMemoOpen; renderWlMemo();" style="cursor:pointer;" title="${wlMemoOpen ? '접기' : '펼치기'}">Memo</div>
       <div class="search-wrap open" style="justify-self:end;"><input type="text" id="wlMemoSearch" class="search-input" placeholder="메모 검색" value="${escapeAttr(wlMemoSearch)}" oninput="wlMemoOnSearch(this.value)" onkeydown="if(event.key==='Escape'){ this.value=''; wlMemoOnSearch(''); }"><span class="search-icon static" aria-hidden="true">${SEARCH_SVG}</span></div></div>
-    ${!wlMemoOpen ? '' : `<div class="wl-memo-new" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this)" onpaste="wlMemoPaste(event)"><div class="wl-memo-fields"><input type="text" id="wlMemoTitle" placeholder="제목 (비워도 돼요)" value="${escapeAttr(draftT)}" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); if(event.ctrlKey || event.metaKey) wlMemoAdd(); else { const t = document.getElementById('wlMemoInput'); if(t) t.focus(); } }"><textarea id="wlMemoInput" rows="2" placeholder="급하게 적어 둘 메모 (Ctrl+Enter로 저장)" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing){ event.preventDefault(); wlMemoAdd(); }">${taxjEsc(draft)}</textarea><div class="att-list"><button type="button" class="att-add" onclick="wlMemoPick()" title="파일 첨부 (끌어다 놓거나 캡처를 Ctrl+V로 붙여넣어도 돼요)">＋ 파일</button>${wlMemoPending.map((f, i) => `<span class="att-chip">📎 ${taxjEsc(f.name)}<button type="button" onclick="wlMemoUnpick(${i})" title="빼기" aria-label="빼기">×</button></span>`).join('')}</div></div><button class="btn primary xs" onclick="wlMemoAdd()">저장</button></div>
-    <div class="wl-memo-list">${list.length ? wlMemoGroups(list).map(([day, ms]) => { const open = wlMemoDayIsOpen(day, !!q); return `<div class="wl-memo-day${open ? '' : ' shut'}" onclick="wlMemoToggleDay('${day}')" title="${open ? '접기' : '펼치기'}"><span class="wl-memo-caret">${open ? '▾' : '▸'}</span>${taxjEsc(worklistDayLabel(day))}<span>${ms.length}</span></div>`
-        + (!open ? '' : ms.map(m => `<div class="wl-memo-item" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this, ${m.id})">
-        <div class="wl-memo-meta"><span>${taxjEsc(String(m.at).slice(11))}${m.edited ? ` · 수정 ${taxjEsc(m.edited.slice(0,10) === day ? m.edited.slice(11) : m.edited)}` : ''}</span><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="wlMemoPick(${m.id})" title="파일 첨부" aria-label="파일 첨부">${ICON_CLIP}</button><button class="icon-btn" onclick="wlMemoEdit(${m.id})" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="wlMemoDelete(${m.id})" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></div>
-        ${m.title ? `<div class="wl-memo-title">${hl(m.title)}</div>` : ''}<div class="wl-memo-text">${hl(m.text)}</div>${wlMemoFilesHtml(m)}</div>`).join('')); }).join('')
-      : `<div class="empty" style="padding:10px 0;">${q ? '검색과 맞는 메모가 없어요.' : '아직 메모가 없어요.'}</div>`}</div>`}`;
+    ${!wlMemoOpen ? '' : `${!(wlMemoCompose || draft.trim() || draftT.trim() || wlMemoPending.length) ? `<div class="wl-memo-one" role="button" tabindex="0" onclick="wlMemoStart()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); wlMemoStart(); }" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoCompose=true; wlMemoDrop(event, this)"><span>✎ 급하게 적어 둘 메모…</span><button type="button" class="icon-btn" onclick="event.stopPropagation(); wlMemoCompose=true; wlMemoPick()" title="파일 첨부" aria-label="파일 첨부">${ICON_CLIP}</button></div>
+    ` : `<div class="wl-memo-new" onfocusout="wlMemoMaybeFold(this)" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this)" onpaste="wlMemoPaste(event)"><div class="wl-memo-fields"><input type="text" id="wlMemoTitle" placeholder="제목 (비워도 돼요)" value="${escapeAttr(draftT)}" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); if(event.ctrlKey || event.metaKey) wlMemoAdd(); else { const t = document.getElementById('wlMemoInput'); if(t) t.focus(); } }"><textarea id="wlMemoInput" rows="2" placeholder="급하게 적어 둘 메모 (Ctrl+Enter로 저장)" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing){ event.preventDefault(); wlMemoAdd(); }">${taxjEsc(draft)}</textarea><div class="att-list"><button type="button" class="att-add" onclick="wlMemoPick()" title="파일 첨부 (끌어다 놓거나 캡처를 Ctrl+V로 붙여넣어도 돼요)">＋ 파일</button>${wlMemoPending.map((f, i) => `<span class="att-chip">📎 ${taxjEsc(f.name)}<button type="button" onclick="wlMemoUnpick(${i})" title="빼기" aria-label="빼기">×</button></span>`).join('')}</div></div><button class="btn primary xs" onclick="wlMemoAdd()">저장</button></div>`}
+    <div class="wl-memo-list">${!list.length ? `<div class="empty" style="padding:10px 0;">${q ? '검색과 맞는 메모가 없어요.' : '아직 메모가 없어요.'}</div>`
+      : q ? wlMemoGroups(list).map(([day, ms]) => `<div class="wl-memo-day"><span class="wl-memo-caret">▾</span>${taxjEsc(worklistDayLabel(day))}<span>${ms.length}</span></div>` + ms.map(m => wlMemoCardHtml(m, day, hl)).join('')).join('')
+      : (() => { const td = todayStr(), pins = list.filter(m => m.pin), rest = list.filter(m => !m.pin), now = rest.filter(m => String(m.at).slice(0, 10) === td), past = rest.filter(m => String(m.at).slice(0, 10) !== td);
+          return pins.map(m => wlMemoCardHtml(m, String(m.at).slice(0, 10), hl)).join('') + now.map(m => wlMemoCardHtml(m, td, hl)).join('')
+            + (past.length ? `<div class="wl-memo-past" onclick="wlMemoPastOpen=!wlMemoPastOpen; renderWlMemo();" title="${wlMemoPastOpen ? '접기' : '펼치기'}"><span class="wl-memo-caret">${wlMemoPastOpen ? '▾' : '▸'}</span>지난 메모 ${past.length}건</div>`
+              + (!wlMemoPastOpen ? '' : wlMemoGroups(past).map(([day, ms]) => { const open = day in wlMemoDayToggled ? wlMemoDayToggled[day] : true; return `<div class="wl-memo-day${open ? '' : ' shut'}" onclick="wlMemoDayToggled['${day}'] = ${!open}; renderWlMemo();" title="${open ? '접기' : '펼치기'}"><span class="wl-memo-caret">${open ? '▾' : '▸'}</span>${taxjEsc(worklistDayLabel(day))}<span>${ms.length}</span></div>` + (!open ? '' : ms.map(m => wlMemoCardHtml(m, day, hl)).join('')); }).join('')) : ''); })()}</div>`}`;
   try{ wlThumbFill(el); }catch(e){ console.warn(e); }
 }
 // [2026.11.02] "메모도 지난 날짜는 자동으로 접히게"(요청) - 오늘 메모만 펼치고 지난 날짜는 접음(날짜 제목을 누르면 펼치기·접기, 이 창에서만 기억). 검색할 때는 모두 펼침
@@ -5211,7 +5270,7 @@ function renderWorklistBody(){
   const ghosts = wlCheckedOn(date);   // [2026.12.10] 이 날 확인하고 넘긴 일
   body.innerHTML = sched + (dayTasks.length || ghosts.length ? `
       <div class="wl-day-head" style="display:flex; align-items:center; justify-content:space-between; gap:8px;"><span>${dayTasks.length}건 · 남은 일 ${left}건${ghosts.length ? ` · 확인함 ${ghosts.length}건` : ''}</span>${(left && date >= todayS) ? `<button class="btn ghost xs" onclick="postponeDayLeft('${date}')" title="이 날 남은 일을 모두 다음 날로">남은 일 ${date === todayS ? '내일로' : '다음 날로'} →</button>` : ''}</div>
-      <ul class="task-list wl-cols">${dayTasks.length ? `<li class="wl-gh"><div class="wl-g"><div>제목</div><div>진행도</div><div>완료여부</div><div>관리</div></div></li>` : ''}${dayTasks.map(t => wlTaskRow(t)).join('')}${ghosts.map(t => wlCheckGhostHtml(t, date)).join('')}</ul>`
+      <ul class="task-list wl-cols">${dayTasks.length ? `<li class="wl-gh"><div class="wl-g"><div>제목</div><div>진행도</div><div>완료여부</div></div></li>` : ''}${dayTasks.map(t => wlTaskRow(t)).join('')}${ghosts.map(t => wlCheckGhostHtml(t, date)).join('')}</ul>`
     : `<div class="empty">이 날은 등록된 할 일이 없어요.</div>`);
 }
 
@@ -5488,6 +5547,7 @@ function vatTHelpHtml(h, year, period, comb){
 const ICON_BULB = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2V17h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>';
 // [2026.10.19] "총괄도 회사웹 스타일 따라가게"(요청) - 메모 = 문서, 신고도움 = 클립(회사웹 부가세 표와 같은 모양)
 const ICON_MEMO_DOC = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>';
+const ICON_PIN = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg>';   // [2026.12.18] 메모 고정
 const ICON_CLIP = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
 const ICON_PREV_PERIOD = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h9a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M6 7H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h1"/><path d="M14.5 9.5L12 12l2.5 2.5"/><path d="M12 12h4.5"/></svg>';
 // [2026.11.11] "결산 회사 메모 옆에 부가세 TIP - 여러 해·분기별 내역을 한 번에"(요청) - 회사웹 부가세 Tip(s__vatFilingTargets[거래처].__help, 조회만)
