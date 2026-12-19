@@ -3051,7 +3051,7 @@ const ICONS = {
 
 // [2026.11.11] 계산기(요청) - 하위메뉴 = 계산법. 새 계산법은 CALC_VIEWS에 [id, 이름]을 넣고 CALC_RENDER[id]에 화면을 만들면 됨(입력값은 이 기기에만 잠깐 보관, 시트에는 안 올림)
 // [2026.12.10] 일용직 소득세 추가(요청: "일용급여 지급방식에 따른 소득세, 고용보험 계산법 … 개인웹 계산기에도 넣어줘")
-const CALC_VIEWS = [['taxback', '세액역산'], ['supply', '공급대가 나누기'], ['wh', '원천징수 역산'], ['daily', '일용직 소득세'], ['pen', '가산세'], ['int', '이자 계산'], ['days', '날짜 계산'], ['prorate', '급여 일할계산']];   // [2026.11.25] 날짜 계산·급여 일할계산 추가(요청)
+const CALC_VIEWS = [['taxback', '세액역산'], ['supply', '공급대가 나누기'], ['wh', '원천징수 역산'], ['daily', '일용직 소득세'], ['pen', '가산세'], ['int', '이자 계산'], ['days', '날짜 계산'], ['prorate', '급여 일할계산'], ['insyear', '4대보험 연간 정산'], ['insquit', '퇴사 보험료 정산'], ['artist', '예술인 고용보험'], ['labor', '노무제공자 3.3%·보험']];   // [2026.12.19] 업무폴더 계산 엑셀을 계산기로(요청)   // [2026.11.25] 날짜 계산·급여 일할계산 추가(요청)
    // [2026.11.25] 이자 계산(비영업대금·당좌대출이자율) 추가(요청)
    // [2026.11.19] 가산세(요청: 부가세·종소세·법인세 가산세 내용 + 계산기)   // [2026.11.11] 계산법 추가(요청)
 const CALC_RENDER = {};
@@ -3181,6 +3181,7 @@ const NAV_SUBMENUS = {
     {anchor:'settings-ai',      label:'AI기초세팅'},   // [2026.12.16] "초기화 상태에서 Claude·Aside 설정을 그대로 다시 할 수 있게 참고 메뉴로"(요청)
     {anchor:'settings-recurring', label:'반복 할 일'},
     {anchor:'settings-backup',  label:'자동 백업'},
+    {anchor:'settings-workdir', label:'업무폴더 자료'},   // [2026.12.19] 업무폴더 매뉴얼·양식 가져오기(요청)
     {anchor:'settings-reset',   label:'데이터 초기화'},
   ],
 };
@@ -15228,6 +15229,190 @@ CALC_RENDER.prorate = el => {
   calcSaveWire(el, 'prorate', () => JSON.parse(JSON.stringify(calcPr)), sv => { calcPr = Object.assign(CALC_PR_DEF(), sv); save(); renderCalc(true); });
   out();
 };
+// ── [2026.12.19] 업무폴더 계산 엑셀을 계산기로(요청 "업무폴더의 매뉴얼·양식·계산기 등 개인웹에 구현")
+//   ★2026 급여양식 및 급여계산기.xlsx(예술인·소프트웨어기술자·퇴직정산계산기 시트), 2025년 귀속 4대보험료 정산 계산기.xlsx 의 수식을 그대로 옮김.
+//   요율은 엑셀에 있던 값이 기본값이고 칸에서 고칠 수 있음(해마다 바뀌므로 확인하고 쓰기). 입력값은 이 기기에만 잠깐 보관
+const calcT10 = n => Math.trunc(n / 10) * 10;   // 엑셀 TRUNC(x,-1)·ROUNDDOWN(x,-1)
+function calcXState(key, def){ try{ return Object.assign(def, JSON.parse(localStorage.getItem(key) || 'null') || {}); }catch(e){ return def; } }
+function calcXRate(v){ const n = parseFloat(String(v == null ? '' : v).replace(/[^\d.]/g, '')); return isNaN(n) ? null : n; }
+// 요율 칸(소수 입력) - 칸 이름은 data-rt
+function calcXWireRates(el, st, key, out){
+  el.querySelectorAll('input[data-rt]').forEach(i => i.addEventListener('input', () => { i.value = i.value.replace(/[^\d.]/g, ''); st[i.dataset.rt] = i.value; try{ localStorage.setItem(key, JSON.stringify(st)); }catch(e){} out(); }));
+}
+const calcXRateF = (lab, k, v) => `<label class="calc-f sm" style="margin-top:8px;"><span>${lab}</span><input class="calc-mid" data-rt="${k}" inputmode="decimal" value="${escapeAttr(v)}"><em>%</em></label>`;
+const calcXRow = (lab, k, cls) => `<div class="calc-r rest${cls ? ' ' + cls : ''}"><span>${lab}</span><b data-o="${k}" title="누르면 복사"></b></div>`;
+const calcXSet = (el, k, v) => { const b = el.querySelector(`[data-o="${k}"]`); if(b) b.textContent = v == null || isNaN(v) ? '-' : (typeof v === 'string' ? v : calcWon(v)); };
+
+// 1) 4대보험 연간 정산(근로자분) - 정산 계산기.xlsx: 확정 건강·요양 = TRUNC(월평균보수×요율,-1)×개월, 고용 = TRUNC(보수총액×요율,-1), 정산 = 확정 − 급여에서 뗀 보험료
+const CALC_IY_DEF = () => ({ m: Array(12).fill(''), h:'3.545', l:'0.4591', e:'0.9', ph:'', pl:'', pe:'' });
+let calcIy = calcXState('sm_calc_insyear', CALC_IY_DEF());
+function calcIyRun(v){
+  const r = { h: calcXRate(v.h), l: calcXRate(v.l), e: calcXRate(v.e) }; if(r.h == null || r.l == null || r.e == null) return null;
+  const pays = (v.m || []).map(calcNum).filter(n => n != null && n > 0); if(!pays.length) return null;
+  const n = pays.length, tot = pays.reduce((a, b) => a + b, 0), avg = tot / n;
+  const ded = k => { const o = calcNum(v['p' + k]); return o != null ? o : pays.reduce((a, p) => a + calcT10(p * r[k] / 100), 0); };
+  const fin = { h: calcT10(avg * r.h / 100) * n, l: calcT10(avg * r.l / 100) * n, e: calcT10(tot * r.e / 100) };
+  const paid = { h: ded('h'), l: ded('l'), e: ded('e') };
+  return { n, tot, avg: Math.floor(avg), fin, paid, diff: { h: fin.h - paid.h, l: fin.l - paid.l, e: fin.e - paid.e } };
+}
+CALC_RENDER.insyear = el => {
+  const v = calcIy;
+  el.innerHTML = `<div class="calc-card">
+      <div class="calc-h">4대보험 연간 정산</div>
+      <div class="calc-sub">한 해 급여로 건강·요양·고용보험 정산액(근로자분)을 계산해요</div>
+      <div class="calc-pen-g"><div class="calc-pen-t">월별 급여 <i style="font-weight:600; color:#9f8a95;">(일한 달만 넣어요)</i></div>
+      ${(v.m || []).map((x, i) => `<label class="calc-f"><span>${i + 1}월</span><input class="calc-mid" data-f="m${i}" inputmode="numeric" placeholder="0" value="${escapeAttr(x || '')}"><em>원</em></label>`).join('')}</div>
+      <div class="calc-pen-g"><div class="calc-pen-t">요율 <i style="font-weight:600; color:#9f8a95;">(근로자분 · 엑셀 2025년 값 - 해마다 확인)</i></div>
+      ${calcXRateF('건강보험', 'h', v.h)}${calcXRateF('장기요양 <i>(보수 대비)</i>', 'l', v.l)}${calcXRateF('고용보험', 'e', v.e)}</div>
+      <div class="calc-pen-g"><div class="calc-pen-t">급여에서 뗀 보험료 합계 <i style="font-weight:600; color:#9f8a95;">(비우면 월급여 × 요율로 계산 · 4월 전년도 정산분은 빼고)</i></div>
+      <label class="calc-f"><span>건강보험</span><input class="calc-mid" data-f="ph" inputmode="numeric" value="${escapeAttr(v.ph || '')}"><em>원</em></label>
+      <label class="calc-f"><span>장기요양</span><input class="calc-mid" data-f="pl" inputmode="numeric" value="${escapeAttr(v.pl || '')}"><em>원</em></label>
+      <label class="calc-f"><span>고용보험</span><input class="calc-mid" data-f="pe" inputmode="numeric" value="${escapeAttr(v.pe || '')}"><em>원</em></label></div>
+      <div style="height:10px;"></div>
+      ${calcXRow('보수총액', 'tot')}${calcXRow('월평균보수액', 'avg')}
+      ${calcXRow('건강보험 정산액', 'dh', 'k')}${calcXRow('장기요양 정산액', 'dl', 'k')}${calcXRow('고용보험 정산액', 'de', 'k')}
+      <div class="calc-note" data-note></div>
+      <div style="text-align:center; margin-top:10px;"><button type="button" class="calc-btn ghost" data-reset>지우기</button></div>
+    </div>`;
+  const save = () => { try{ localStorage.setItem('sm_calc_insyear', JSON.stringify(calcIy)); }catch(e){} };
+  const out = () => {
+    (calcIy.m || []).forEach((x, i) => { calcIy.m[i] = calcIy['m' + i] != null ? calcIy['m' + i] : x; });
+    const r = calcIyRun(calcIy);
+    calcXSet(el, 'tot', r && r.tot); calcXSet(el, 'avg', r && r.avg);
+    ['h', 'l', 'e'].forEach(k => calcXSet(el, 'd' + k, r && r.diff[k]));
+    el.querySelector('[data-note]').innerHTML = r ? [`${r.n}개월 · 확정 보험료 건강 ${calcWon(r.fin.h)} · 요양 ${calcWon(r.fin.l)} · 고용 ${calcWon(r.fin.e)}`,
+      `뗀 보험료 건강 ${calcWon(r.paid.h)} · 요양 ${calcWon(r.paid.l)} · 고용 ${calcWon(r.paid.e)}`,
+      '정산액이 +면 더 낼 금액(추가 징수), −면 돌려받을 금액(환급)', '건강·요양 = 월평균보수 × 요율(10원 미만 버림) × 개월 / 고용 = 보수총액 × 요율(10원 미만 버림)'].join('<br>') : '월별 급여를 넣으면 계산해요.';
+  };
+  calcWireInputs(el, calcIy, 'sm_calc_insyear', () => { out(); save(); });
+  calcXWireRates(el, calcIy, 'sm_calc_insyear', out);
+  el.querySelector('[data-reset]').onclick = () => { calcIy = CALC_IY_DEF(); save(); renderCalc(true); };
+  out();
+};
+
+// 2) 퇴사 보험료 정산(건강·고용) - 급여계산기 '퇴직정산계산기' 시트: 월평균보수 = TRUNC(보수총액÷근무월수,-1)
+//    건강(요양) 납부할 = TRUNC(TRUNC(월평균×요율,-1)×산정월수,-1) / 고용 = TRUNC(월평균×요율,-1)×근무월수 / 정산 = 납부할 − 납부한
+const CALC_IQ_DEF = () => ({ b:'', c:'', e:'', fh:'', fl:'', fe:'', h:'3.545', l:'0.4591', u:'0.9' });
+let calcIq = calcXState('sm_calc_insquit', CALC_IQ_DEF());
+function calcIqRun(v){
+  const b = calcNum(v.b), c = calcNum(v.c), e = calcNum(v.e) == null ? c : calcNum(v.e), r = { h: calcXRate(v.h), l: calcXRate(v.l), u: calcXRate(v.u) };
+  if(b == null || !c || c <= 0 || r.h == null || r.l == null || r.u == null) return null;
+  const avg = calcT10(b / c);
+  const due = { h: calcT10(calcT10(avg * r.h / 100) * e), l: calcT10(calcT10(avg * r.l / 100) * e), e: calcT10(avg * r.u / 100) * c };
+  const paid = { h: calcNum(v.fh) || 0, l: calcNum(v.fl) || 0, e: calcNum(v.fe) || 0 };
+  return { avg, e, due, paid, diff: { h: due.h - paid.h, l: due.l - paid.l, e: due.e - paid.e } };
+}
+CALC_RENDER.insquit = el => {
+  const v = calcIq;
+  el.innerHTML = `<div class="calc-card">
+      <div class="calc-h">퇴사 보험료 정산</div>
+      <div class="calc-sub">퇴사자의 건강·장기요양·고용보험 정산 보험료(근로자분)를 계산해요</div>
+      <label class="calc-f"><span>보수총액 <i>(그 해)</i></span><input class="calc-big" data-f="b" inputmode="numeric" placeholder="0" value="${escapeAttr(v.b || '')}"><em>원</em></label>
+      <label class="calc-f"><span>근무월수 <i>(하루라도 일한 달)</i></span><input class="calc-mid" data-f="c" inputmode="numeric" value="${escapeAttr(v.c || '')}"><em>개월</em></label>
+      <label class="calc-f"><span>산정월수 <i>(건강보험 부과된 달 · 비우면 근무월수)</i></span><input class="calc-mid" data-f="e" inputmode="numeric" value="${escapeAttr(v.e || '')}"><em>개월</em></label>
+      <div class="calc-pen-g"><div class="calc-pen-t">이미 낸(급여에서 뗀) 보험료 <i style="font-weight:600; color:#9f8a95;">(4월 전년도 정산분은 빼고)</i></div>
+      <label class="calc-f"><span>건강보험</span><input class="calc-mid" data-f="fh" inputmode="numeric" value="${escapeAttr(v.fh || '')}"><em>원</em></label>
+      <label class="calc-f"><span>장기요양</span><input class="calc-mid" data-f="fl" inputmode="numeric" value="${escapeAttr(v.fl || '')}"><em>원</em></label>
+      <label class="calc-f"><span>고용보험</span><input class="calc-mid" data-f="fe" inputmode="numeric" value="${escapeAttr(v.fe || '')}"><em>원</em></label></div>
+      <div class="calc-pen-g"><div class="calc-pen-t">요율 <i style="font-weight:600; color:#9f8a95;">(근로자분 · 엑셀 값 - 해마다 확인)</i></div>
+      ${calcXRateF('건강보험', 'h', v.h)}${calcXRateF('장기요양 <i>(보수 대비)</i>', 'l', v.l)}${calcXRateF('고용보험', 'u', v.u)}</div>
+      <div style="height:10px;"></div>
+      ${calcXRow('월평균보수액', 'avg')}
+      ${calcXRow('건강보험 정산', 'dh', 'k')}${calcXRow('장기요양 정산', 'dl', 'k')}${calcXRow('고용보험 정산', 'de', 'k')}
+      <div class="calc-note" data-note></div>
+      <div style="text-align:center; margin-top:10px;"><button type="button" class="calc-btn ghost" data-reset>지우기</button></div>
+    </div>`;
+  const out = () => {
+    const r = calcIqRun(calcIq);
+    calcXSet(el, 'avg', r && r.avg); ['h', 'l', 'e'].forEach(k => calcXSet(el, 'd' + k, r && r.diff[k]));
+    el.querySelector('[data-note]').innerHTML = r ? [`납부할 보험료 건강 ${calcWon(r.due.h)} · 요양 ${calcWon(r.due.l)} · 고용 ${calcWon(r.due.e)}`,
+      '정산이 +면 퇴사 급여에서 더 뗄 금액, −면 돌려줄 금액', '고용보험은 10원 단위 차이가 날 수 있어요(엑셀 메모)'].join('<br>') : '보수총액과 근무월수를 넣으면 계산해요.';
+  };
+  calcWireInputs(el, calcIq, 'sm_calc_insquit', out);
+  calcXWireRates(el, calcIq, 'sm_calc_insquit', out);
+  el.querySelector('[data-reset]').onclick = () => { calcIq = CALC_IQ_DEF(); try{ localStorage.setItem('sm_calc_insquit', JSON.stringify(calcIq)); }catch(e){} renderCalc(true); };
+  out();
+};
+
+// 3) 예술인 고용보험 - 급여계산기 '예술인' 시트 + '예술인 참고사항'
+//    일반(계약 1개월 이상): 계약일수 = 종료−시작+1, 월평균소득 = (31일 또는 30일 미만이면 계약금액, 아니면 ROUND(계약금액÷일수)×30), 월보수액 = 월평균소득×75%(원 미만 버림)
+//      월 고용보험료(사업주+근로자) = MAX(TRUNC(월보수액×1.6%,-1), 12,800) · 근로자 = TRUNC(÷2,-1) · 정산 보수액 = 계약금액×75%, 정산 근로자분 = ×0.8%
+//    단기(1개월 미만): 소득 하한 없음 · 근로자분 = 계약금액×75%×0.8%(원 미만 버림) · 둘 다 사업소득 3.3% 같이 계산
+const CALC_AR_DEF = () => ({ t:'gen', g:'', s:'', e:'' });
+let calcAr = calcXState('sm_calc_artist', CALC_AR_DEF());
+function calcArRun(v){
+  const g = calcNum(v.g); if(g == null || g <= 0) return null;
+  const it = calcT10(g * 0.03), lt = calcT10(it * 0.1);
+  if(v.t === 'short'){ const emp = Math.floor(g * 0.75 * 0.008); return { short:true, g, it, lt, emp, net: g - it - lt - emp }; }
+  if(!/^\d{4}-\d\d-\d\d$/.test(v.s || '') || !/^\d{4}-\d\d-\d\d$/.test(v.e || '')) return { g, it, lt, need:true };
+  const days = Math.round((new Date(v.e + 'T00:00:00') - new Date(v.s + 'T00:00:00')) / 86400000) + 1; if(days <= 0) return { g, it, lt, err:'종료일이 시작일보다 빨라요' };
+  const avg = (days === 31 || days < 30) ? g : Math.round(g / days) * 30, pay = Math.floor(avg * 0.75);
+  const mon = Math.max(calcT10(pay * 0.016), 12800), monW = calcT10(mon / 2);
+  const settle = g * 0.75, empW = Math.floor(settle * 0.008);
+  return { g, it, lt, days, avg, pay, mon, monW, settle, empW, net: g - it - lt - empW, under: avg < 500000, shortLike: days < 30 };
+}
+CALC_RENDER.artist = el => {
+  const v = calcAr, seg = (f, opts) => `<div class="calc-seg">${opts.map(([o, l]) => `<button type="button" data-seg="${f}" data-v="${o}" class="${(v[f] || opts[0][0]) === o ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  el.innerHTML = `<div class="calc-card">
+      <div class="calc-h">예술인 고용보험</div>
+      <div class="calc-sub">계약금액·기간으로 예술인 고용보험료와 3.3%를 같이 계산해요</div>
+      ${seg('t', [['gen', '일반 (계약 1개월 이상)'], ['short', '단기 (1개월 미만)']])}
+      <label class="calc-f"><span>계약금액</span><input class="calc-big" data-f="g" inputmode="numeric" placeholder="0" value="${escapeAttr(v.g || '')}"><em>원</em></label>
+      ${v.t === 'short' ? '' : `<label class="calc-f"><span>계약시작일</span><input class="calc-mid" type="date" data-d="s" value="${escapeAttr(v.s || '')}"></label>
+      <label class="calc-f"><span>계약종료일</span><input class="calc-mid" type="date" data-d="e" value="${escapeAttr(v.e || '')}"></label>`}
+      <div style="height:10px;"></div>
+      ${v.t === 'short' ? `${calcXRow('고용보험 근로자분 <i>(×75%×0.8%)</i>', 'emp', 'k')}` : `${calcXRow('계약일수', 'days')}${calcXRow('월평균소득', 'avg')}${calcXRow('월보수액 <i>(고용보험 신고액)</i>', 'pay')}
+      ${calcXRow('월 고용보험료 <i>(사업주+근로자)</i>', 'mon')}${calcXRow('월 근로자 부담', 'monW')}${calcXRow('정산 보수액 <i>(계약금×75%)</i>', 'settle')}${calcXRow('정산 근로자분 <i>(×0.8%)</i>', 'empW', 'k')}`}
+      ${calcXRow('소득세 <i>(3%)</i>', 'it')}${calcXRow('지방소득세', 'lt')}${calcXRow('실지급액', 'net', 'k')}
+      <div class="calc-note" data-note></div>
+    </div>`;
+  const save = () => { try{ localStorage.setItem('sm_calc_artist', JSON.stringify(calcAr)); }catch(e){} };
+  const out = () => {
+    const r = calcArRun(calcAr), sh = calcAr.t === 'short';
+    ['it', 'lt'].forEach(k => calcXSet(el, k, r && r[k]));
+    if(sh) calcXSet(el, 'emp', r && r.emp); else ['days', 'avg', 'pay', 'mon', 'monW', 'settle', 'empW'].forEach(k => calcXSet(el, k, r && !r.need && !r.err ? (k === 'days' ? `${r.days}일` : r[k]) : null));
+    calcXSet(el, 'net', r && r.net);
+    el.querySelector('[data-note]').innerHTML = !r ? '계약금액을 넣으면 계산해요.' : r.err ? `<b style="color:#f7a8c6;">${r.err}</b>` : r.need ? '계약 시작일·종료일을 넣으면 고용보험료도 계산해요.' : [
+      sh ? '단기예술인은 소득 하한 없이 고용보험 대상 · 노무제공 달의 다음 달 1~15일에 단기노무제공내용 확인신고' : '',
+      !sh && r.shortLike ? '<b style="color:#f7a8c6;">계약기간이 1개월 미만이면 단기예술인이에요(위에서 단기로 바꿔 보세요)</b>' : '',
+      !sh && r.under ? '<b style="color:#f7a8c6;">월평균소득 50만원 미만 - 일반예술인 고용보험 가입 제외</b>' : '',
+      !sh ? '월 보험료 하한 12,800원(기준보수 80만원) · 계약 종료 후 상실신고, 잔금 지급 때 공단 산정 보험료 일괄 공제' : '',
+      '실지급액 = 계약금액 − 소득세 − 지방소득세 − 고용보험 근로자분', '엑셀은 2025년 기준이에요 - 2026년 요율·하한액은 공단 모의계산기로 확인'].filter(Boolean).join('<br>');
+  };
+  el.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { calcAr[b.dataset.seg] = b.dataset.v; save(); renderCalc(true); });
+  el.querySelectorAll('[data-d]').forEach(i => i.addEventListener('change', () => { calcAr[i.dataset.d] = i.value; save(); out(); }));
+  calcWireInputs(el, calcAr, 'sm_calc_artist', out);
+  out();
+};
+
+// 4) 노무제공자(소프트웨어기술자 등) 3.3%·고용·산재 - 급여계산기 '소프트웨어기술자' 시트
+//    필요경비 = 총급여×15.7% · 월보수액 = TRUNC(총급여−경비,-1) · 소득세 = TRUNC(총급여×3%,-1) · 지방 = TRUNC(소득세×10%,-1)
+//    고용 = TRUNC(총급여×84.3%×1.6%÷2,-1) · 산재 = TRUNC(총급여×84.3%×산재요율÷2,-1) · 차인지급 = 총급여 − (소득세+지방+고용+산재)
+const CALC_LB_DEF = () => ({ g:'', ex:'15.7', ei:'1.6', ii:'0.56' });
+let calcLb = calcXState('sm_calc_labor', CALC_LB_DEF());
+function calcLbRun(v){
+  const g = calcNum(v.g), ex = calcXRate(v.ex), ei = calcXRate(v.ei), ii = calcXRate(v.ii); if(g == null || g <= 0 || ex == null || ei == null || ii == null) return null;
+  const base = g * (100 - ex) / 100, it = calcT10(g * 0.03), lt = calcT10(it * 0.1), emp = calcT10(base * ei / 100 / 2), acc = calcT10(base * ii / 100 / 2);
+  return { g, exp: Math.floor(g * ex / 100), pay: calcT10(g - g * ex / 100), it, lt, emp, acc, net: g - it - lt - emp - acc };
+}
+CALC_RENDER.labor = el => {
+  const v = calcLb;
+  el.innerHTML = `<div class="calc-card">
+      <div class="calc-h">노무제공자 3.3%·보험</div>
+      <div class="calc-sub">소프트웨어기술자 등 노무제공자의 3.3%와 고용·산재보험(근로자분)을 계산해요</div>
+      <label class="calc-f"><span>총급여 <i>(세전)</i></span><input class="calc-big" data-f="g" inputmode="numeric" placeholder="0" value="${escapeAttr(v.g || '')}"><em>원</em></label>
+      <div class="calc-pen-g"><div class="calc-pen-t">요율 <i style="font-weight:600; color:#9f8a95;">(엑셀 값 - 직종·해마다 확인)</i></div>
+      ${calcXRateF('필요경비율', 'ex', v.ex)}${calcXRateF('고용보험 <i>(합계, 반씩)</i>', 'ei', v.ei)}${calcXRateF('산재보험 <i>(합계, 반씩)</i>', 'ii', v.ii)}</div>
+      <div style="height:10px;"></div>
+      ${calcXRow('필요경비', 'exp')}${calcXRow('월보수액', 'pay')}${calcXRow('소득세 <i>(3%)</i>', 'it')}${calcXRow('지방소득세', 'lt')}${calcXRow('고용보험 <i>(근로자분)</i>', 'emp')}${calcXRow('산재보험 <i>(근로자분)</i>', 'acc')}
+      ${calcXRow('차인지급액 <i>(세후)</i>', 'net', 'k')}
+      <div class="calc-note">고용·산재 = (총급여 − 필요경비) × 요율 ÷ 2, 10원 미만 버림</div>
+    </div>`;
+  const out = () => { const r = calcLbRun(calcLb); ['exp', 'pay', 'it', 'lt', 'emp', 'acc', 'net'].forEach(k => calcXSet(el, k, r && r[k])); };
+  calcWireInputs(el, calcLb, 'sm_calc_labor', out);
+  calcXWireRates(el, calcLb, 'sm_calc_labor', out);
+  out();
+};
 CALC_RENDER.taxback = el => {
   el.innerHTML = `<div class="calc-card">
       <div class="calc-h">세액역산</div>
@@ -15770,6 +15955,15 @@ function renderSettings(){
         <button class="btn xs" onclick="showBackups()">백업 목록</button>
       </div>
 
+      <!-- [2026.12.19] "업무폴더의 매뉴얼·양식·계산 자료를 개인웹에 다 구현해줘(거래처 개별 정보는 빼고)"(요청) - 이 화면 파일은 공개라서 회사 자료 내용은 여기 넣지 않고, 따로 받은 파일(업무폴더_자료.json)을 골라 내 데이터(시트)에만 넣음 -->
+      <div class="settings-block" id="settings-workdir">
+        <div>
+          <h3>업무폴더 자료 가져오기</h3>
+          <div class="hint">업무폴더_자료.json 파일을 고르면 매뉴얼·서식·법령에 업무폴더 자료를 넣어요. 이미 넣은 항목은 건너뛰고, 원본 파일은 드라이브에 그대로 둬요.</div>
+        </div>
+        <button class="btn xs" onclick="smFileInput('smWorkdirInput', workdirImport)">파일 고르기</button>
+      </div>
+
       <div class="settings-block" id="settings-reset">
         <div class="row">
           <div>
@@ -16227,6 +16421,7 @@ function manualOnSearch(v){ manualSearch = v; renderManuals(); const el = docume
 function renderManuals(){
   const el = document.getElementById('tab-manuals');
   if(!el) return;
+  smOrigRemember();   // [2026.12.19] 업무폴더 원본 첨부 기억(지울 때 휴지통으로 안 보냄)
   const q = manualSearch.trim().toLowerCase();
   // [2026.10.22] 첨부파일 안 내용도 검색(요청) - 드라이브 본문 검색 결과가 오면 다시 그림
   const qRaw = manualSearch.trim();
@@ -16297,6 +16492,34 @@ function renderManuals(){
 }
 
 // [2026.12.03] 자주 찾는(즐겨찾기) ★ - 매뉴얼·서식·법령·계정과목 공통(요청). 항목에 fav:true로 저장(다른 내용과 같이 Google 시트에 저장)
+// [2026.12.19] 업무폴더 자료 가져오기(요청 "업무폴더에 매뉴얼, 양식, 계산 이런 게 많은데 개인웹에 구현 - 거래처 개별 정보는 안 해도 됨")
+//   파일(업무폴더_자료.json) = { v, forms:[{cat,title,files,src}], laws:[{cat,kind,title,files,src}], manuals:[{cat,title,body,files,refs,src}] }
+//   - 더하기만 함(기존 항목은 고치거나 지우지 않음). 같은 자료(src+제목)가 이미 있으면 건너뜀 → 두 번 골라도 겹치지 않음
+//   - 첨부는 업무폴더 원본 파일 링크(orig:true). 이 웹의 드라이브 권한(drive.file)으로는 원본을 휴지통에 보낼 수 없고, 아래 smOrigIds로도 한 번 더 막음
+const smOrigIds = new Set();
+function smOrigRemember(){ [manuals, forms, laws].forEach(L => (L || []).forEach(x => [].concat(x.files || [], ...(x.versions || []).map(v => v.files || [])).forEach(f => { if(f && f.orig) smOrigIds.add(f.id); }))); }
+async function workdirImport(input){
+  const file = input && input.files && input.files[0]; if(!file) return;
+  let d; try{ d = JSON.parse(await file.text()); }catch(e){ smAlert('파일을 읽지 못했어요', '업무폴더_자료.json 파일을 골라 주세요.', { tone:'danger' }); return; }
+  if(!d || !Array.isArray(d.manuals) || !Array.isArray(d.forms)){ smAlert('업무폴더 자료 파일이 아니에요', '업무폴더_자료.json 파일을 골라 주세요.', { tone:'danger' }); return; }
+  const key = x => `${x.src || ''}|${x.title || ''}`, today = todayStr(), now = new Date().toISOString();
+  const mk = (L, have) => { const s = new Set(have.map(x => x.wsrc).filter(Boolean)); return (L || []).filter(x => x && x.title && !s.has(key(x))); };
+  const addM = mk(d.manuals, manuals), addF = mk(d.forms, forms), addL = mk(d.laws || [], laws);
+  if(!addM.length && !addF.length && !addL.length){ smAlert('새로 넣을 자료가 없어요', '이 파일의 자료는 이미 다 들어가 있어요.', { icon:'✓' }); return; }
+  if(!(await smConfirm('업무폴더 자료를 넣을까요?', `매뉴얼 ${addM.length}개 · 서식 ${addF.length}개 · 법령 ${addL.length}개를 더해요. 지금 있는 항목은 그대로 둬요.`, { okText:'넣기' }))) return;
+  const orig = fs => (fs || []).map(f => Object.assign({}, f, { orig:true }));
+  addM.forEach(x => { if(!manualCats.includes(x.cat)) manualCats.push(x.cat);
+    manuals.push({ id: nextManualId++, cat: x.cat, title: x.title, refs: x.refs || [], body: x.body || '', files: orig(x.files), at: now, created: now, history: [], wsrc: key(x) }); });
+  [['forms', addF], ['laws', addL]].forEach(([k, L]) => {
+    L.forEach(x => { if(x.cat && x.cat !== '기타' && !libCatsRaw(k).includes(x.cat)) libSetCats(k, libCatList(k).filter(c => c !== '기타').concat(x.cat));
+      const o = { id: libNextId(k), cat: x.cat || '', title: x.title, memo: x.memo || '', at: today, versions:[{ v:1, at: libNow(), note:'업무폴더에서 가져옴', files: orig(x.files) }], edits:[], wsrc: key(x) };
+      if(k === 'laws') Object.assign(o, { kind: x.kind || '법령', docDate: x.docDate || '', docNo: '', url: '' });
+      libItems(k).push(o); });
+  });
+  smOrigRemember();
+  renderAll(); try{ renderNav(); }catch(e){}
+  smAlert('넣었어요', `매뉴얼 ${addM.length}개 · 서식 ${addF.length}개 · 법령 ${addL.length}개`, { icon:'✓' });
+}
 function smFavList(kind){ return kind === 'manual' ? manuals : kind === 'acct' ? acctItems : libItems(kind); }
 function smFavToggle(kind, id){
   const x = smFavList(kind).find(v => v.id === id); if(!x) return;
@@ -17216,6 +17439,7 @@ const ICON_UPLOAD = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none"
 function renderLib(k){
   const el = document.getElementById('tab-' + k);
   if(!el) return;
+  smOrigRemember();   // [2026.12.19]
   const L = LIB[k], all = libItems(k), cats = libCatList(k);
   if(L.sel && !cats.includes(L.sel)) L.sel = '';
   const q = libSearch[k].trim().toLowerCase();
@@ -17401,6 +17625,7 @@ async function smDriveUpload(file){
   return { id: r.id, name: r.name || file.name, url: r.webViewLink || `https://drive.google.com/file/d/${r.id}/view`, size: Number(r.size) || file.size || 0 };
 }
 async function smDriveTrash(id){
+  if(smOrigIds.has(id)) return;   // [2026.12.19] 업무폴더 원본 파일은 개인웹에서 지워도 휴지통에 보내지 않음
   try{ await smDriveFetch(`https://www.googleapis.com/drive/v3/files/${id}`, { method:'PATCH', headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ trashed:true }) }); }catch(e){ console.warn('첨부 휴지통 이동 실패', e); }
 }
 let linkUploadTarget = null;
