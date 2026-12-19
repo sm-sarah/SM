@@ -1095,6 +1095,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   #tab-worklist.wl-mode-home .cal-grid.wl-mcal-grid{ flex:1 1 0; min-height:0; grid-template-rows:auto; grid-auto-rows:minmax(74px, 1fr); }
   /* [2026.12.19] "저장됨 위치는 오른쪽 끝으로"(요청) - 홈·To do 화면은 폭을 넓게 쓰니 제목 줄도 같은 폭으로(저장 표시가 달력 오른쪽 끝에 맞음) */
   main:has(> #tab-worklist.active) > .page-head{ max-width:none; }
+  /* [2026.12.19] Today 아래 메모 - 펼친 채 조금 더 높게(목록 칸 230px까지, 나머지는 Today) */
+  .wl-col2 > #wlMemo:not(.wl-memo-closed) .wl-memo-list{ max-height:230px; min-height:110px; overflow-y:auto; }
   #tab-worklist:not(.wl-mode-home) .wl-main{ display:none; }
   #tab-worklist:not(.wl-mode-home) .wl-layout{ grid-template-columns:minmax(260px, 1fr) minmax(0, 1.8fr); }
   #tab-worklist:not(.wl-mode-home) .wl-layout.no-side{ grid-template-columns:minmax(0, 1fr); }
@@ -4206,7 +4208,7 @@ function renderWorklist(){
 
   el.innerHTML = `
     <div class="wl-layout ${refSections ? '' : 'no-side'}">
-    <aside class="wl-side">${refSections}${refSections ? '<div class="card" id="wlMemo"></div>' : ''}</aside><!-- [2026.11.02] "메모를 체크리스트 아래로"(요청) - 체크리스트가 없으면 예전처럼 Today 아래 -->
+    <aside class="wl-side">${refSections}</aside><!-- [2026.12.19] "메모는 Today 밑에, 펼쳐진 채로"(요청) - 체크리스트 아래 → Today 아래 --><!-- [2026.11.02] "메모를 체크리스트 아래로"(요청) - 체크리스트가 없으면 예전처럼 Today 아래 -->
     <div class="wl-col2"><!-- [2026.10.16] "메모는 평소엔 접히고, Today 아래로"(요청) -->
     <div class="card wl-today-card">
       <div class="notice-top">
@@ -4241,7 +4243,7 @@ function renderWorklist(){
         <button class="btn primary" onclick="addTask()">추가</button>
       </div>
     </div>
-    ${refSections ? '' : '<div class="card" id="wlMemo"></div>'}
+    <div class="card" id="wlMemo"></div>
     </div>
     <div class="wl-main">
       <div class="card" id="wlMonthCal"></div>
@@ -5112,7 +5114,7 @@ function renderWlHistory(){
 }
 
 // [2026.10.15] "홈에 메모장 - 급하게 메모, 목록도 기록되고 검색도"(요청) - 적으면 날짜·시간과 함께 목록에 쌓이고(최신 위), 검색·수정·삭제
-let wlMemoSearch = '', wlMemoOpen = false;   // [2026.10.16] 평소엔 접힘(요청)
+let wlMemoSearch = '', wlMemoOpen = true;   // [2026.12.19] 늘 펼침(요청)   // [2026.10.16] 평소엔 접힘(요청)
 function wlMemoNow(){ const d = new Date(); return `${todayStr()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
 // [2026.12.07] "메모도 첨부파일, 이미지·PDF는 미리보기로"(요청) - 새 메모는 고른 파일을 모아 두었다가(wlMemoPending) 저장할 때 드라이브(SM_첨부파일)에 올림, 적어 둔 메모는 📎로 바로 추가.
 //   이미지·PDF(첫 쪽)는 메모 안에 작은 그림, 누르면 크게 보기. 적던 글(wlMemoDraft)은 파일을 고르는 사이 화면이 다시 그려져도 남김
