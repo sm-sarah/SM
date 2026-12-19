@@ -1843,6 +1843,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .mn-card-t{ font-size:14px; font-weight:800; color:var(--text); padding-right:22px; }
   .mn-card-p{ font-size:12px; color:var(--muted); line-height:1.45; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:2.9em; }
   .mn-card-s{ font-size:11px; color:var(--muted-soft); }
+  /* [2026.12.19] "매뉴얼 카드는 제목, 날짜만"(요청) - 내용 미리보기는 숨김(마우스를 올리면 내용 앞부분이 말풍선으로) */
+  .mn-card .mn-card-p{ display:none; }
+  .mn-card{ gap:4px; }
   .mn-card > .sm-fav{ position:absolute; top:9px; right:9px; }
   .mn-sec{ font-weight:800; font-size:13px; color:var(--primary-dark); margin:14px 0 8px; }
   .sm-fav{ display:inline-block; cursor:pointer; font-size:15px; line-height:1; color:#d8c3cd; padding:1px 4px 1px 0; vertical-align:-1px; user-select:none; }
@@ -16253,7 +16256,7 @@ function renderManuals(){
           <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oninput="manualOnSearch(this.value)"${sel ? '' : ' style="max-width:360px;"'}>
           <select class="mn-sort" onchange="setManualSort(this.value)" title="정렬">${MANUAL_SORTS.map(([v, l]) => `<option value="${v}" ${v === manualSort ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           ${list.length && !sel ? (() => {   // [2026.12.03] "목록만 보면 여백이 너무 많음"(요청) - 첫 화면은 카드 바둑판(제목·내용 첫 줄·분야·날짜), 자주 찾는(★) 묶음이 맨 위, 전체면 분야별 묶음
-              const card = m => `<div class="mn-card" role="button" tabindex="0" onclick="manualSel=${m.id}; renderManuals();" onkeydown="if(event.key==='Enter'){ manualSel=${m.id}; renderManuals(); }">${smFavBtn('manual', m.id, m.fav)}<span class="mn-card-t">${taxjEsc(m.title)}</span><span class="mn-card-p">${taxjEsc(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120)) || '<span style="color:var(--muted-soft);">내용 없음</span>'}</span><span class="mn-card-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${(m.files || []).length ? ` · 첨부 ${m.files.length}` : ''}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></div>`;
+              const card = m => `<div class="mn-card" role="button" tabindex="0" title="${escapeAttr(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120))}" onclick="manualSel=${m.id}; renderManuals();" onkeydown="if(event.key==='Enter'){ manualSel=${m.id}; renderManuals(); }">${smFavBtn('manual', m.id, m.fav)}<span class="mn-card-t">${taxjEsc(m.title)}</span><span class="mn-card-p">${taxjEsc(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120)) || '<span style="color:var(--muted-soft);">내용 없음</span>'}</span><span class="mn-card-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${(m.files || []).length ? ` · 첨부 ${m.files.length}` : ''}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></div>`;
               const favs = list.filter(m => m.fav), rest = list.filter(m => !m.fav), secs = [];
               if(favs.length) secs.push(['★ 자주 찾는', favs]);
               if(manualCat || q) { if(rest.length) secs.push([favs.length ? '나머지' : '', rest]); }
