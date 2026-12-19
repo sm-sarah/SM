@@ -1858,6 +1858,10 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .mn-view-head{ display:flex; justify-content:space-between; align-items:flex-start; gap:10px; padding-bottom:12px; margin-bottom:12px; border-bottom:1px solid var(--border); }
   .mn-view-cat{ display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; background:var(--primary-soft); font-size:11.5px; font-weight:700; color:var(--primary-dark); vertical-align:3px; cursor:pointer; }
   .mn-cats{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .mn-tools{ display:flex; gap:6px; align-items:center; flex-shrink:0; }
+  .mn-ibtn{ width:34px; height:34px; padding:0; border-radius:50%; border:1px solid transparent; background:transparent; color:var(--muted); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; }
+  .mn-ibtn:hover{ background:var(--primary-soft); color:var(--primary-dark); }
+  .mn-ibtn.primary{ background:var(--primary); color:#fff; } .mn-ibtn.primary:hover{ background:var(--primary-dark); color:#fff; }
   .mn-cat{ border:1px solid var(--border); background:#fff; color:var(--text); border-radius:999px; padding:4px 11px; font:inherit; font-size:12.5px; font-weight:700; cursor:pointer; }
   .mn-cat span{ color:var(--muted); font-weight:600; font-size:11.5px; }
   .mn-cat:hover{ border-color:var(--primary); }
@@ -16440,9 +16444,9 @@ function renderManuals(){
     <div class="card">
       <div class="cl-head">
         <div class="mn-cats"><!-- [2026.12.11] "전체/매뉴얼명(분야)별로 조회"(요청) - 분야 칩, 누르면 그 분야 목록만 -->${['', ...manualCats.concat([...new Set(manuals.map(m => m.cat))].filter(c => c && !manualCats.includes(c)))].filter(c => !c || cnt(c)).map(c => `<button type="button" class="mn-cat${manualCat === c ? ' on' : ''}" onclick="setManualCat('${escapeAttr(c).replace(/'/g, "\\'")}')">${c ? taxjEsc(c) : '전체'} <span>${cnt(c)}</span></button>`).join('')}</div>
-        <div style="display:flex; gap:6px; align-items:center;">
-          <button class="btn ghost xs" onclick="manualEditCats()">분야 관리</button>
-          <button class="btn primary xs" onclick="manualAdd()">매뉴얼 추가</button>
+        <div class="mn-tools"><!-- [2026.12.19] "여기 스타일도 별로야"(요청) - 분야가 늘면 글자 버튼이 두 줄로 꺾여서 시안 C(둥근 아이콘 두 개, 마우스 올리면 이름) -->
+          <button class="mn-ibtn" title="분야 관리" aria-label="분야 관리" onclick="manualEditCats()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="8" cy="18" r="2" fill="#fff"/></svg></button>
+          <button class="mn-ibtn primary" title="매뉴얼 추가" aria-label="매뉴얼 추가" onclick="manualAdd()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
         </div>
       </div>
       <div class="mn-layout${sel ? '' : ' list-only'}">
