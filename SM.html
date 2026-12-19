@@ -1425,8 +1425,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   @media (hover:none){ .wl-side .notice-item .row-actions{ opacity:0; } .wl-side .notice-item:focus-within .row-actions{ opacity:1; } }
   .wl-side .notice-item.imp:not(.done){ box-shadow:inset 3px 0 0 #f5c26b; }
   .wl-side .chk-okc{ flex:none; width:56px; display:flex; align-items:center; justify-content:center; border-left:1px solid #f3e8ee; margin:8px 0; }
-  .wl-side .notice-item .chk-okc input{ width:24px; height:24px; border:1px solid var(--border); border-radius:7px; }
-  .wl-side .notice-item .chk-okc input::after{ content:''; position:absolute; left:8px; top:4px; width:5px; height:10px; border:solid #c9bcc4; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .wl-side .notice-item .chk-okc input{ width:22px; height:22px; border:none; border-radius:50%; background:#f6edf2; }   /* [2026.12.19] 옅은 분홍 원(요청, 시안 B) */
+  .wl-side .notice-item .chk-okc input::after{ content:''; position:absolute; left:8px; top:4px; width:4px; height:9px; border:solid #d8c3cf; border-width:0 2px 2px 0; transform:rotate(45deg); }
   .wl-side .notice-item .chk-okc input:checked{ background:var(--primary); border-color:var(--primary); }
   .wl-side .notice-item .chk-okc input:checked::after{ left:8px; top:4px; border-color:#fff; }
   .wl-side .notice-item.done .notice-text{ text-decoration:line-through; color:var(--muted); }
