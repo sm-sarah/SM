@@ -1095,8 +1095,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   #tab-worklist.wl-mode-home .cal-grid.wl-mcal-grid{ flex:1 1 0; min-height:0; grid-template-rows:auto; grid-auto-rows:minmax(74px, 1fr); }
   /* [2026.12.19] "저장됨 위치는 오른쪽 끝으로"(요청) - 홈·To do 화면은 폭을 넓게 쓰니 제목 줄도 같은 폭으로(저장 표시가 달력 오른쪽 끝에 맞음) */
   main:has(> #tab-worklist.active) > .page-head{ max-width:none; }
-  /* [2026.12.19] Today 아래 메모 - 펼친 채 조금 더 높게(목록 칸 230px까지, 나머지는 Today) */
-  .wl-col2 > #wlMemo:not(.wl-memo-closed) .wl-memo-list{ max-height:230px; min-height:110px; overflow-y:auto; }
+  /* [2026.12.19] Today 아래 메모 - 펼친 채(목록 칸 150px까지, 나머지는 Today - "Today가 더 세로로 넓어야") */
+  .wl-col2 > #wlMemo:not(.wl-memo-closed) .wl-memo-list{ max-height:150px; min-height:80px; overflow-y:auto; }
   #tab-worklist:not(.wl-mode-home) .wl-main{ display:none; }
   #tab-worklist:not(.wl-mode-home) .wl-layout{ grid-template-columns:minmax(260px, 1fr) minmax(0, 1.8fr); }
   #tab-worklist:not(.wl-mode-home) .wl-layout.no-side{ grid-template-columns:minmax(0, 1fr); }
