@@ -15959,7 +15959,7 @@ function renderSettings(){
       <div class="settings-block" id="settings-workdir">
         <div>
           <h3>업무폴더 자료 가져오기</h3>
-          <div class="hint">업무폴더_자료.json 파일을 고르면 매뉴얼·서식·법령에 업무폴더 자료를 넣어요. 이미 넣은 항목은 건너뛰고, 원본 파일은 드라이브에 그대로 둬요.</div>
+          <div class="hint">업무폴더_자료.json 파일을 고르면 매뉴얼·서식·법령에 업무폴더 자료를 넣어요. 이미 넣은 항목은 건너뛰고(손대지 않은 매뉴얼은 본문만 새 내용으로 바꿔요), 원본 파일은 드라이브에 그대로 둬요.</div>
         </div>
         <button class="btn xs" onclick="smFileInput('smWorkdirInput', workdirImport)">파일 고르기</button>
       </div>
@@ -16505,11 +16505,18 @@ async function workdirImport(input){
   const key = x => `${x.src || ''}|${x.title || ''}`, today = todayStr(), now = new Date().toISOString();
   const mk = (L, have) => { const s = new Set(have.map(x => x.wsrc).filter(Boolean)); return (L || []).filter(x => x && x.title && !s.has(key(x))); };
   const addM = mk(d.manuals, manuals), addF = mk(d.forms, forms), addL = mk(d.laws || [], laws);
-  if(!addM.length && !addF.length && !addL.length){ smAlert('새로 넣을 자료가 없어요', '이 파일의 자료는 이미 다 들어가 있어요.', { icon:'✓' }); return; }
-  if(!(await smConfirm('업무폴더 자료를 넣을까요?', `매뉴얼 ${addM.length}개 · 서식 ${addF.length}개 · 법령 ${addL.length}개를 더해요. 지금 있는 항목은 그대로 둬요.`, { okText:'넣기' }))) return;
+  // [2026.12.19] 다시 가져오기 = 본문 갱신도. 요청 배경: "업무폴더 접근권한을 줬으니 거기 있는 내용으로 매뉴얼을 구현해야지" - 링크만 있던 본문을 실제 내용으로 바꾼 새 파일을 넣으면
+  //   업무폴더에서 가져온 매뉴얼(wsrc 같음) 중 Sarah가 손대지 않은 것(가져온 본문 지문 wh와 지금 본문이 같음, 예전 가져오기분은 수정 이력 없음)만 본문을 바꿔요. 고친 매뉴얼은 그대로 둬요
+  const wh = t => { let h = 5381; t = String(t || ''); for(let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h); };
+  const inM = new Map((d.manuals || []).filter(x => x && x.title).map(x => [key(x), x]));
+  const updM = manuals.filter(m => { const x = m.wsrc && inM.get(m.wsrc); if(!x || !x.body || x.body === m.body) return false;
+    return m.wh ? wh(m.body) === m.wh : !(m.history || []).length; });
+  if(!addM.length && !addF.length && !addL.length && !updM.length){ smAlert('새로 넣을 자료가 없어요', '이 파일의 자료는 이미 다 들어가 있어요.', { icon:'✓' }); return; }
+  if(!(await smConfirm('업무폴더 자료를 넣을까요?', `매뉴얼 ${addM.length}개 · 서식 ${addF.length}개 · 법령 ${addL.length}개를 더하고, 손대지 않은 매뉴얼 ${updM.length}개의 본문을 새 내용으로 바꿔요. 직접 고친 항목은 그대로 둬요.`, { okText:'넣기' }))) return;
+  updM.forEach(m => { const x = inM.get(m.wsrc); m.body = x.body; m.wh = wh(x.body); if(Array.isArray(x.refs) && x.refs.length) m.refs = x.refs; m.at = now; });
   const orig = fs => (fs || []).map(f => Object.assign({}, f, { orig:true }));
   addM.forEach(x => { if(!manualCats.includes(x.cat)) manualCats.push(x.cat);
-    manuals.push({ id: nextManualId++, cat: x.cat, title: x.title, refs: x.refs || [], body: x.body || '', files: orig(x.files), at: now, created: now, history: [], wsrc: key(x) }); });
+    manuals.push({ id: nextManualId++, cat: x.cat, title: x.title, refs: x.refs || [], body: x.body || '', files: orig(x.files), at: now, created: now, history: [], wsrc: key(x), wh: wh(x.body || '') }); });
   [['forms', addF], ['laws', addL]].forEach(([k, L]) => {
     L.forEach(x => { if(x.cat && x.cat !== '기타' && !libCatsRaw(k).includes(x.cat)) libSetCats(k, libCatList(k).filter(c => c !== '기타').concat(x.cat));
       const o = { id: libNextId(k), cat: x.cat || '', title: x.title, memo: x.memo || '', at: today, versions:[{ v:1, at: libNow(), note:'업무폴더에서 가져옴', files: orig(x.files) }], edits:[], wsrc: key(x) };
@@ -16518,7 +16525,7 @@ async function workdirImport(input){
   });
   smOrigRemember();
   renderAll(); try{ renderNav(); }catch(e){}
-  smAlert('넣었어요', `매뉴얼 ${addM.length}개 · 서식 ${addF.length}개 · 법령 ${addL.length}개`, { icon:'✓' });
+  smAlert('넣었어요', `매뉴얼 ${addM.length}개 · 서식 ${addF.length}개 · 법령 ${addL.length}개` + (updM.length ? ` · 본문 갱신 ${updM.length}개` : ''), { icon:'✓' });
 }
 function smFavList(kind){ return kind === 'manual' ? manuals : kind === 'acct' ? acctItems : libItems(kind); }
 function smFavToggle(kind, id){
