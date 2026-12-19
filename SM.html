@@ -1272,7 +1272,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .task-list.wl-cols .wl-gt-t{ display:block; line-height:20px; }
   .task-list.wl-cols .wl-cnt{ margin-left:6px; font-size:11px; color:var(--muted); font-weight:600; }
   .task-list.wl-cols .wl-gs{ display:flex; justify-content:center; gap:6px; }
-  .task-list.wl-cols .wl-gs{ gap:4px; } .task-list.wl-cols .wl-gs .icon-btn{ width:24px; height:24px; border:1px solid var(--border); border-radius:7px; background:#fff; } .task-list.wl-cols .wl-gs .icon-btn svg{ width:13px; height:13px; }   /* [2026.12.18] "크기가 좀 더 작아도"(요청) */
+  .task-list.wl-cols .wl-gs{ gap:4px; } .task-list.wl-cols .wl-gs .icon-btn{ width:20px; height:20px; border:1px solid var(--border); border-radius:6px; background:#fff; } .task-list.wl-cols .wl-gs .icon-btn svg{ width:13px; height:13px; }   /* [2026.12.19] "체크 관련 아이콘 더 작게"(요청) */   /* [2026.12.18] "크기가 좀 더 작아도"(요청) */
   .task-list.wl-cols .wl-st-ok.on{ background:var(--primary); border-color:var(--primary); color:#fff; }
   .task-list.wl-cols .wl-st-chk.on{ background:#fff4e0; border-color:#f5c26b; color:#b45309; }
   /* [2026.12.18] "관리 아이콘들이 피로도가 큼 → 제목에 가까이 가면 플로팅으로"(요청) - 관리 칸을 빼고, 제목 줄에 마우스를 올리면 제목 칸 오른쪽 끝에 떠 있는 작은 아이콘 줄 */
@@ -1425,10 +1425,10 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   @media (hover:none){ .wl-side .notice-item .row-actions{ opacity:0; } .wl-side .notice-item:focus-within .row-actions{ opacity:1; } }
   .wl-side .notice-item.imp:not(.done){ box-shadow:inset 3px 0 0 #f5c26b; }
   .wl-side .chk-okc{ flex:none; width:56px; display:flex; align-items:center; justify-content:center; border-left:1px solid #f3e8ee; margin:8px 0; }
-  .wl-side .notice-item .chk-okc input{ width:22px; height:22px; border:none; border-radius:50%; background:#f6edf2; }   /* [2026.12.19] 옅은 분홍 원(요청, 시안 B) */
-  .wl-side .notice-item .chk-okc input::after{ content:''; position:absolute; left:8px; top:4px; width:4px; height:9px; border:solid #d8c3cf; border-width:0 2px 2px 0; transform:rotate(45deg); }
+  .wl-side .notice-item .chk-okc input{ width:18px; height:18px; border:none; border-radius:50%; background:#f6edf2; }   /* [2026.12.19] 옅은 분홍 원(요청, 시안 B) */
+  .wl-side .notice-item .chk-okc input::after{ content:''; position:absolute; left:6.5px; top:3.5px; width:3.5px; height:7px; border:solid #d8c3cf; border-width:0 1.7px 1.7px 0; transform:rotate(45deg); }
   .wl-side .notice-item .chk-okc input:checked{ background:var(--primary); border-color:var(--primary); }
-  .wl-side .notice-item .chk-okc input:checked::after{ left:8px; top:4px; border-color:#fff; }
+  .wl-side .notice-item .chk-okc input:checked::after{ left:6.5px; top:3.5px; border-color:#fff; }
   .wl-side .notice-item.done .notice-text{ text-decoration:line-through; color:var(--muted); }
   .wl-side .notice-add{ border:none; background:none; text-align:left; padding:10px 2px 0; width:auto; font-size:12.5px; }
   .wl-side .notice-add:hover{ background:none; text-decoration:underline; }
