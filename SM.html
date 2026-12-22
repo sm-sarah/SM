@@ -16770,22 +16770,33 @@ async function lgDayEdit(sec, id){
   x = lgRowOf(sec, id, true); if(x){ const was = lgDayOf(x, sec, lgYm).dt; Object.assign(x, lgDayRead(sec, r, x)); if(sec !== 'yearly' && x.dt !== was) x.rep = x.dt === 'reg'; renderAll(); }   // 정기로 바꾸면 매월 반복도 같이
 }
 // ===== [2026.12.22] 청구기간 - "관리비는 12월에 11월께 되고, 가스비는 10.21~11.20 이런 식"(요청) =====
-//   perT: 'prev'(전월 한 달 - 달이 바뀌면 저절로 바뀜) · 'range'(perS ~ perE 'YYYY-MM-DD', 새 달엔 한 달씩 밀려서 가져옴) · ''(없음). 정한 적 없으면 관리비만 전월분으로 봄(공과금 표와 같은 기준)
-const LG_PER = ['없음', '전월 한 달', '기간 입력'];
-const lgPerT = x => x.perT != null ? x.perT : lgUtilKey(x.name || '') === '관리비' ? 'prev' : '';
+//   perT: 'mon'(perM 'YYYY-MM' - 월 하나) · 'range'(perS ~ perE 'YYYY-MM-DD') · ''(없음). "월이나 기간을 입력하게"(요청). 새 달엔 한 달씩 밀려서 가져옴. 정한 적 없으면 관리비만 전월분으로 봄(공과금 표와 같은 기준)
+const LG_PER = ['없음', '월', '기간'];
+const lgPerT = x => x.perT != null ? x.perT : lgUtilKey(x.name || '') === '관리비' ? 'mon' : '';
+const lgPerM = (x, ym) => x.perM || lgPrevYm(ym);
+const lgPerML = k => `${k.slice(0, 4)}년 ${Number(k.slice(5))}월`;
 const lgPerD = d => d ? `${Number(d.slice(5, 7))}.${Number(d.slice(8))}` : '';
-function lgPerTxt(x, ym){ const t = lgPerT(x); return t === 'prev' ? `${Number(lgPrevYm(ym).slice(5))}월분` : t === 'range' && (x.perS || x.perE) ? `${lgPerD(x.perS)} ~ ${lgPerD(x.perE)}` : ''; }
+function lgPerTxt(x, ym){ const t = lgPerT(x); return t === 'mon' ? `${Number(lgPerM(x, ym).slice(5))}월분` : t === 'range' && (x.perS || x.perE) ? `${lgPerD(x.perS)} ~ ${lgPerD(x.perE)}` : ''; }
 function lgPerShift(r, from, to){
-  if(r.perT !== 'range') return {};
+  if(r.perT !== 'range' && !(r.perT === 'mon' && r.perM)) return {};
   const n = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5));
+  if(r.perT === 'mon') return { perM: lgPrevYm(r.perM, -n) };
   const mv = d => { if(!d) return ''; const k = lgPrevYm(d.slice(0, 7), -n), last = (y, m) => new Date(y, m, 0).getDate(), day = Number(d.slice(8)), e0 = last(Number(d.slice(0, 4)), Number(d.slice(5, 7))), e1 = last(Number(k.slice(0, 4)), Number(k.slice(5))); return `${k}-${pad2(day === e0 ? e1 : Math.min(day, e1))}`; };   // 말일은 말일로
   return { perS: mv(r.perS), perE: mv(r.perE) };
 }
-function lgPerFields(x){ const t = lgPerT(x); return [{ label:'청구기간', options: LG_PER, value: LG_PER[t === 'prev' ? 1 : t === 'range' ? 2 : 0] }, { label:'청구 시작일', type:'date', value: x.perS || '' }, { label:'청구 종료일', type:'date', value: x.perE || '' }]; }
-function lgPerRead(a){ const t = LG_PER.indexOf(a[0]), s = String(a[1] || ''), e = String(a[2] || ''); return t === 2 && (s || e) ? { perT:'range', perS: s && e && s > e ? e : s, perE: s && e && s > e ? s : e } : { perT: t === 1 ? 'prev' : '', perS:'', perE:'' }; }
+function lgPerFields(x){
+  const t = lgPerT(x), m = lgPerM(x, lgYm), ms = Array.from({ length:14 }, (_, i) => lgPrevYm(lgYm, i - 1)); if(!ms.includes(m)) ms.push(m);
+  return [{ label:'청구기간', options: LG_PER, value: LG_PER[t === 'mon' ? 1 : t === 'range' ? 2 : 0] }, { label:'청구 월', options: ms.map(lgPerML), value: lgPerML(m) }, { label:'청구 시작일', type:'date', value: x.perS || '' }, { label:'청구 종료일', type:'date', value: x.perE || '' }];
+}
+function lgPerRead(a){
+  const t = LG_PER.indexOf(a[0]), s = String(a[2] || ''), e = String(a[3] || ''), k = /^(\d{4})년 (\d{1,2})월$/.exec(String(a[1] || ''));
+  if(t === 1 && k) return { perT:'mon', perM:`${k[1]}-${pad2(Number(k[2]))}`, perS:'', perE:'' };
+  if(t === 2 && (s || e)) return { perT:'range', perM:'', perS: s && e && s > e ? e : s, perE: s && e && s > e ? s : e };
+  return { perT:'', perM:'', perS:'', perE:'' };
+}
 function lgPerWire(i){
   const w = [...document.querySelectorAll('.sm-modal-backdrop')].pop(), k = w && w.querySelector(`[data-i="${i}"]`); if(!k) return;
-  const show = () => [1, 2].forEach(n => { w.querySelector(`[data-i="${i + n}"]`).closest('.sm-modal-field').style.display = k.value === LG_PER[2] ? '' : 'none'; });
+  const show = () => [1, 2, 3].forEach(n => { w.querySelector(`[data-i="${i + n}"]`).closest('.sm-modal-field').style.display = k.value === LG_PER[n === 1 ? 1 : 2] ? '' : 'none'; });
   k.addEventListener('change', show); show();
 }
 function lgTopFit(){ const h = document.querySelector('header'), el = document.getElementById('tab-ledger'); if(h && el) el.style.setProperty('--lg-top', (getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0) + 'px'); }   // 고정된 제목행이 위 머리띠에 가리지 않게
@@ -16890,7 +16901,7 @@ function lgRead(sec, r, x){
   const S = (LG_SECS.find(s => s[0] === sec) || [])[2] || {}; let i = 7;
   const o = { name: String(r[0] || '').trim(), amt: String(r[1] || '').trim(), pay: String(r[6] || '').trim() };
   Object.assign(o, lgDayRead(sec, r.slice(2, 5), x)); const mt = lgMethodRead(r[5], x); if(mt !== undefined) o.method = mt;
-  if(sec !== 'yearly'){ Object.assign(o, lgPerRead(r.slice(i, i + 3))); i += 3; o.rep = r[i++] === '예'; o.vary = r[i++] === '예'; }
+  if(sec !== 'yearly'){ Object.assign(o, lgPerRead(r.slice(i, i + 4))); i += 4; o.rep = r[i++] === '예'; o.vary = r[i++] === '예'; }
   if(sec === 'fixed'){ const g = r[i++]; o.grp = g; }
   if(S.util) o.util = r[i++] === '예';
   if(sec !== 'yearly' && sec !== 'save'){ const sp = r[i++] === '예', guess = LG_SPECIAL.test(o.name); o.special = sp === guess ? undefined : sp; }   // 이름 짐작과 같으면 따로 저장 안 함
@@ -17193,10 +17204,10 @@ async function lgUtilPrint(){
   const period = yms.length === 1 ? `${ym(yms[0])} 청구분` : `${ym(yms[0])} ~ ${ym(yms[yms.length - 1])} 청구분 (${yms.length}개월)`;
   let body;
   if(yms.length === 1){
-    const k = yms[0], use = Number(lgPrevYm(k).slice(5)), rs = rowsOf(k).slice().sort((a, b) => (ORDER.indexOf(lgUtilKey(a.name)) + 1 || 99) - (ORDER.indexOf(lgUtilKey(b.name)) + 1 || 99));
+    const k = yms[0], rs = rowsOf(k).slice().sort((a, b) => (ORDER.indexOf(lgUtilKey(a.name)) + 1 || 99) - (ORDER.indexOf(lgUtilKey(b.name)) + 1 || 99));
     const tot = rs.reduce((a, r) => a + lgNum(r.amt), 0);
     body = `<table><thead><tr><th class="c">항목</th><th class="c">사용기간 · 비고</th><th class="c">금액</th></tr></thead><tbody>
-      ${rs.map(r => { const c = lgUtilKey(r.name), pt = lgPerT(r), note = pt === 'prev' ? `${use}월 사용분 (전월 1일~말일)` : pt === 'range' ? lgPerTxt(r, k) : (/~/.test(r.pay || '') ? (r.pay.match(/[\d.]+\s*~\s*[\d.]+/) || [''])[0] : c === '가스비' ? '두 달에 한 번' : ''); return `<tr><td class="l">${e(r.name)}</td><td class="l">${e(note)}</td><td>${r.amt !== '' && r.amt != null ? lgWon(lgNum(r.amt)) : '-'}</td></tr>`; }).join('')}
+      ${rs.map(r => { const c = lgUtilKey(r.name), pt = lgPerT(r), note = pt === 'mon' ? `${Number(lgPerM(r, k).slice(5))}월 사용분 (${lgPerM(r, k) === lgPrevYm(k) ? '전월 ' : ''}1일~말일)` : pt === 'range' ? lgPerTxt(r, k) : (/~/.test(r.pay || '') ? (r.pay.match(/[\d.]+\s*~\s*[\d.]+/) || [''])[0] : c === '가스비' ? '두 달에 한 번' : ''); return `<tr><td class="l">${e(r.name)}</td><td class="l">${e(note)}</td><td>${r.amt !== '' && r.amt != null ? lgWon(lgNum(r.amt)) : '-'}</td></tr>`; }).join('')}
       <tr class="s"><td class="l" colspan="2">합계</td><td>${lgWon(tot)}</td></tr></tbody></table>`;
   } else {
     body = `<table><thead><tr><th class="c">청구월</th>${cols.map(c => `<th class="c">${e(c)}${c === '관리비' ? '<small>(전월분)</small>' : ''}</th>`).join('')}<th class="c">합계</th></tr></thead><tbody>
@@ -17370,7 +17381,7 @@ function renderLedger(){
       </div>`}</div>
       <div class="lg-duo"><div class="lg-sec">
         <div class="lg-sec-h"><b>공과금</b><span class="lg-sum">${lgWon(rows.filter(r => r.util).reduce((s, r) => s + lgNum(r.amt), 0))}원</span><span class="lg-cnt">최근 6개월</span><button class="att-add" onclick="lgUtilPrint()" title="공과금 청구서 출력 (당월·3개월·6개월·연도)">🖨 청구서</button></div>
-        ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number(lgPrevYm(k).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh lg-um">(${use}월분)</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
+        ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number((m[0] && lgPerT(m[0]) === 'mon' ? lgPerM(m[0], k) : lgPrevYm(k)).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh lg-um">(${use}월분)</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
           ${ums.length > 1 ? `<tr class="lg-total"><td>합계</td>${unames.map(n => `<td>${lgWon(ums.reduce((s, [, rs]) => s + rs.filter(r => uk(r.name) === n).reduce((a, r) => a + lgNum(r.amt), 0), 0))}</td>`).join('')}<td><b>${lgWon(ums.reduce((s, [, rs]) => s + rs.reduce((a, r) => a + lgNum(r.amt), 0), 0))}</b></td></tr>` : ''}</tbody></table>`
           : '<div class="lg-empty">고정비 줄을 고칠 때 \'공과금에 넣기\'를 예로 하면 여기에 모여요.</div>'}
       </div>
