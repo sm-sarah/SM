@@ -17307,7 +17307,7 @@ async function lgSecDel(k){
   const l = lgSecList(), y = l.find(q => q.k === k); if(y) y.del = true; lgData().secs = l; renderAll();
 }
 function lgSecPop(el, k){
-  const pop = lgPopAt(el, `<div style="display:flex; gap:2px;"><button type="button" class="icon-btn" data-a="ren" title="이름 수정" aria-label="이름 수정">${ICON_EDIT}</button><button type="button" class="icon-btn danger" data-a="del" title="구분 삭제" aria-label="구분 삭제">${ICON_TRASH}</button><button type="button" class="icon-btn" data-a="new" title="구분 추가" aria-label="구분 추가">＋</button></div>`); pop.style.minWidth = '0'; pop.style.padding = '4px';
+  const pop = lgPopAt(el, `<div style="display:flex; gap:2px;"><button type="button" class="icon-btn" data-a="ren" title="이름 수정" aria-label="이름 수정">${ICON_EDIT}</button><button type="button" class="icon-btn danger" data-a="del" title="구분 삭제" aria-label="구분 삭제">${ICON_TRASH}</button><button type="button" class="icon-btn" data-a="new" title="구분 추가" aria-label="구분 추가">＋</button></div>`); pop.style.width = 'max-content'; pop.style.minWidth = '0'; pop.style.padding = '4px';
   const act = { ren: () => lgSecRename(k), del: () => lgSecDel(k), new: lgSecNew };
   pop.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { closeDatePopClose(); act[b.dataset.a](); });
 }
