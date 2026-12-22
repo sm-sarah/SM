@@ -2251,6 +2251,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   #tab-ledger table.lg-tbl col.lg-gsec{ width:118px; } #tab-ledger table.lg-tbl col.lg-ggrp{ width:92px; } #tab-ledger table.lg-tbl.lg-g :is(td,th,col).lg-name{ width:17%; } #tab-ledger table.lg-tbl.lg-g :is(td,th,col).lg-amt{ width:10%; } #tab-ledger table.lg-tbl.lg-g :is(td,th,col).lg-day{ width:9%; } #tab-ledger table.lg-tbl.lg-g :is(td,th,col).lg-per{ width:11%; } #tab-ledger table.lg-tbl.lg-g :is(td,th,col).lg-mt{ width:11%; } #tab-ledger table.lg-tbl.lg-g :is(td,th,col).lg-att{ width:64px; }
   #tab-ledger table.lg-one td:is(.lg-gsec, .lg-ggrp){ background:#fff !important; vertical-align:top; white-space:normal; text-align:left !important; border-right:1px solid #f3dbe5; padding:10px; } .lg-gin{ position:sticky; top:calc(var(--lg-top, 0px) + 46px); } #tab-ledger table.lg-one td.lg-gsec{ background:#fdf6f9 !important; }
   #tab-ledger table.lg-one tr.lg-gtop > td{ border-top:2px solid #f3cfdd; } #tab-ledger table.lg-one tr.lg-gtop:first-child > td{ border-top:none; }
+  .lg-gnm{ cursor:pointer; border-radius:6px; } .lg-gnm:hover{ color:var(--primary-dark); } .lg-hfix th .lg-gadd{ vertical-align:middle; height:16px; margin:-2px 0; } #tab-ledger table.lg-one tr.lg-sdb > td{ box-shadow:inset 0 3px 0 var(--primary); } #tab-ledger table.lg-one tr.lg-sda > td{ box-shadow:inset 0 -3px 0 var(--primary); }
   .lg-gt{ display:flex; align-items:center; justify-content:space-between; gap:6px; } .lg-gt b{ font-size:13.5px; } .lg-gt em{ font-style:normal; font-weight:500; font-size:11.5px; color:var(--muted); margin-left:4px; } .lg-gs{ font-size:12.5px; font-weight:800; color:var(--primary-dark); margin-top:3px; } .lg-gc{ font-size:11.5px; color:var(--muted); margin-top:2px; } .lg-ggrp b{ font-size:12.5px; color:var(--primary-dark); }
   .lg-gadd{ border:none; background:none; width:22px; height:22px; padding:0; line-height:1; font-size:13px; color:var(--muted); cursor:pointer; flex:none; } .lg-gadd:hover{ color:var(--primary-dark); } #tab-ledger table.lg-one td.lg-gnone{ text-align:left !important; color:#b9a9b1; font-size:12.5px; } .lg-gt .lg-gs{ margin:0 auto 0 2px; } .lg-gt .lg-gc{ margin:0; }
   #tab-ledger table.lg-hfix{ position:sticky; top:var(--lg-top, 0px); z-index:5; } #tab-ledger table.lg-hfix th{ background:rgb(253, 240, 246); }
@@ -17065,13 +17066,13 @@ function lgRead(sec, r, x){
   if(sec !== 'yearly' && sec !== 'save'){ const sp = r[i++] === '예', guess = LG_SPECIAL.test(o.name); o.special = sp === guess ? undefined : sp; }   // 이름 짐작과 같으면 따로 저장 안 함
   return { o, files: sec !== 'yearly' ? r[i] : null };
 }
-async function lgAdd(sec, grp){
-  const t = sec === 'yearly' ? '고정비 · 연지출' : (LG_SECS.find(s => s[0] === sec) || [])[1];
-  const pr = smForm(`${grp || t} 추가`, lgFields(sec, grp ? { grp } : null), { okText:'추가', wide:true }); lgFormWire(2); if(sec !== 'yearly') lgPerWire(7); const r = await pr;
+async function lgAdd(sec, grp, cut){
+  const z0 = lgSecList().find(z => z.k === (cut || (grp === '경비' ? 'exp' : sec))), t = z0 ? lgSecName(z0) : '';
+  const pr = smForm(`${t} 추가`, lgFields(sec, grp ? { grp } : null), { okText:'추가', wide:true }); lgFormWire(2); if(sec !== 'yearly') lgPerWire(7); const r = await pr;
   if(!r || !String(r[0] || '').trim()) return;
   const { o, files } = lgRead(sec, r), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   if(sec === 'yearly') lgData().yearly.push(Object.assign({ id }, o));
-  else { const mo = lgMonth(lgYm, true), same = mo.rows.filter(r => r.sec === sec); mo.rows.push(Object.assign({ id, key:id, sec, done:false, files:[] }, same.some(r => r.ord != null) ? { ord: same.length } : {}, o)); }
+  else { const mo = lgMonth(lgYm, true), same = mo.rows.filter(r => r.sec === sec); mo.rows.push(Object.assign({ id, key:id, sec, done:false, files:[] }, same.some(r => r.ord != null) ? { ord: same.length } : {}, cut ? { cut } : {}, o)); }
   renderAll();
   if(files) lgApplyFiles(lgYm, id, files);
   if(r[5] === LG_CARD_NEW) lgCardNewFor(sec, id);
@@ -17164,7 +17165,7 @@ async function lgApplyFiles(ym, id, fv){
   finally{ window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); renderAll(); }
 }
 const lgCols = g => `<colgroup>${[...(g ? ['gsec','ggrp'] : []), 'ck','name','amt','day','per','mt','pay','att','act'].map(c => `<col class="lg-${c}">`).join('')}</colgroup>`;
-const lgHead = g => `<table class="cl-table lg-tbl lg-hfix${g ? ' lg-g' : ''}">${lgCols(g)}<thead><tr>${g ? '<th colspan="2">구분</th>' : ''}<th class="lg-ck">완료</th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-per">청구기간</th><th class="lg-mt">결제수단</th><th class="lg-pay">메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead></table>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청) · [2026.12.22] "행을 하나로만 해서 틀고정"(요청) - 표마다 있던 제목행을 하나로 합쳐 위에 고정
+const lgHead = g => `<table class="cl-table lg-tbl lg-hfix${g ? ' lg-g' : ''}">${lgCols(g)}<thead><tr>${g ? '<th colspan="2">구분 <button type="button" class="lg-gadd" onclick="lgSecNew()" title="구분 추가" aria-label="구분 추가">＋</button></th>' : ''}<th class="lg-ck">완료</th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-per">청구기간</th><th class="lg-mt">결제수단</th><th class="lg-pay">메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead></table>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청) · [2026.12.22] "행을 하나로만 해서 틀고정"(요청) - 표마다 있던 제목행을 하나로 합쳐 위에 고정
 const LG_GRPS = ['생활비', '투자', '카드대금', '경비', '보험료', '공과금', '저축'];   // 사용자 분류 순서(요청 2026.12.04: 생활비·투자·카드대금·경비·보험료·공과금) + 저축
 // 분류: 직접 정한 값(grp) → 없으면 이름으로 짐작
 function lgGrp(r){
@@ -17213,25 +17214,96 @@ function lgRowsHtml(sec, rows, check, lead){   // lead: '구분' 칸 표(PC)에�
 //   PC: 수입~연지출을 한 표로 잇고, 구분(고정비는 분류까지)을 위아래로 합친 칸으로 보여줌. 휴대폰(760px 이하)은 폭이 좁아 예전처럼 머리줄로 나눔
 const lgNarrow = window.matchMedia('(max-width:760px)');
 lgNarrow.addEventListener('change', () => { if(typeof activeTab !== 'undefined' && activeTab === 'ledger') renderLedger(); });
+// ===== [2026.12.22] 구분 관리 - "구분은 항목명을 수정 추가 삭제 되도록, 하위 구분은 지금처럼 유지, 드래그해서 위치 바꾸기"(요청) =====
+//   ledger.secs = [{ k, t(이름), b(직접 만든 구분의 바탕: spend·income·save), del }] - 바꾼 적 없으면 기본 7개.
+//   직접 만든 구분의 줄은 sec = 바탕, cut = 구분 k로 저장 → 합계·연간 현황·근태경비 연동은 바탕대로 그대로 셈. 지운 구분도 줄이 남아 있는 지난 달에는 그대로 보임
+const LG_SEC_DEF = [['fixed', '고정비'], ['yearly', '고정비'], ['event', '경조사'], ['exp', '경비'], ['income', '수입'], ['spend', '지출'], ['save', '적금']];
+const LG_SEC_KIND = { '지출':'spend', '수입':'income', '적금':'save' };
+function lgSecList(){ const l = (lgData().secs || []).filter(z => z && z.k).map(z => Object.assign({}, z)); LG_SEC_DEF.forEach(([k, t]) => { if(!l.some(z => z.k === k)) l.push({ k, t }); }); return l; }
+const lgSecBase = z => z.b || (z.k === 'exp' ? 'fixed' : z.k);
+const lgSecKind = z => { const b = lgSecBase(z); return b === 'income' || b === 'save' || b === 'yearly' ? b : 'out'; };
+const lgSecSfx = k => k === 'fixed' ? '매월' : k === 'yearly' ? '매년' : '';
+const lgSecName = z => z.t + (lgSecSfx(z.k) ? ' ' + lgSecSfx(z.k) : '');
+function lgKeyOf(r){ return r.cut && (lgData().secs || []).some(z => z.k === r.cut) ? r.cut : r.sec === 'fixed' && lgGrp(r) === '경비' ? 'exp' : r.sec; }
+function lgSecShown(rows){ return lgSecList().filter(z => !z.del || (z.k === 'yearly' ? lgData().yearly.length : rows.some(r => lgKeyOf(r) === z.k))); }
+const lgSecAddArg = z => z.k === 'exp' ? `'fixed', '경비'` : z.b ? `'${z.b}', '', '${z.k}'` : `'${z.k}'`;
+async function lgSecNew(){
+  const r = await smForm('구분 추가', [{ label:'이름', value:'', placeholder:'예: 여행, 반려견' }, { label:'종류 (합계에서 어디에 넣을지)', options: Object.keys(LG_SEC_KIND), value:'지출' }], { okText:'추가' });
+  const t = r && String(r[0] || '').trim(); if(!t) return;
+  const l = lgSecList(), b = LG_SEC_KIND[r[1]] || 'spend', same = l.find(z => z.t === t);
+  if(same && !same.del) return smAlert('이미 있는 구분이에요', t);
+  if(same && (lgSecBase(same) === b || (b === 'spend' && lgSecKind(same) === 'out'))) delete same.del;   // 지웠던 이름을 다시 만들면 되살림
+  else l.push({ k: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t, b });
+  lgData().secs = l; renderAll();
+}
+async function lgSecRename(k){
+  const z = lgSecList().find(y => y.k === k); if(!z) return;
+  const r = await smForm('구분 이름 수정', [{ label:'이름', value: z.t }], { okText:'저장', icon:'✎' }), t = r && String(r[0] || '').trim(); if(!t || t === z.t) return;
+  const l = lgSecList();
+  if(l.some(y => y.k !== k && !y.del && y.t === t && !(lgSecSfx(y.k) && lgSecSfx(k)))) return smAlert('이미 있는 구분이에요', t);
+  const y = l.find(q => q.k === k); if(y) y.t = t; lgData().secs = l; renderAll();
+}
+function lgSecMove(r, z){   // 줄을 다른 구분으로(금액·일자·첨부는 그대로)
+  delete r.cut; delete r.ord;
+  if(z.k === 'exp'){ r.sec = 'fixed'; r.grp = '경비'; }
+  else if(z.k === 'fixed'){ r.sec = 'fixed'; if(lgGrp(r) === '경비') r.grp = '생활비'; }
+  else { r.sec = lgSecBase(z); if(z.b) r.cut = z.k; }
+}
+async function lgSecDel(k){
+  const z = lgSecList().find(y => y.k === k); if(!z) return;
+  if(k === 'fixed') return smAlert('고정비 매월은 지울 수 없어요', '생활비·공과금 같은 하위 구분이 여기에 들어 있어요. 이름은 바꿀 수 있어요.');
+  if(k === 'income') return smAlert('수입은 지울 수 없어요', '근태경비에서 식대·경비·네이버포인트를 가져오는 구분이에요. 이름은 바꿀 수 있어요.');
+  if(k === 'yearly' && lgData().yearly.length) return smAlert('먼저 줄을 지워 주세요', `${lgSecName(z)}에 ${lgData().yearly.length}줄이 있어요. 매년 줄은 매월 구분으로 옮길 수 없어요.`);
+  const hit = () => Object.keys(lgData().months).filter(ym => ym >= lgYm).flatMap(ym => lgData().months[ym].rows || []).filter(r => lgKeyOf(r) === k);
+  const n = k === 'yearly' ? 0 : lgMonth(lgYm, false).rows.filter(r => lgKeyOf(r) === k).length, m = Number(lgYm.slice(5));
+  let to = null;
+  if(n || (k !== 'yearly' && hit().length)){
+    const cand = lgSecList().filter(y => y.k !== k && !y.del && lgSecKind(y) === lgSecKind(z));
+    if(!cand.length) return smAlert('옮길 구분이 없어요', `${z.t}에 줄이 있어서, 같은 종류의 구분을 하나 더 만든 뒤 지울 수 있어요.`);
+    const r = await smForm(`'${z.t}' 구분 삭제`, [{ label:`${m}월부터 있는 줄을 옮길 구분 (줄은 지워지지 않아요)`, options: cand.map(lgSecName), value: lgSecName(cand.find(y => y.k === 'spend') || cand[0]) }], { okText:'옮기고 삭제', icon:'!', tone:'danger' });
+    if(!r) return; to = cand.find(y => lgSecName(y) === r[0]); if(!to) return;
+  } else if(!(await smConfirm(`'${lgSecName(z)}' 구분을 삭제할까요?`, `${m}월부터는 줄이 없어요. 지난 달에 적은 줄은 그 달에 그대로 보여요.`, { tone:'danger', icon:'!', okText:'삭제' }))) return;
+  if(to){ lgMonth(lgYm, true); hit().forEach(r => lgSecMove(r, to)); }
+  const l = lgSecList(), y = l.find(q => q.k === k); if(y) y.del = true; lgData().secs = l; renderAll();
+}
+function lgSecPop(el, k){
+  const pop = lgPopAt(el, `<div class="cl-pop-row"><button type="button" data-a="ren">이름 수정</button><button type="button" data-a="del">삭제</button></div><div class="cl-pop-row"><button type="button" data-a="new">＋ 구분 추가</button></div>`); pop.classList.add('sm-quick');
+  const act = { ren: () => lgSecRename(k), del: () => lgSecDel(k), new: lgSecNew };
+  pop.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { closeDatePopClose(); act[b.dataset.a](); });
+}
+const lgSecB = z => `<b class="lg-gnm" draggable="true" ondragstart="lgSecDragS(event, '${z.k}')" ondragend="lgSecDragEnd()" onclick="lgSecPop(this, '${z.k}')" oncontextmenu="event.preventDefault(); event.stopPropagation(); lgSecPop(this, '${z.k}')" title="눌러서 이름 수정·삭제 · 끌어서 순서 바꾸기">${taxjEsc(z.t)}${lgSecSfx(z.k) ? `<em>${lgSecSfx(z.k)}</em>` : ''}</b>`;
+// 구분 끌기: 놓을 자리(구분과 구분 사이)에 분홍 줄
+let lgSecDrag = null, lgSecAt = null;
+function lgSecDragS(e, k){ e.stopPropagation(); lgSecDrag = k; lgSecAt = null; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', k); }catch(_){} }
+function lgSecClear(){ document.querySelectorAll('.lg-sdb, .lg-sda').forEach(t => t.classList.remove('lg-sdb', 'lg-sda')); }
+function lgSecDragEnd(){ lgSecDrag = lgSecAt = null; lgSecClear(); }
+function lgSecDragO(e, tb){
+  if(!lgSecDrag) return; e.preventDefault(); lgSecClear();
+  const tds = [...tb.querySelectorAll('td.lg-gsec')], i = tds.findIndex(td => { const r = td.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+  if(i >= 0){ lgSecAt = tds[i].dataset.k; tds[i].parentNode.classList.add('lg-sdb'); } else { lgSecAt = ''; tb.querySelector('tbody').lastElementChild.classList.add('lg-sda'); }
+}
+function lgSecDrop(e){
+  const k = lgSecDrag, at = lgSecAt; if(!k) return; e.preventDefault(); lgSecDragEnd(); if(at == null || at === k) return;
+  const l = lgSecList(), f = l.findIndex(z => z.k === k); if(f < 0) return; const [it] = l.splice(f, 1), t = at ? l.findIndex(z => z.k === at) : l.length;
+  l.splice(t < 0 ? l.length : t, 0, it); lgData().secs = l; renderAll();
+}
 function lgOneTable(rows, yearly, yrow){
-  const secTd = (k, t, n, sum, sub, span, grp) => `<td class="lg-gsec" rowspan="${Math.max(1, n)}"${span ? ' colspan="2"' : ''} oncontextmenu="event.stopPropagation()"><div class="lg-gin"><div class="lg-gt"><b>${t}</b>${span ? `<span class="lg-gs">${lgWon(sum)}원</span>${sub ? `<span class="lg-gc" title="${sub}">${sub.replace('완료 ', '')}</span>` : ''}` : ''}<button type="button" class="lg-gadd" onclick="lgAdd('${k}'${grp ? `, '${grp}'` : ''})" title="추가" aria-label="추가">＋</button></div>${span ? '' : `<div class="lg-gs">${lgWon(sum)}원</div>${sub ? `<div class="lg-gc">${sub}</div>` : ''}`}</div></td>`;
-  const none = td => `<tr class="lg-gtop">${td}<td colspan="9" class="lg-gnone">아직 없어요.</td></tr>`;
-  // 순서·이름은 요청대로: 고정비(매월·매년) / 경조사 / 경비 / 수입 / 지출 / 적금. '경비'는 고정비 줄 중 분류가 경비인 것(저장은 그대로 고정비라 합계·엑셀에 영향 없음)
-  const yr = () => yearly.length ? yearly.map((x, i) => yrow(x, i ? '' : ytd)).join('').replace('<tr class="', '<tr class="lg-gtop ') : none(ytd);
-  const one = ([k, t, grp]) => {
-    if(k === 'yearly') return yr();
-    const S = LG_SECS.find(z => z[0] === k)[2], fx = k === 'fixed' && !grp, cnt = a => `완료 ${a.filter(r => r.done).length}/${a.length}`;
-    let l = lgSorted(rows.filter(r => r.sec === k && (k !== 'fixed' || (lgGrp(r) === '경비') === !!grp)));
-    const td = secTd(k, t, l.length, l.reduce((a, r) => a + lgNum(r.amt), 0), S.check && l.length ? cnt(l) : '', !fx || !l.length, grp);
+  const secTd = (z, n, sum, sub, span) => `<td class="lg-gsec" data-k="${z.k}" rowspan="${Math.max(1, n)}"${span ? ' colspan="2"' : ''} oncontextmenu="event.stopPropagation()"><div class="lg-gin"><div class="lg-gt">${lgSecB(z)}${span ? `<span class="lg-gs">${lgWon(sum)}원</span>${sub ? `<span class="lg-gc" title="${sub}">${sub.replace('완료 ', '')}</span>` : ''}` : ''}<button type="button" class="lg-gadd" onclick="lgAdd(${lgSecAddArg(z)})" title="추가" aria-label="추가">＋</button></div>${span ? '' : `<div class="lg-gs">${lgWon(sum)}원</div>${sub ? `<div class="lg-gc">${sub}</div>` : ''}`}</div></td>`;
+  const none = td => `<tr class="lg-gtop">${td}<td colspan="9" class="lg-gnone">아직 없어요.</td></tr>`, sm = l => l.reduce((a, r) => a + lgNum(r.amt), 0);
+  // '경비'는 고정비 줄 중 분류가 경비인 것(저장은 그대로 고정비라 합계·엑셀에 영향 없음)
+  const one = z => {
+    if(z.k === 'yearly'){ const td = secTd(z, yearly.length, sm(yearly), '', true); return yearly.length ? yearly.map((x, i) => yrow(x, i ? '' : td)).join('').replace('<tr class="', '<tr class="lg-gtop ') : none(td); }
+    const b = lgSecBase(z), S = LG_SECS.find(q => q[0] === b)[2], fx = z.k === 'fixed', cnt = a => `완료 ${a.filter(r => r.done).length}/${a.length}`;
+    let l = lgSorted(rows.filter(r => lgKeyOf(r) === z.k));
+    const td = secTd(z, l.length, sm(l), S.check && l.length ? cnt(l) : '', !fx || !l.length);
     if(!l.length) return none(td);
     if(fx) l = LG_GRPS.flatMap(g => l.filter(x => lgGrp(x) === g));
-    return lgRowsHtml(k, l, S.check, (x, i) => {
+    return lgRowsHtml(b, l, S.check, (x, i) => {
       let h = i ? '' : td;
-      if(fx && (!i || lgGrp(l[i - 1]) !== lgGrp(x))){ const g = l.filter(z => lgGrp(z) === lgGrp(x)); h += `<td class="lg-ggrp" rowspan="${g.length}" oncontextmenu="event.stopPropagation()" title="${lgGrp(x)} ${cnt(g)}"><div class="lg-gin"><b>${lgGrp(x)}</b><div class="lg-gc">${lgWon(g.reduce((a, r) => a + lgNum(r.amt), 0))}원</div></div></td>`; }
+      if(fx && (!i || lgGrp(l[i - 1]) !== lgGrp(x))){ const g = l.filter(q => lgGrp(q) === lgGrp(x)); h += `<td class="lg-ggrp" rowspan="${g.length}" oncontextmenu="event.stopPropagation()" title="${lgGrp(x)} ${cnt(g)}"><div class="lg-gin"><b>${lgGrp(x)}</b><div class="lg-gc">${lgWon(sm(g))}원</div></div></td>`; }
       return h; }).replace('<tr class="', '<tr class="lg-gtop ');
   };
-  const ytd = secTd('yearly', '고정비<em>매년</em>', yearly.length, yearly.reduce((s, r) => s + lgNum(r.amt), 0), '', true);
-  return `${lgHead(true)}<table class="cl-table lg-tbl lg-one lg-g">${lgCols(true)}<tbody>${[['fixed', '고정비<em>매월</em>'], ['yearly'], ['event', '경조사'], ['fixed', '경비', '경비'], ['income', '수입'], ['spend', '지출'], ['save', '적금']].map(one).join('')}</tbody></table>`;
+  return `${lgHead(true)}<table class="cl-table lg-tbl lg-one lg-g" ondragover="lgSecDragO(event, this)" ondrop="lgSecDrop(event)">${lgCols(true)}<tbody>${lgSecShown(rows).map(one).join('')}</tbody></table>`;
 }
 async function lgRemoveFile(id, fid){
   const x = lgMonth(lgYm, true).rows.find(y => y.id === id); if(!x) return;
@@ -17488,6 +17560,7 @@ function lgDrop(e, sec, id){
   const mo = lgMonth(lgYm, true), list = lgSorted(mo.rows.filter(r => r.sec === sec)), from = list.findIndex(r => r.id === lgDragId); if(from < 0) return;
   const [it] = list.splice(from, 1); let to = list.findIndex(r => r.id === id); if(to < 0) return; if(!up) to++;
   if(sec === 'fixed'){ const tg = mo.rows.find(r => r.id === id); if(tg && lgGrp(tg) !== lgGrp(it)) it.grp = lgGrp(tg); }
+  else { const tg = mo.rows.find(r => r.id === id); if(tg && tg.cut) it.cut = tg.cut; else delete it.cut; }   // 같은 바탕의 구분끼리는 끌어서 옮길 수 있음
   list.splice(to, 0, it); list.forEach((r, i) => { r.ord = i; });
   lgDragId = null; renderAll();
 }
@@ -17498,12 +17571,13 @@ function renderLedger(){
   const L = lgData(), mo = lgMonth(lgYm, false), rows = mo.rows || [], m = Number(lgYm.slice(5)), y = lgYm.slice(0, 4);
   const inc = lgSum(rows, 'income'), out = lgSum(rows, 'fixed') + lgSum(rows, 'event') + lgSum(rows, 'spend'), sav = lgSum(rows, 'save');
   const curYm = (() => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}`; })();
-  const sec = (k, title, S) => {
-    const list = lgSorted(rows.filter(r => r.sec === k));
+  const sec = z => {   // 휴대폰: 구분마다 머리줄
+    if(z.k === 'yearly') return ysec(z);
+    const b = lgSecBase(z), S = LG_SECS.find(q => q[0] === b)[2], list = lgSorted(rows.filter(r => lgKeyOf(r) === z.k));
     const done = S.check ? list.filter(r => r.done).length : 0;
     return `<div class="lg-sec">
-      <div class="lg-sec-h"><b>${title}</b><span class="lg-sum">${lgWon(lgSum(rows, k))}원</span>${S.check && list.length ? `<span class="lg-cnt">완료 ${done}/${list.length}</span>` : ''}<button class="att-add" onclick="lgAdd('${k}')">＋ 추가</button></div>
-      ${lgRowsHtml(k, list, S.check)}</div>`;
+      <div class="lg-sec-h">${lgSecB(z)}<span class="lg-sum">${lgWon(list.reduce((a, r) => a + lgNum(r.amt), 0))}원</span>${S.check && list.length ? `<span class="lg-cnt">완료 ${done}/${list.length}</span>` : ''}<button class="att-add" onclick="lgAdd(${lgSecAddArg(z)})">＋ 추가</button></div>
+      ${lgRowsHtml(b, list, S.check)}</div>`;
   };
   // 공과금: 공과금으로 표시한 고정비 줄 - 이 달까지 최근 6개월
   const ums = []; for(let i = 5; i >= 0; i--){ const k = lgPrevYm(lgYm, i), mm = L.months[k] || (k === lgYm ? mo : null); if(mm && (mm.rows || []).some(r => r.util)) ums.push([k, mm.rows.filter(r => r.util)]); }
@@ -17517,6 +17591,10 @@ function renderLedger(){
           <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day" onclick="lgDayEdit('yearly', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, 'yearly')}</td><td class="lg-per"><span class="cl-na">-</span></td>
           <td class="lg-mt" onclick="lgMethodPop(this, 'yearly', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td><td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
           <td class="lg-act"><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgEdit('yearly', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgDel('yearly', '${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td></tr>`;
+  const ysec = z => `<div class="lg-sec">
+        <div class="lg-sec-h">${lgSecB(z)}<span class="lg-sum">${lgWon(yearly.reduce((s, r) => s + lgNum(r.amt), 0))}원 <em>/ 년</em></span><button class="att-add" onclick="lgAdd('yearly')">＋ 추가</button></div>
+        ${yearly.length ? `<table class="cl-table lg-tbl">${lgCols()}<tbody>${yearly.map(x => yrow(x)).join('')}</tbody></table>` : '<div class="lg-empty">아직 없어요.</div>'}
+      </div>`;
   el.innerHTML = `
     <div class="lg-mon lg-topmon"><button class="icon-btn" onclick="lgGo(-1)" title="지난달" aria-label="지난달">◀</button><b class="lg-mpick" onclick="lgMonthPop(this)" title="달 고르기">${y}년 ${m}월</b><button class="icon-btn" onclick="lgGo(1)" title="다음 달" aria-label="다음 달">▶</button>${lgYm !== curYm ? '<button class="btn ghost xs" onclick="lgGo(0)">이번 달</button>' : ''}</div>
     <div class="card lg-card">
@@ -17527,16 +17605,12 @@ function renderLedger(){
       ${lgYearHtml()}
       <div class="lg-tiles">
         <div class="lg-tile"><div class="lg-tl">수입</div><div class="lg-tn">${lgWon(inc)}<span>원</span></div></div>
-        <div class="lg-tile"><div class="lg-tl">지출 <em>(고정비·경조사·지출)</em></div><div class="lg-tn">${lgWon(out)}<span>원</span></div></div>
+        <div class="lg-tile"><div class="lg-tl">지출 <em>(${[...new Set(lgSecShown(rows).filter(z => lgSecKind(z) === 'out' && z.k !== 'exp').map(z => taxjEsc(z.t)))].join('·')})</em></div><div class="lg-tn">${lgWon(out)}<span>원</span></div></div>
         <div class="lg-tile"><div class="lg-tl">적금</div><div class="lg-tn">${lgWon(sav)}<span>원</span></div></div>
         <div class="lg-tile ${inc - out - sav < 0 ? 'warn' : ''}"><div class="lg-tl">남은 돈 <em>(수입−지출−적금)</em></div><div class="lg-tn">${lgWon(inc - out - sav)}<span>원</span></div></div>
       </div>
       <div class="lg-secs">${!lgNarrow.matches ? lgOneTable(rows, yearly, yrow) : `${lgHead()}
-      ${LG_SECS.map(([k, t, S]) => sec(k, t, S)).join('')}
-      <div class="lg-sec">
-        <div class="lg-sec-h"><b>고정비 · 연지출</b><span class="lg-sum">${lgWon(yearly.reduce((s, r) => s + lgNum(r.amt), 0))}원 <em>/ 년</em></span><button class="att-add" onclick="lgAdd('yearly')">＋ 추가</button></div>
-        ${yearly.length ? `<table class="cl-table lg-tbl">${lgCols()}<tbody>${yearly.map(x => yrow(x)).join('')}</tbody></table>` : '<div class="lg-empty">아직 없어요.</div>'}
-      </div>`}</div>
+      ${lgSecShown(rows).map(sec).join('')}`}</div>
       <div class="lg-duo"><div class="lg-sec">
         <div class="lg-sec-h"><b>공과금</b><span class="lg-sum">${lgWon(rows.filter(r => r.util).reduce((s, r) => s + lgNum(r.amt), 0))}원</span><span class="lg-cnt">최근 6개월</span><button class="att-add" onclick="lgUtilPrint()" title="공과금 청구서 출력 (당월·3개월·6개월·연도)">🖨 청구서</button></div>
         ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number((m[0] && lgPerT(m[0]) === 'mon' ? lgPerM(m[0], k) : lgPrevYm(k)).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh lg-um">(${use}월분)</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
