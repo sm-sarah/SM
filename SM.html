@@ -2242,9 +2242,12 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-sec-h b{ font-size:14.5px; } .lg-sum{ font-size:13.5px; font-weight:800; color:var(--primary-dark); } .lg-sum em{ font-style:normal; color:var(--muted); font-weight:500; font-size:12px; }
   .lg-cnt{ font-size:12px; color:var(--muted); } .lg-sec-h .att-add{ margin-left:auto; }
   #tab-ledger table.lg-tbl{ width:100%; table-layout:fixed; } #tab-ledger table.lg-tbl td{ border-top:1px solid #f5e8ee; }   /* 칸 폭을 고정해 모든 칸(수입·고정비·지출…)의 세로줄이 맞게 */
-  #tab-ledger table.lg-tbl :is(td,th).lg-ck{ width:44px; padding-left:4px; padding-right:4px; } #tab-ledger table.lg-tbl :is(td,th).lg-name{ width:26%; font-weight:600; white-space:normal; }
-  #tab-ledger table.lg-tbl :is(td,th).lg-amt{ width:14%; font-weight:700; cursor:pointer; } #tab-ledger table.lg-tbl td.lg-amt:hover{ color:var(--primary-dark); }
-  #tab-ledger table.lg-tbl :is(td,th).lg-day{ width:11%; color:var(--muted); } #tab-ledger table.lg-tbl :is(td,th).lg-pay{ color:var(--muted); white-space:normal; } #tab-ledger table.lg-tbl :is(td,th).lg-mt{ width:18%; white-space:normal; } #tab-ledger table.lg-tbl td:is(.lg-mt, .lg-day){ cursor:pointer; } #tab-ledger table.lg-tbl td:is(.lg-mt, .lg-day):hover{ color:var(--primary-dark); } #tab-ledger table.lg-tbl td.lg-mt .lg-tag{ margin:0 5px 0 0; } #lgCardList .lg-tag{ margin:0 6px 0 0; } .lg-tag.ck{ background:#e8f3ee; color:#2f7a58; } .lg-tag.cr{ background:#fdeaf2; color:#b0567c; } #tab-ledger table.lg-tbl :is(td,th).lg-att{ width:64px; } #tab-ledger table.lg-tbl :is(td,th).lg-act{ width:70px; }
+  #tab-ledger table.lg-tbl :is(td,th,col).lg-ck{ width:44px; padding-left:4px; padding-right:4px; } #tab-ledger table.lg-tbl :is(td,th,col).lg-name{ width:24%; font-weight:600; white-space:normal; }
+  #tab-ledger table.lg-tbl :is(td,th,col).lg-amt{ width:12%; font-weight:700; cursor:pointer; } #tab-ledger table.lg-tbl td.lg-amt:hover{ color:var(--primary-dark); }
+  #tab-ledger table.lg-tbl :is(td,th,col).lg-day{ width:10%; color:var(--muted); } #tab-ledger table.lg-tbl :is(td,th).lg-pay{ color:var(--muted); white-space:normal; } #tab-ledger table.lg-tbl :is(td,th,col).lg-mt{ width:15%; white-space:normal; } #tab-ledger table.lg-tbl td:is(.lg-mt, .lg-day){ cursor:pointer; } #tab-ledger table.lg-tbl td:is(.lg-mt, .lg-day):hover{ color:var(--primary-dark); } #tab-ledger table.lg-tbl td.lg-mt .lg-tag{ margin:0 5px 0 0; } #lgCardList .lg-tag{ margin:0 6px 0 0; } .lg-tag.ck{ background:#e8f3ee; color:#2f7a58; } .lg-tag.cr{ background:#fdeaf2; color:#b0567c; } #tab-ledger table.lg-tbl :is(td,th,col).lg-att{ width:64px; } #tab-ledger table.lg-tbl :is(td,th,col).lg-act{ width:70px; }
+  /* [2026.12.22] 제목행 하나로 틀고정 + 청구기간 칸(요청) */
+  #tab-ledger table.lg-tbl :is(td,th,col).lg-per{ width:12%; } #tab-ledger table.lg-tbl td.lg-per{ color:var(--muted); cursor:pointer; } #tab-ledger table.lg-tbl td.lg-per:hover{ color:var(--primary-dark); }
+  #tab-ledger table.lg-hfix{ position:sticky; top:var(--lg-top, 0px); z-index:5; } #tab-ledger table.lg-hfix th{ background:rgb(253, 240, 246); }
   #tab-ledger table.lg-tbl td.lg-att .att-chip{ max-width:100%; }
   #tab-ledger table.lg-tbl th{ font-weight:700; }   /* 제목행 글씨는 굵기만 보통 제목 굵기로 */
   table.lg-tbl tr.lg-done td.lg-name, table.lg-tbl tr.lg-done td.lg-amt{ color:#b9a9b1; text-decoration:line-through; }
@@ -2288,7 +2291,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   @media (max-width:1100px){ .lg-duo{ grid-template-columns:1fr; } }
   .lg-src{ margin-top:8px; font-size:12.5px; } .lg-src summary{ cursor:pointer; color:var(--muted); font-weight:700; padding:4px 2px; }
   .lg-src pre{ white-space:pre-wrap; font-family:inherit; font-size:12.5px; line-height:1.6; background:#fbf7f9; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin:6px 0 0; max-height:420px; overflow:auto; }
-  @media (max-width:760px){ .lg-tiles{ grid-template-columns:repeat(2, 1fr); } table.lg-tbl :is(td, th):is(.lg-pay, .lg-mt){ display:none; } }
+  @media (max-width:760px){ .lg-tiles{ grid-template-columns:repeat(2, 1fr); } table.lg-tbl :is(td, th, col):is(.lg-pay, .lg-mt, .lg-per){ display:none; } #tab-ledger table.lg-tbl :is(td, th, col).lg-name{ width:26%; } #tab-ledger table.lg-tbl :is(td, th, col).lg-amt{ width:14%; } #tab-ledger table.lg-tbl :is(td, th, col).lg-day{ width:11%; } }
   table.cl-table tbody tr:hover td{ background:rgba(236,123,166,.06); }
   /* [2026.10.26] "개인웹도 마우스를 올린 줄에 음영"(요청) - 모든 메뉴 표. 칸의 원래 배경색은 그대로 두고 그 위에 연한 핑크를 덧씌움 */
   .tab .table-scroll tbody tr:hover > td{ background-image:linear-gradient(rgba(236,123,166,.18), rgba(236,123,166,.18)); box-shadow:inset 0 1px 0 rgba(214,90,140,.55), inset 0 -1px 0 rgba(214,90,140,.55); }   /* [2026.12.14] "음영 더 진하게"(요청) - .08 → .18 + 줄 위아래 선 */
@@ -16692,7 +16695,7 @@ function lgMonth(ym, make){
   const L = lgData();
   if(L.months[ym]) return L.months[ym];
   const prev = Object.keys(L.months).filter(k => k < ym && (L.months[k].rows || []).length).sort().pop();
-  const rows = prev ? L.months[prev].rows.filter(r => r.rep).map(r => { const key = r.key || r.id; return Object.assign({}, r, { id: `${ym}_${key}`, key, done:false, files:[], amt: r.vary ? '' : r.amt, auto: undefined }, r.dt === 'one' ? { day:'', date:'' } : {});   // [2026.12.09] 비정기 날짜는 다음 달로 안 가져옴
+  const rows = prev ? L.months[prev].rows.filter(r => r.rep).map(r => { const key = r.key || r.id; return Object.assign({}, r, lgPerShift(r, prev, ym), { id: `${ym}_${key}`, key, done:false, files:[], amt: r.vary ? '' : r.amt, auto: undefined }, r.dt === 'one' ? { day:'', date:'' } : {});   // [2026.12.09] 비정기 날짜는 다음 달로 안 가져옴
     }) : [];
   const mo = { rows, memo:'', files:[] };
   if(make){ L.months[ym] = mo; }
@@ -16760,6 +16763,32 @@ async function lgDayEdit(sec, id){
   let x = lgRowOf(sec, id, false); if(!x) return;
   const pr = smForm(`${x.name} 일자`, lgDayFields(sec, x), { okText:'저장', icon:'✎' }); lgFormWire(0); const r = await pr; if(!r) return;
   x = lgRowOf(sec, id, true); if(x){ const was = lgDayOf(x, sec, lgYm).dt; Object.assign(x, lgDayRead(sec, r, x)); if(sec !== 'yearly' && x.dt !== was) x.rep = x.dt === 'reg'; renderAll(); }   // 정기로 바꾸면 매월 반복도 같이
+}
+// ===== [2026.12.22] 청구기간 - "관리비는 12월에 11월께 되고, 가스비는 10.21~11.20 이런 식"(요청) =====
+//   perT: 'prev'(전월 한 달 - 달이 바뀌면 저절로 바뀜) · 'range'(perS ~ perE 'YYYY-MM-DD', 새 달엔 한 달씩 밀려서 가져옴) · ''(없음). 정한 적 없으면 관리비만 전월분으로 봄(공과금 표와 같은 기준)
+const LG_PER = ['없음', '전월 한 달', '기간 입력'];
+const lgPerT = x => x.perT != null ? x.perT : lgUtilKey(x.name || '') === '관리비' ? 'prev' : '';
+const lgPerD = d => d ? `${Number(d.slice(5, 7))}.${Number(d.slice(8))}` : '';
+function lgPerTxt(x, ym){ const t = lgPerT(x); return t === 'prev' ? `${Number(lgPrevYm(ym).slice(5))}월분` : t === 'range' && (x.perS || x.perE) ? `${lgPerD(x.perS)} ~ ${lgPerD(x.perE)}` : ''; }
+function lgPerShift(r, from, to){
+  if(r.perT !== 'range') return {};
+  const n = (Number(to.slice(0, 4)) - Number(from.slice(0, 4))) * 12 + Number(to.slice(5)) - Number(from.slice(5));
+  const mv = d => { if(!d) return ''; const k = lgPrevYm(d.slice(0, 7), -n), last = (y, m) => new Date(y, m, 0).getDate(), day = Number(d.slice(8)), e0 = last(Number(d.slice(0, 4)), Number(d.slice(5, 7))), e1 = last(Number(k.slice(0, 4)), Number(k.slice(5))); return `${k}-${pad2(day === e0 ? e1 : Math.min(day, e1))}`; };   // 말일은 말일로
+  return { perS: mv(r.perS), perE: mv(r.perE) };
+}
+function lgPerFields(x){ const t = lgPerT(x); return [{ label:'청구기간', options: LG_PER, value: LG_PER[t === 'prev' ? 1 : t === 'range' ? 2 : 0] }, { label:'청구 시작일', type:'date', value: x.perS || '' }, { label:'청구 종료일', type:'date', value: x.perE || '' }]; }
+function lgPerRead(a){ const t = LG_PER.indexOf(a[0]), s = String(a[1] || ''), e = String(a[2] || ''); return t === 2 && (s || e) ? { perT:'range', perS: s && e && s > e ? e : s, perE: s && e && s > e ? s : e } : { perT: t === 1 ? 'prev' : '', perS:'', perE:'' }; }
+function lgPerWire(i){
+  const w = [...document.querySelectorAll('.sm-modal-backdrop')].pop(), k = w && w.querySelector(`[data-i="${i}"]`); if(!k) return;
+  const show = () => [1, 2].forEach(n => { w.querySelector(`[data-i="${i + n}"]`).closest('.sm-modal-field').style.display = k.value === LG_PER[2] ? '' : 'none'; });
+  k.addEventListener('change', show); show();
+}
+function lgTopFit(){ const h = document.querySelector('header'), el = document.getElementById('tab-ledger'); if(h && el) el.style.setProperty('--lg-top', (getComputedStyle(h).position === 'sticky' ? h.offsetHeight : 0) + 'px'); }   // 고정된 제목행이 위 머리띠에 가리지 않게
+window.addEventListener('resize', lgTopFit);
+async function lgPerEdit(sec, id){
+  let x = lgRowOf(sec, id, false); if(!x) return;
+  const pr = smForm(`${x.name} 청구기간`, lgPerFields(x), { okText:'저장', icon:'✎' }); lgPerWire(0); const r = await pr; if(!r) return;
+  x = lgRowOf(sec, id, true); if(x){ Object.assign(x, lgPerRead(r)); renderAll(); }
 }
 // 결제수단: ledger.cards = [{ id, kind:'신용카드'|'체크카드'|'계좌·현금', co(카드사·은행), name(카드명), del }] · 줄에는 method = 카드 id. 쓰던 카드를 지우면 del로 감춰서 예전 줄에는 그대로 보임
 const LG_CARD_KINDS = ['신용카드', '체크카드', '계좌·현금'], LG_CARD_NONE = '(없음)', LG_CARD_NEW = '＋ 새 결제수단 등록';
@@ -16843,6 +16872,7 @@ function lgFields(sec, x){
     { label:'결제수단', options: lgMethodOpts(x.method), value: lgMethodLabel(x.method) },
     { label:'메모 (비워도 돼요)', value: x.pay || '', placeholder:'예: 27.3월까지 4.5%' },
   ];
+  if(sec !== 'yearly') f.push(...lgPerFields(x));
   if(sec !== 'yearly') f.push({ label:'매월 반복 (다음 달에 그대로 가져오기)', options:['예','아니오'], value: (x.rep != null ? x.rep : S.rep) ? '예' : '아니오' });
   if(sec !== 'yearly') f.push({ label:'금액이 매달 바뀜 (새 달엔 비워서 \'금액 입력\'으로 표시)', options:['아니오','예'], value: x.vary ? '예' : '아니오' });
   if(sec === 'fixed') f.push({ label:'분류', options: LG_GRPS, value: x.name ? lgGrp(x) : (x.grp || '생활비') });
@@ -16855,7 +16885,7 @@ function lgRead(sec, r, x){
   const S = (LG_SECS.find(s => s[0] === sec) || [])[2] || {}; let i = 7;
   const o = { name: String(r[0] || '').trim(), amt: String(r[1] || '').trim(), pay: String(r[6] || '').trim() };
   Object.assign(o, lgDayRead(sec, r.slice(2, 5), x)); const mt = lgMethodRead(r[5], x); if(mt !== undefined) o.method = mt;
-  if(sec !== 'yearly'){ o.rep = r[i++] === '예'; o.vary = r[i++] === '예'; }
+  if(sec !== 'yearly'){ Object.assign(o, lgPerRead(r.slice(i, i + 3))); i += 3; o.rep = r[i++] === '예'; o.vary = r[i++] === '예'; }
   if(sec === 'fixed'){ const g = r[i++]; o.grp = g; }
   if(S.util) o.util = r[i++] === '예';
   if(sec !== 'yearly' && sec !== 'save'){ const sp = r[i++] === '예', guess = LG_SPECIAL.test(o.name); o.special = sp === guess ? undefined : sp; }   // 이름 짐작과 같으면 따로 저장 안 함
@@ -16863,7 +16893,7 @@ function lgRead(sec, r, x){
 }
 async function lgAdd(sec){
   const t = sec === 'yearly' ? '고정비 · 연지출' : (LG_SECS.find(s => s[0] === sec) || [])[1];
-  const pr = smForm(`${t} 추가`, lgFields(sec), { okText:'추가', wide:true }); lgFormWire(2); const r = await pr;
+  const pr = smForm(`${t} 추가`, lgFields(sec), { okText:'추가', wide:true }); lgFormWire(2); if(sec !== 'yearly') lgPerWire(7); const r = await pr;
   if(!r || !String(r[0] || '').trim()) return;
   const { o, files } = lgRead(sec, r), id = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
   if(sec === 'yearly') lgData().yearly.push(Object.assign({ id }, o));
@@ -16874,7 +16904,7 @@ async function lgAdd(sec){
 }
 async function lgEdit(sec, id){
   const L = lgData(), x = sec === 'yearly' ? L.yearly.find(y => y.id === id) : lgMonth(lgYm, true).rows.find(y => y.id === id); if(!x) return;
-  const pr = smForm('수정', lgFields(sec, x), { okText:'저장', icon:'✎', wide:true }); lgFormWire(2); const r = await pr;
+  const pr = smForm('수정', lgFields(sec, x), { okText:'저장', icon:'✎', wide:true }); lgFormWire(2); if(sec !== 'yearly') lgPerWire(7); const r = await pr;
   if(!r || !String(r[0] || '').trim()) return;
   const { o, files } = lgRead(sec, r, x);
   if(x.auto && o.amt !== x.amt) x.auto = false;   // 근태경비에서 가져온 금액을 직접 고치면 그 금액으로 고정
@@ -16959,7 +16989,8 @@ async function lgApplyFiles(ym, id, fv){
   }catch(e){ console.error(e); smAlert('첨부하지 못했어요', String(e && e.message || e), { tone:'danger' }); }
   finally{ window.smUploadingN = Math.max(0, (window.smUploadingN || 1) - 1); renderAll(); }
 }
-const LG_THEAD = `<thead><tr><th class="lg-ck"><span class="lg-ckh">완료</span></th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-mt">결제수단</th><th class="lg-pay">메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청)
+const LG_COLS = `<colgroup>${['ck','name','amt','day','per','mt','pay','att','act'].map(c => `<col class="lg-${c}">`).join('')}</colgroup>`;
+const LG_HEAD = `<table class="cl-table lg-tbl lg-hfix">${LG_COLS}<thead><tr><th class="lg-ck">완료</th><th class="lg-name">항목</th><th class="lg-amt">금액</th><th class="lg-day">일자</th><th class="lg-per">청구기간</th><th class="lg-mt">결제수단</th><th class="lg-pay">메모</th><th class="lg-att">첨부</th><th class="lg-act"></th></tr></thead></table>`;   // [2026.12.04] "제목행이 있어야 해 - 항목, 금액, 일자, 결제, 메모"(요청) · [2026.12.22] "행을 하나로만 해서 틀고정"(요청) - 표마다 있던 제목행을 하나로 합쳐 위에 고정
 const LG_GRPS = ['생활비', '투자', '카드대금', '경비', '보험료', '공과금', '저축'];   // 사용자 분류 순서(요청 2026.12.04: 생활비·투자·카드대금·경비·보험료·공과금) + 저축
 // 분류: 직접 정한 값(grp) → 없으면 이름으로 짐작
 function lgGrp(r){
@@ -16990,6 +17021,7 @@ function lgRowsHtml(sec, rows, check){
       <td class="lg-name" draggable="true" ondragstart="lgDragS(event, '${sec}', '${x.id}')" title="끌어서 순서 바꾸기">${taxjEsc(x.name)}${x.auto ? `<span class="lg-tag on" title="근태경비 › 경비정산 ${Number(lgPrevYm(lgYm).slice(5))}월분에서 자동으로 가져온 금액 (직접 고치면 그 금액으로 고정)">근태경비</span>` : ''}${x.util && !(sec === 'fixed' && lgGrp(x) === '공과금') ? '<span class="lg-tag" title="공과금 표에 들어가는 줄">공과금</span>' : ''}${sec !== 'save' && lgIsSpecial(x) ? '<span class="lg-tag sp" title="특수거래 - 연간 수입·지출에서 따로 표시">특수</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
       <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="lg-plus">＋</span>'}</td>
       <td class="lg-day" onclick="lgDayEdit('${sec}', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, sec)}</td>
+      <td class="lg-per" onclick="lgPerEdit('${sec}', '${x.id}')" title="눌러서 청구기간 고치기">${lgPerTxt(x, lgYm) || '<span class="lg-plus">＋</span>'}</td>
       <td class="lg-mt" onclick="lgMethodPop(this, '${sec}', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td>
       <td class="lg-pay">${cell(x.pay)}</td>
       <td class="lg-att"><button type="button" class="cl-dt vp-memo${(x.files || []).length ? ' has' : ''}" onclick="lgFilesPop(this, '${x.id}')" title="${escapeAttr((x.files || []).length ? x.files.map(f => f.name).join('\n') : '파일 첨부')}" aria-label="첨부">${(x.files || []).length ? ICON_CL_CLIP + (x.files.length > 1 ? `<span class="vt-ic-n">${x.files.length}</span>` : '') : ''}</button></td>
@@ -16998,9 +17030,9 @@ function lgRowsHtml(sec, rows, check){
   // [2026.12.04] 고정비는 생활비·카드대금·보험료·공과금·저축으로 나눠 보여줌(요청). 분류 머리줄에 소계·완료 수, 다른 분류 줄 위에 끌어 놓으면 분류도 바뀜
   let body;
   if(sec === 'fixed'){ body = LG_GRPS.map(g => { const l = rows.filter(x => lgGrp(x) === g); if(!l.length) return ''; const dn = l.filter(x => x.done).length;
-      return `<tr class="lg-grp" ondragover="lgDragO(event, 'fixed')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDropGrp(event, '${g}')"><td colspan="8"><b>${g}</b><span>${lgWon(l.reduce((a, x) => a + lgNum(x.amt), 0))}원</span><em>완료 ${dn}/${l.length}</em></td></tr>` + l.map(tr).join(''); }).join(''); }
+      return `<tr class="lg-grp" ondragover="lgDragO(event, 'fixed')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDropGrp(event, '${g}')"><td colspan="9"><b>${g}</b><span>${lgWon(l.reduce((a, x) => a + lgNum(x.amt), 0))}원</span><em>완료 ${dn}/${l.length}</em></td></tr>` + l.map(tr).join(''); }).join(''); }
   else body = rows.map(tr).join('');
-  return `<table class="cl-table lg-tbl ${check ? 'lg-has-ck' : ''}">${LG_THEAD}<tbody>${body}</tbody></table>`;
+  return `<table class="cl-table lg-tbl ${check ? 'lg-has-ck' : ''}">${LG_COLS}<tbody>${body}</tbody></table>`;
 }
 async function lgRemoveFile(id, fid){
   const x = lgMonth(lgYm, true).rows.find(y => y.id === id); if(!x) return;
@@ -17134,7 +17166,7 @@ async function lgUtilPrint(){
     const k = yms[0], use = Number(lgPrevYm(k).slice(5)), rs = rowsOf(k).slice().sort((a, b) => (ORDER.indexOf(lgUtilKey(a.name)) + 1 || 99) - (ORDER.indexOf(lgUtilKey(b.name)) + 1 || 99));
     const tot = rs.reduce((a, r) => a + lgNum(r.amt), 0);
     body = `<table><thead><tr><th class="c">항목</th><th class="c">사용기간 · 비고</th><th class="c">금액</th></tr></thead><tbody>
-      ${rs.map(r => { const c = lgUtilKey(r.name), note = c === '관리비' ? `${use}월 사용분 (전월 1일~말일)` : (/~/.test(r.pay || '') ? (r.pay.match(/[\d.]+\s*~\s*[\d.]+/) || [''])[0] : c === '가스비' ? '두 달에 한 번' : ''); return `<tr><td class="l">${e(r.name)}</td><td class="l">${e(note)}</td><td>${r.amt !== '' && r.amt != null ? lgWon(lgNum(r.amt)) : '-'}</td></tr>`; }).join('')}
+      ${rs.map(r => { const c = lgUtilKey(r.name), pt = lgPerT(r), note = pt === 'prev' ? `${use}월 사용분 (전월 1일~말일)` : pt === 'range' ? lgPerTxt(r, k) : (/~/.test(r.pay || '') ? (r.pay.match(/[\d.]+\s*~\s*[\d.]+/) || [''])[0] : c === '가스비' ? '두 달에 한 번' : ''); return `<tr><td class="l">${e(r.name)}</td><td class="l">${e(note)}</td><td>${r.amt !== '' && r.amt != null ? lgWon(lgNum(r.amt)) : '-'}</td></tr>`; }).join('')}
       <tr class="s"><td class="l" colspan="2">합계</td><td>${lgWon(tot)}</td></tr></tbody></table>`;
   } else {
     body = `<table><thead><tr><th class="c">청구월</th>${cols.map(c => `<th class="c">${e(c)}${c === '관리비' ? '<small>(전월분)</small>' : ''}</th>`).join('')}<th class="c">합계</th></tr></thead><tbody>
@@ -17263,6 +17295,7 @@ function lgDrop(e, sec, id){
 function renderLedger(){
   try{ if(lgAttendSync()) scheduleGoogleSave(); }catch(e){ console.warn('가계부 근태경비 연동', e); }
   const el = document.getElementById('tab-ledger'); if(!el) return;
+  lgTopFit();
   const L = lgData(), mo = lgMonth(lgYm, false), rows = mo.rows || [], m = Number(lgYm.slice(5)), y = lgYm.slice(0, 4);
   const inc = lgSum(rows, 'income'), out = lgSum(rows, 'fixed') + lgSum(rows, 'event') + lgSum(rows, 'spend'), sav = lgSum(rows, 'save');
   const curYm = (() => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}`; })();
@@ -17294,15 +17327,16 @@ function renderLedger(){
         <div class="lg-tile"><div class="lg-tl">적금</div><div class="lg-tn">${lgWon(sav)}<span>원</span></div></div>
         <div class="lg-tile ${inc - out - sav < 0 ? 'warn' : ''}"><div class="lg-tl">남은 돈 <em>(수입−지출−적금)</em></div><div class="lg-tn">${lgWon(inc - out - sav)}<span>원</span></div></div>
       </div>
+      <div class="lg-secs">${LG_HEAD}
       ${LG_SECS.map(([k, t, S]) => sec(k, t, S)).join('')}
       <div class="lg-sec">
         <div class="lg-sec-h"><b>고정비 · 연지출</b><span class="lg-sum">${lgWon(yearly.reduce((s, r) => s + lgNum(r.amt), 0))}원 <em>/ 년</em></span><button class="att-add" onclick="lgAdd('yearly')">＋ 추가</button></div>
-        ${yearly.length ? `<table class="cl-table lg-tbl">${LG_THEAD}<tbody>${yearly.map(x => `<tr class="${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? 'lg-now' : ''}">
+        ${yearly.length ? `<table class="cl-table lg-tbl">${LG_COLS}<tbody>${yearly.map(x => `<tr class="${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? 'lg-now' : ''}">
           <td class="lg-ck"></td><td class="lg-name">${taxjEsc(x.name)}${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? '<span class="lg-tag on">이번 달</span>' : ''}</td>
-          <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day" onclick="lgDayEdit('yearly', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, 'yearly')}</td>
+          <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day" onclick="lgDayEdit('yearly', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, 'yearly')}</td><td class="lg-per"><span class="cl-na">-</span></td>
           <td class="lg-mt" onclick="lgMethodPop(this, 'yearly', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td><td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
           <td class="lg-act"><span class="row-actions" style="display:inline-flex; gap:2px;"><button class="icon-btn" onclick="lgEdit('yearly', '${x.id}')" title="수정" aria-label="수정">${ICON_EDIT}</button><button class="icon-btn danger" onclick="lgDel('yearly', '${x.id}')" title="삭제" aria-label="삭제">${ICON_TRASH}</button></span></td></tr>`).join('')}</tbody></table>` : '<div class="lg-empty">아직 없어요.</div>'}
-      </div>
+      </div></div>
       <div class="lg-duo"><div class="lg-sec">
         <div class="lg-sec-h"><b>공과금</b><span class="lg-sum">${lgWon(rows.filter(r => r.util).reduce((s, r) => s + lgNum(r.amt), 0))}원</span><span class="lg-cnt">최근 6개월</span><button class="att-add" onclick="lgUtilPrint()" title="공과금 청구서 출력 (당월·3개월·6개월·연도)">🖨 청구서</button></div>
         ${ums.length ? `<table class="cl-table lg-util"><thead><tr><th>청구월</th>${unames.map(n => `<th>${taxjEsc(n)}${n === '관리비' ? ' <em class="lg-uh">(전월분)</em>' : ''}</th>`).join('')}<th>합계</th></tr></thead><tbody>${ums.map(([k, rs]) => `<tr class="${k === lgYm ? 'lg-now' : ''}"><td>${Number(k.slice(5))}월</td>${unames.map(n => { const m = rs.filter(z => uk(z.name) === n && z.amt !== '' && z.amt != null); const use = n === '관리비' ? Number(lgPrevYm(k).slice(5)) : 0; return `<td${use ? ` title="${use}월 사용분 · ${Number(k.slice(5))}월 청구"` : ''}>${m.length ? lgWon(m.reduce((a, r) => a + lgNum(r.amt), 0)) + (use ? ` <em class="lg-uh lg-um">(${use}월분)</em>` : '') : '<span class="cl-na">-</span>'}</td>`; }).join('')}<td><b>${lgWon(rs.reduce((s, r) => s + lgNum(r.amt), 0))}</b></td></tr>`).join('')}
