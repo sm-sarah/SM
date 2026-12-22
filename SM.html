@@ -5229,7 +5229,7 @@ async function wlMemoDelete(id){
   quickMemos = quickMemos.filter(x => x.id !== id); renderWlMemo(); scheduleGoogleSave();
   (gone.files || []).forEach(f => smDriveTrash(f.id));
 }
-function wlMemoOnSearch(v){ wlMemoSearch = v; if(v.trim()) wlMemoOpen = true; renderWlMemo(); const s = document.getElementById('wlMemoSearch'); if(s){ s.focus(); s.setSelectionRange(v.length, v.length); } }
+function wlMemoOnSearch(v){ wlMemoSearch = v; if(v.trim()) wlMemoOpen = true; smImeLater('wlMemoOnSearch', () => { renderWlMemo(); const s = document.getElementById('wlMemoSearch'); if(s){ s.focus(); const s_n = s.value.length; s.setSelectionRange(s_n, s_n); } }); }
 // [2026.12.18] 메모 시안 B(요청: "바탕 촌스러움, 대대적으로") - 흰 카드 + 메모마다 쪽지 카드, 📌 고정 메모는 금색으로 맨 위, 오늘 메모는 날짜 줄 없이, 지난 메모는 '▸ 지난 메모 N건'으로 접음(검색할 때는 날짜별로 다 펼침)
 let wlMemoCompose = false, wlMemoPastOpen = false;
 function wlMemoShortDay(d){ return `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`; }
@@ -5248,7 +5248,7 @@ function renderWlMemo(){
   el.classList.toggle('wl-memo-closed', !wlMemoOpen);
   el.innerHTML = `
     <div class="notice-top"><span></span><div class="today-title" onclick="wlMemoOpen=!wlMemoOpen; renderWlMemo();" style="cursor:pointer;" title="${wlMemoOpen ? '접기' : '펼치기'}">Memo</div>
-      <div class="search-wrap open" style="justify-self:end;"><input type="text" id="wlMemoSearch" class="search-input" placeholder="메모 검색" value="${escapeAttr(wlMemoSearch)}" oninput="wlMemoOnSearch(this.value)" onkeydown="if(event.key==='Escape'){ this.value=''; wlMemoOnSearch(''); }"><span class="search-icon static" aria-hidden="true">${SEARCH_SVG}</span></div></div>
+      <div class="search-wrap open" style="justify-self:end;"><input type="text" id="wlMemoSearch" class="search-input" placeholder="메모 검색" value="${escapeAttr(wlMemoSearch)}" oncompositionend="wlMemoOnSearch(this.value)" oninput="wlMemoOnSearch(this.value)" onkeydown="if(event.key==='Escape'){ this.value=''; wlMemoOnSearch(''); }"><span class="search-icon static" aria-hidden="true">${SEARCH_SVG}</span></div></div>
     ${!wlMemoOpen ? '' : `${!(wlMemoCompose || draft.trim() || draftT.trim() || wlMemoPending.length) ? `<div class="wl-memo-one" role="button" tabindex="0" onclick="wlMemoStart()" onkeydown="if(event.key==='Enter'){ event.preventDefault(); wlMemoStart(); }" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoCompose=true; wlMemoDrop(event, this)"><span>✎ 급하게 적어 둘 메모…</span><button type="button" class="icon-btn" onclick="event.stopPropagation(); wlMemoCompose=true; wlMemoPick()" title="파일 첨부" aria-label="파일 첨부">${ICON_CLIP}</button></div>
     ` : `<div class="wl-memo-new" onfocusout="wlMemoMaybeFold(this)" ondragover="wlMemoDrag(event, this, true)" ondragleave="wlMemoDrag(event, this, false)" ondrop="wlMemoDrop(event, this)" onpaste="wlMemoPaste(event)"><div class="wl-memo-fields"><input type="text" id="wlMemoTitle" placeholder="제목 (비워도 돼요)" value="${escapeAttr(draftT)}" onkeydown="if(event.key==='Enter' && !event.isComposing){ event.preventDefault(); if(event.ctrlKey || event.metaKey) wlMemoAdd(); else { const t = document.getElementById('wlMemoInput'); if(t) t.focus(); } }"><textarea id="wlMemoInput" rows="2" placeholder="급하게 적어 둘 메모 (Ctrl+Enter로 저장)" onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey) && !event.isComposing){ event.preventDefault(); wlMemoAdd(); }">${taxjEsc(draft)}</textarea><div class="att-list"><button type="button" class="att-add" onclick="wlMemoPick()" title="파일 첨부 (끌어다 놓거나 캡처를 Ctrl+V로 붙여넣어도 돼요)">＋ 파일</button>${wlMemoPending.map((f, i) => `<span class="att-chip">📎 ${taxjEsc(f.name)}<button type="button" onclick="wlMemoUnpick(${i})" title="빼기" aria-label="빼기">×</button></span>`).join('')}</div></div><button class="btn primary xs" onclick="wlMemoAdd()">저장</button></div>`}
     <div class="wl-memo-list">${!list.length ? `<div class="empty" style="padding:10px 0;">${q ? '검색과 맞는 메모가 없어요.' : '아직 메모가 없어요.'}</div>`
@@ -16425,7 +16425,15 @@ async function manualEditCats(){
   renderAll();
   renderNav();   // 왼쪽 메뉴의 분야 하위메뉴도 바로 바꿈
 }
-function manualOnSearch(v){ manualSearch = v; renderManuals(); const el = document.getElementById('manualSearch'); if(el){ el.focus(); el.setSelectionRange(v.length, v.length); } }
+// [2026.12.22] "여기 검색할때 타자가 지워져"(요청) - 검색칸들 공통: 글자마다 화면을 새로 그리면 칸이 새로 만들어져 한글 조합이 끊김 → 0.25초 기다렸다 그리고, 한글 조합 중이면 조합이 끝날 때(compositionend) 그림
+function smImeLater(key, fn){ clearTimeout(smImeLater[key]); smImeLater[key] = setTimeout(() => { if(window.smIme) return; fn(); }, 250); }
+// [2026.12.22] "여기 검색할때 타자가 지워져"(요청) - 글자마다 목록을 새로 그리면 검색칸도 새로 만들어져 한글 조합이 끊김
+//   → 치는 동안은 잠깐(0.25초) 기다렸다 그리고, 한글 조합 중이면 새로 그리지 않고 보이는 카드만 숨기기/보이기(조합이 끝나면 다시 그림)
+function manualOnSearch(v){ manualSearch = v; clearTimeout(window._manQT);
+  window._manQT = setTimeout(() => { if(window.smIme){ manualQuickFilter(v); return; }
+    renderManuals(); const el = document.getElementById('manualSearch'); if(el){ el.focus(); const n = el.value.length; el.setSelectionRange(n, n); } }, 250); }
+function manualQuickFilter(v){ const q = String(v || '').trim().toLowerCase();
+  document.querySelectorAll('#tab-manuals .mn-card, #tab-manuals .mn-item').forEach(c => { c.style.display = !q || (c.textContent + ' ' + (c.title || '')).toLowerCase().includes(q) ? '' : 'none'; }); }
 function renderManuals(){
   const el = document.getElementById('tab-manuals');
   if(!el) return;
@@ -16456,7 +16464,7 @@ function renderManuals(){
       <div class="mn-layout${sel ? '' : ' list-only'}">
         <div class="mn-list">
           <div style="display:flex; gap:8px; align-items:flex-start;"><!-- [2026.12.15] 검색칸 옆에 정렬 -->
-          <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oninput="manualOnSearch(this.value)"${sel ? '' : ' style="max-width:360px;"'}>
+          <input type="text" id="manualSearch" placeholder="제목·내용 검색" value="${escapeAttr(manualSearch)}" oncompositionend="manualOnSearch(this.value)" oninput="manualOnSearch(this.value)"${sel ? '' : ' style="max-width:360px;"'}>
           <select class="mn-sort" onchange="setManualSort(this.value)" title="정렬">${MANUAL_SORTS.map(([v, l]) => `<option value="${v}" ${v === manualSort ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
           ${list.length && !sel ? (() => {   // [2026.12.03] "목록만 보면 여백이 너무 많음"(요청) - 첫 화면은 카드 바둑판(제목·내용 첫 줄·분야·날짜), 자주 찾는(★) 묶음이 맨 위, 전체면 분야별 묶음
               const card = m => `<div class="mn-card" role="button" tabindex="0" title="${escapeAttr(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120))}" onclick="manualSel=${m.id}; renderManuals();" onkeydown="if(event.key==='Enter'){ manualSel=${m.id}; renderManuals(); }">${smFavBtn('manual', m.id, m.fav)}<span class="mn-card-t">${taxjEsc(m.title)}</span><span class="mn-card-p">${taxjEsc(smRtText(m.body).replace(/\s+/g, ' ').trim().slice(0, 120)) || '<span style="color:var(--muted-soft);">내용 없음</span>'}</span><span class="mn-card-s">${manualCat ? '' : taxjEsc(m.cat) + ' · '}${when(m.at)}${(m.files || []).length ? ` · 첨부 ${m.files.length}` : ''}${q && !textHit(m) && inFile(m) ? ' · 첨부 내용에 있음' : ''}</span></div>`;
@@ -16632,7 +16640,7 @@ async function acctItemDelete(id){
   if(!(await smConfirm('이 줄을 삭제할까요?', `${x.acct}${x.desc ? ' · ' + x.desc.slice(0, 40) : ''}`, { tone:'danger', icon:'!', okText:'삭제' }))) return;
   acctItems = acctItems.filter(a => a.id !== id); renderAll();
 }
-function acctOnSearch(v){ acctSearch = v; renderAcctItems(); const el = document.getElementById('acctSearch'); if(el){ el.focus(); el.setSelectionRange(v.length, v.length); } }
+function acctOnSearch(v){ acctSearch = v; smImeLater('acctOnSearch', () => { renderAcctItems(); const el = document.getElementById('acctSearch'); if(el){ el.focus(); const s_n = el.value.length; el.setSelectionRange(s_n, s_n); } }); }
 function renderAcctItems(){
   const el = document.getElementById('tab-acctitles'); if(!el) return;
   if(!acctSeeded && activeTab === 'acctitles') acctSeedOnce();
@@ -16643,7 +16651,7 @@ function renderAcctItems(){
   el.innerHTML = `
     <div class="card">
       <div class="cl-head">
-        <input type="text" id="acctSearch" class="search-input" style="max-width:280px;" placeholder="계정과목·내용·거래처 검색" value="${escapeAttr(acctSearch)}" oninput="acctOnSearch(this.value)" onkeydown="if(event.key==='Escape'){ this.value=''; acctOnSearch(''); }">
+        <input type="text" id="acctSearch" class="search-input" style="max-width:280px;" placeholder="계정과목·내용·거래처 검색" value="${escapeAttr(acctSearch)}" oncompositionend="acctOnSearch(this.value)" oninput="acctOnSearch(this.value)" onkeydown="if(event.key==='Escape'){ this.value=''; acctOnSearch(''); }">
         <button class="btn primary xs" onclick="acctItemAdd()">계정과목 추가</button>
       </div>
       ${list.length ? `<div class="table-scroll"><table class="cl-table acct-tbl">
@@ -17324,7 +17332,7 @@ function libCatList(k){
 function setLibCat(k, c){ LIB[k].sel = c || ''; if(activeTab !== k) switchTab(k); else { renderLib(k); try{ updatePageHead(); }catch(e){} } }
 function libNow(){ const d = new Date(); return `${todayStr()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
 let libSearch = { forms:'', laws:'' };
-function libOnSearch(k, v){ libSearch[k] = v; renderLib(k); const el = document.getElementById(k + 'Search'); if(el){ el.focus(); el.setSelectionRange(v.length, v.length); } }
+function libOnSearch(k, v){ libSearch[k] = v; smImeLater('libOnSearch', () => { renderLib(k); const el = document.getElementById(k + 'Search'); if(el){ el.focus(); const s_n = el.value.length; el.setSelectionRange(s_n, s_n); } }); }
 function libFormFields(k, x){
   x = x || {};
   const catOpts = [...new Set([...libCatList(k), '기타'])].concat(['+ 새 분야']);
@@ -17487,7 +17495,7 @@ function renderLib(k){
   el.innerHTML = `
     <div class="card acc-wrap">
       <div class="toolbar">
-        <input type="text" id="${k}Search" placeholder="${k === 'forms' ? '서식명·메모·파일명 검색' : '제목·문서번호·메모·파일명 검색'}" value="${escapeAttr(libSearch[k])}" oninput="libOnSearch('${k}', this.value)" style="flex:1; min-width:200px;">
+        <input type="text" id="${k}Search" placeholder="${k === 'forms' ? '서식명·메모·파일명 검색' : '제목·문서번호·메모·파일명 검색'}" value="${escapeAttr(libSearch[k])}" oncompositionend="libOnSearch('${k}', this.value)" oninput="libOnSearch('${k}', this.value)" style="flex:1; min-width:200px;">
         <button class="btn" onclick="libEditCats('${k}')">분야 관리</button>
         <button class="btn primary" onclick="libAdd('${k}')">${L.name} 추가</button>
         <span class="hint">${k === 'forms' ? '양식이 바뀌면 ↑(새 버전 올리기)로 올려 주세요. 예전 버전 파일은 이력(시계 아이콘)에서 그대로 열 수 있어요.' : '법령이 개정되면 ↑(개정본 올리기)로 올려 주세요. 예전 자료는 이력에서 그대로 열 수 있어요.'} '＋ 파일'은 지금 버전에 파일을 더해요. 파일은 내 Google 드라이브 'SM_첨부파일' 폴더에 저장돼요.</span>
@@ -18119,7 +18127,7 @@ async function linkDelete(id){
   links = links.filter(l => l.id !== id);
   renderAll();
 }
-function linkOnSearch(v){ linkSearch = v; renderLinks(); const el = document.getElementById('linkSearch'); if(el){ el.focus(); el.setSelectionRange(v.length, v.length); } }
+function linkOnSearch(v){ linkSearch = v; smImeLater('linkOnSearch', () => { renderLinks(); const el = document.getElementById('linkSearch'); if(el){ el.focus(); const s_n = el.value.length; el.setSelectionRange(s_n, s_n); } }); }
 function renderLinks(){
   const el = document.getElementById('tab-links');
   if(!el) return;
@@ -18138,7 +18146,7 @@ function renderLinks(){
   el.innerHTML = `
     <div class="card acc-wrap">
       <div class="toolbar">
-        <input type="text" id="linkSearch" placeholder="사이트명·주소·메모 검색" value="${escapeAttr(linkSearch)}" oninput="linkOnSearch(this.value)" style="flex:1; min-width:200px;">
+        <input type="text" id="linkSearch" placeholder="사이트명·주소·메모 검색" value="${escapeAttr(linkSearch)}" oncompositionend="linkOnSearch(this.value)" oninput="linkOnSearch(this.value)" style="flex:1; min-width:200px;">
         <button class="btn" onclick="linkEditCats()">분야 관리</button>
         <button class="btn primary" onclick="linkAdd()">링크 추가</button>
         <input type="file" id="linkFileInput" multiple style="display:none;" onchange="linkUploadFiles(this)">
@@ -18379,7 +18387,7 @@ async function accCopy(id, field, btn){
     if(btn){ btn.innerHTML = SM_ICON_CHECK; btn.classList.add('ok'); setTimeout(() => { btn.innerHTML = SM_ICON_COPY; btn.classList.remove('ok'); }, 900); }
   }catch(e){ smAlert('복사하지 못했어요', '브라우저가 클립보드 사용을 막았어요.'); }
 }
-function accOnSearch(v){ accountSearch = v; accTouch(); renderAccounts(); const s = document.getElementById('accSearch'); if(s){ s.focus(); s.setSelectionRange(v.length, v.length); } }
+function accOnSearch(v){ accountSearch = v; accTouch(); smImeLater('accOnSearch', () => { renderAccounts(); const s = document.getElementById('accSearch'); if(s){ s.focus(); const s_n = s.value.length; s.setSelectionRange(s_n, s_n); } }); }
 // 요청 배경(2026.10.06): "회사앱(Tax.J) 계정정보도 가져오기 - 엑셀로". Tax.J 엑셀 일괄 다운로드의 '회사정보' 시트
 // (구분·대상·항목명·유형·ID/내용·PW·메모·암호화 여부)를 읽어 보관함에 '회사(Tax.J)' 항목으로 넣음. 다시 가져오면 회사 항목만 새로 바뀌고 내 개인 항목은 그대로.
 // Tax.J에서 잠금 해제 안 한 채 받은 파일은 값이 "🔒(잠금 상태)"라서 비워 두고 안내함
@@ -18542,7 +18550,7 @@ function renderAccounts(){
   el.innerHTML = `
     <div class="card acc-wrap">
       <div class="toolbar">
-        <input type="text" id="accSearch" placeholder="항목·ID·메모 검색" value="${escapeAttr(accountSearch)}" oninput="accOnSearch(this.value)" style="flex:1; min-width:200px;">
+        <input type="text" id="accSearch" placeholder="항목·ID·메모 검색" value="${escapeAttr(accountSearch)}" oncompositionend="accOnSearch(this.value)" oninput="accOnSearch(this.value)" style="flex:1; min-width:200px;">
         <button class="btn" onclick="accEditCats()">분야 관리</button>
         <button class="btn primary" onclick="accAdd()">계정 추가</button>
         <!-- [2026.11.02] 보관함 비밀번호 변경은 설정 › 비밀번호로 옮김(요청) -->
