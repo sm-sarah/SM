@@ -1828,7 +1828,8 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .mn-layout.list-only{ grid-template-columns:1fr; } .mn-layout.list-only .mn-list{ border-right:none; padding-right:0; }   /* [2026.12.03] 첫 화면 = 목록만 */
   .mn-list{ display:flex; flex-direction:column; gap:4px; border-right:1px solid var(--border); padding-right:14px; min-height:max(320px, calc(100vh - 260px)); }   /* [2026.11.04] 화면 세로로 꽉 차게(요청) */
   .mn-list select.mn-sort{ width:auto; align-self:flex-start; font-family:inherit; font-size:12.5px; padding:6px 10px; border:1px solid var(--border); border-radius:var(--radius-sm); background:#fff; margin-bottom:6px; }   /* [2026.12.15] 정렬 */
-  .mn-list input#manualSearch{ flex:1 1 auto; width:auto; min-width:0; } .mn-list select.mn-sort{ flex:none; }   /* [2026.12.21] "최근등록순 이거 겹친다"(요청) - 검색칸을 열면 정렬칸이 본문 쪽으로 밀려 겹쳤음 → 검색칸이 남은 폭만 차지 */
+  .mn-list input#manualSearch{ flex:1 1 auto; width:auto; min-width:0; } .mn-list select.mn-sort{ flex:none; margin-left:auto; }
+  .mn-list input#manualSearch.sm-sx:not(.open){ display:block !important; }   /* [2026.12.22] "최근등록순은 맨 오른쪽, 돋보기는 바로 검색어를 입력하게 박스 보여줘"(요청) - 매뉴얼 검색칸은 늘 펼쳐 두고 정렬칸은 오른쪽 끝 */   /* [2026.12.21] "최근등록순 이거 겹친다"(요청) - 검색칸을 열면 정렬칸이 본문 쪽으로 밀려 겹쳤음 → 검색칸이 남은 폭만 차지 */
   .mn-list input{ font-family:inherit; font-size:13px; padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); background:var(--bg); margin-bottom:6px; }
   .mn-item{ font-family:inherit; text-align:left; border:none; background:transparent; border-radius:10px; padding:8px 10px; cursor:pointer; display:flex; flex-direction:column; gap:2px; }
   .mn-item:hover{ background:#fdf3f7; }
@@ -19042,7 +19043,8 @@ function smEnhanceUi(root){
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'sm-sx-btn' + (/^1/.test(inp.style.flex || '') ? ' grow' : '') + (inp.value ? ' on' : '');
     b.title = inp.placeholder || '검색'; b.setAttribute('aria-label', '검색'); b.innerHTML = SM_ICON_SEARCH;
-    b.onclick = () => { if(inp.classList.contains('open') && !inp.value){ inp.classList.remove('open'); return; } inp.classList.add('open'); inp.focus(); };
+    b.onclick = () => { if(inp.id === 'manualSearch'){ inp.focus(); return; }   // [2026.12.22] 매뉴얼 검색칸은 늘 펼쳐 둠 → 돋보기는 칸에 커서만
+      if(inp.classList.contains('open') && !inp.value){ inp.classList.remove('open'); return; } inp.classList.add('open'); inp.focus(); };
     inp.parentNode.insertBefore(b, inp);
     inp.addEventListener('blur', () => { setTimeout(() => { if(!inp.value && document.activeElement !== inp) inp.classList.remove('open'); }, 150); });
     inp.addEventListener('input', () => b.classList.toggle('on', !!inp.value));
