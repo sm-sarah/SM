@@ -14723,7 +14723,60 @@ function calcDaysHelp(){
 }
 const ICON_CALC_XLS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M9 13l5 5M14 13l-5 5"/></svg>';
 const ICON_CALC_PRINT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg>';
+// [2026.12.22] 계산기마다 법·요율 개정 전·후와 계산식 고친 기록(요청 "개정전후 이런것도 설명은 다 있어야해. 기록이나") - 계산기 아래 접어 둠
+//   law: [항목, 개정 전, 개정 후, 언제부터·근거] / fix: [날짜, 고치기 전, 고친 뒤]. 법·요율이 바뀌거나 계산식을 고치면 여기에 줄을 더함
+const CALC_HIST = {
+  pen: { law: [
+    ['기한후신고 감면 (1주일 이내)', '50% (1개월 이내와 같음)', '75%', '2027.1.1. 이후 기한후신고하는 분부터 · 국세기본법 제48조②2가, 법률 제22143호 부칙 제6조'],
+    ['납부지연 일수 (고지 전)', '~2026.6.30. 납부일까지 / 2026.7.1.~ 조문이 "납부일의 전날까지"로 적힘', '납부일까지로 문구 정리', '2027.1.1. 이후 법정납부기한이 오는 분부터 · 제47조의4①1, 같은 법 부칙 제5조. 계산기는 납부일까지로 셈(조문 글자대로면 하루 적을 수 있음)'],
+    ['납부지연 (고지 후)', '1일 22/100,000', '지정납부기한 뒤 1개월마다 67/10,000', '2026.7.1. 이후 지정납부기한이 지난 분부터 · 제47조의4①1의2, 법률 제21212호 부칙 제3조'],
+    ['가공 세금계산서', '공급가액 × 3%', '공급가액 × 4%', '2026.1.1. 이후 발급·수취분부터 · 부가가치세법 제60조③, 법률 제21218호 부칙 제3조'],
+    ['타인명의 사업자등록', '1% (간이 0.5%)', '2% (간이 1%)', '2025.1.1. 이후 공급분부터 · 부가가치세법 제60조①2·제68조의2①, 법률 제20614호 부칙 제4조'],
+    ['납부지연 이자율', '1일 30/100,000 (~2019.2.11.) · 25/100,000 (2019.2.12.~2022.2.14.)', '1일 22/100,000', '2022.2.15.부터 · 국세기본법 시행령 제27조의4. 바뀐 날 앞뒤 기간을 나눠 자동 계산'],
+    ['고지 후 월 가산 제외 금액', '고지서별·세목별 100만원 미만', '150만원 미만', '2022.1.1.부터 · 제47조의4⑧'],
+    ['수정신고 감면', '6개월 50% · 1년 20% · 2년 10%', '1개월 90% · 3개월 75% · 6개월 50% · 1년 30% · 1년6개월 20% · 2년 10%', '2020.1.1. 이후 수정신고분부터 · 제48조②1, 법률 제16841호 부칙 제8조'],
+    ['기한후신고 감면', '1개월 50% · 6개월 20%', '1개월 50% · 3개월 30% · 6개월 20%', '2020.1.1. 이후 기한후신고분부터 · 제48조②2, 같은 부칙'],
+  ], fix: [
+    ['2026.12.22', '부가세 예정신고 누락분(과소신고) 감면 50%', '75% (국세청 기준-2021-법령해석기본-0161). 예정신고를 안 한 경우는 50% 그대로'],
+    ['2026.12.22', '신고기한이 말일이면 감면 기한이 하루 이르게 나옴 (6/30 기한 → 7/30)', '달력으로 세어 7/31까지, 끝 날이 주말·공휴일이면 다음 평일까지 (민법 제160조·제161조)'],
+    ['2026.12.22', '정리표 타인명의 1% · 소득세 무기장에 수입금액 비교 · 고지 전 납부지연 최대 5년', '타인명의 2% · 수입금액 비교는 법인만 · 최대 5년은 고지 후'],
+    ['2026.12.22', '납부지연을 모든 기간 22/100,000으로 계산', '2022.2.14. 이전 기간은 그때 이자율로 나눠 계산'],
+  ] },
+  labor: { law: [
+    ['소프트웨어기술자 필요경비율', '15.7% (예전 급여계산기 엑셀 값)', '20.9%', '2025.7월~2026.6월 귀속 · 근로복지공단 2026 실무편람 147쪽'],
+    ['필요경비율 (다음 고시)', '20.9%', '확인 필요 (새 고시 표를 아직 못 읽음)', '2026.7.1.~2027.6.30. · 고용노동부고시 제2026-45호·제2026-46호'],
+    ['고용보험 기준보수', '월 133만원', '월 133만원 (그대로)', '2026.7.1.~2027.6.30. · 고용노동부고시 제2026-46호'],
+    ['산재보험 출퇴근재해요율', '0.1%', '0.06%', '2024년부터 · 실무편람 132쪽. 소프트웨어기술자 0.5% + 0.06% = 0.56%'],
+  ], fix: [
+    ['2026.12.22', '필요경비율 15.7%', '20.9% (저장해 둔 예전 계산은 그때 값 그대로)'],
+    ['2026.12.22', '월보수액이 적어도 요율만 곱함', '80만원 미만은 고용보험 제외, 133만원 미만은 133만원으로 계산'],
+  ] },
+  artist: { law: [
+    ['고용보험료율 (사업주+예술인)', '1.4% (2021.7.1.~2022.6.30.)', '1.6%', '2022.7.1.부터 · 근로복지공단 2026 실무편람 114쪽'],
+  ], fix: [
+    ['2026.12.22', '정산 근로자분 = 계약금액 × 75% × 0.8%', '하한 합계(월 80만원)보다 적으면 하한 합계로, 걸친 달로 나눠 달마다 10원 미만 버림 (실무편람 115쪽, 실제 공단 정산액과 맞춰 봄)'],
+    ['2026.12.22', '월평균소득을 늘 일수로 나눔 (600만원·12개월이 월 493,140원 → 가입 제외로 표시)', '꽉 찬 개월 계약은 개월 수로 나눔 (월 50만원 → 가입 대상)'],
+  ] },
+  insyear: { ins:1, fix: [['2026.12.22', '건강·요양과 고용에 같은 개월 수', '1일이 아닌 날 입사하면 건강·요양을 한 달 뺄 수 있음 (국민건강보험법 제69조②)']] },
+  insquit: { ins:1, fix: [] },
+  daily: { law: [['고용보험 근로자분', '0.9%', '1.0% (예정)', '2027년 인상 발표 · 시행령(보험료징수법 시행령 제12조) 개정 확인 전']], fix: [['2026.12.22', '"차이는 일급 15만~약 18.7만원에서만"이라는 안내', '그보다 높은 일급도 10원 미만 버림 횟수만큼 차이가 날 수 있다고 고침']] },
+  days: { fix: [['2026.12.22', '양편넣기에서 1/1~12/31이 11개월 31일', '1년 (일수는 전에도 365일로 맞았음)']] },
+  prorate: { fix: [['2026.12.22', '한 달을 다 다니면 실제 근무일을 줄여 넣어도 전액', '넣은 실제 근무일만큼 나눔']] },
+};
+function calcHistHtml(k){
+  const H = CALC_HIST[k]; if(!H) return '';
+  let law = H.law || [];
+  if(H.ins){   // 4대보험은 요율표(CALC_INS_RATES)에서 바뀐 해만 자동으로
+    const nm = ['건강보험 근로자분', '장기요양 (건강보험료 대비)', '고용보험 근로자분'], T = CALC_INS_RATES;
+    law = []; for(let i = T.length - 1; i > 0; i--) nm.forEach((n, c) => { if(T[i][c + 1] !== T[i - 1][c + 1]) law.push([n, `${T[i - 1][c + 1]}%`, `${T[i][c + 1]}%${T[i][4] ? ' (확정 전)' : ''}`, `${T[i][0]}년 보험료부터${T[i][4] ? ' · 시행령 공포 확인 전' : ''}`]); });
+    law.push(['고용보험 정산 버림', '1년 보수총액으로 한 번에 계산', '월평균으로 나눠 달마다 10원 미만 버림', '2024.4.8.부터 · 근로복지공단 2026 실무편람 70쪽']);
+  }
+  const tb = (hd, rows) => `<div class="mn-tbl-wrap"><table class="mn-tbl"><tr>${hd.map(x => `<th>${x}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map((c, i) => `<td>${i ? taxjEsc(c) : `<b>${taxjEsc(c)}</b>`}</td>`).join('')}</tr>`).join('')}</table></div>`;
+  return (law.length ? `<details><summary>개정 전·후</summary>${tb(['항목', '개정 전', '개정 후', '언제부터 · 근거'], law)}</details>` : '')
+    + ((H.fix || []).length ? `<details><summary>계산식 고친 기록</summary>${tb(['날짜', '고치기 전', '고친 뒤'], H.fix)}</details>` : '');
+}
 function calcSaveWire(el, k, getV, loadV){
+  const hh = calcHistHtml(k); if(hh) el.insertAdjacentHTML('beforeend', `<div class="calc-ref">${hh}</div>`);
   calcHistCtx = { k, getV, loadV, el };
   calcHistIcon();
   const yOpts = () => { const y = new Date().getFullYear(); return [y + 1, y, y - 1, y - 2].map(String); };
@@ -14899,7 +14952,7 @@ CALC_RENDER.daily = el => {
       `정식: (일급 − 15만원) × 6% − 산출세액 × 55% · 빠른 계산: (일급 − 15만원) × 2.7% = ${calcWon(Math.floor(r.day))}원/일 · 지방소득세 = 소득세 × 10%`,
       `하루 소득세 ${calcWon(Math.floor(r.day))}원(소액부징수 전·끝전 버리기 전) × ${r.n}일 · 15만원 공제는 지급방식과 관계없이 하루 단위`,
       r.pm === 'each' ? (r.day > 0 && r.day < 1000 ? '매일 지급: 하루 세액이 1,000원 미만이라 소득세를 떼지 않아요' : '매일 지급: 건(하루)마다 1,000원 판단 → 10원 미만 버림 → 뗀 금액을 합산') : (r.day * r.n < 1000 ? '일괄 지급: 세액 합계가 1,000원 미만이라 떼지 않아요' : '일괄 지급: 하루 세액을 다 더한 뒤 1,000원 판단 → 10원 미만 한 번 버림'),
-      r.other !== r.it ? `<b>${r.pm === 'each' ? '한 번에(일괄)' : '매일(건별)'} 지급했다면 소득세 ${calcWon(r.other)}원</b> (차이는 일급 15만~약 18.7만원 구간에서만 생겨요)` : `${r.pm === 'each' ? '일괄' : '매일'} 지급해도 소득세는 같아요`,
+      r.other !== r.it ? `<b>${r.pm === 'each' ? '한 번에(일괄)' : '매일(건별)'} 지급했다면 소득세 ${calcWon(r.other)}원</b> (일급 15만~약 18.7만원은 소액부징수, 그 위는 10원 미만 버림 횟수 차이)` : `${r.pm === 'each' ? '일괄' : '매일'} 지급해도 소득세는 같아요`,
       `고용보험 = 보수총액 × ${(r.rate * 100).toFixed(1)}% · 지급방식과 관계없음(공단 고지액이 있으면 그 금액 우선) · 10원 미만 버림`].join('<br>');
   };
   el.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { calcDw[b.dataset.seg] = b.dataset.v; try{ localStorage.setItem('sm_calc_dw', JSON.stringify(calcDw)); }catch(e){} renderCalc(true); });
@@ -15144,18 +15197,19 @@ function calcPrintHtml(html){
 // [2026.11.25] 날짜 계산(요청: "날짜 연월일~연월일 입력하면 며칠인지") - 일수(한편넣기 기본 / 양편넣기) + 몇 년 몇 개월 며칠 + 주 단위
 const calcYmd = s => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null; };
 const calcYmdStr = t => new Date(t).toISOString().slice(0, 10);
+// [2026.12.22] 달력 기간(민법 제160조): 첫날 a(셈에 넣음)부터 k개월이 끝나는 날 = k개월 뒤 같은 날의 전날, 같은 날이 없으면 그 달 말일. 날짜 계산·예술인·가산세 감면 기한이 같이 씀
+function calcMonEnd(a, k){ const A = new Date(a), y = A.getUTCFullYear(), m = A.getUTCMonth() + k, d = A.getUTCDate(), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(); return Date.UTC(y, m, d > last ? last : d - 1); }
+//   a~b(둘 다 셈)가 꽉 찬 몇 개월 + 며칠인지
+function calcSpan(a, b){ if(b < a) return { m:0, d:0 }; const A = new Date(a), B = new Date(b); let k = (B.getUTCFullYear() - A.getUTCFullYear()) * 12 + B.getUTCMonth() - A.getUTCMonth() + 1; while(k > 0 && calcMonEnd(a, k) > b) k--; return { m:k, d: Math.round((b - (k ? calcMonEnd(a, k) : a - 864e5)) / 864e5) }; }
 const CALC_DOW = ['일','월','화','수','목','금','토'];
 let calcDt = (() => { try{ return Object.assign({ a:'', b:'', dc:'both' }, JSON.parse(localStorage.getItem('sm_calc_days') || 'null') || {}); }catch(e){ return { a:'', b:'', dc:'both' }; } })();   // [2026.11.25] 기본 양편넣기(요청)
 function calcDaysRun(v){
   const a = calcYmd(v.a), b = calcYmd(v.b); if(a == null || b == null) return null;
   if(b < a) return { err:'끝 날짜가 시작 날짜보다 뒤여야 해요' };
   const diff = Math.round((b - a) / 864e5), n = diff + (v.dc === 'both' ? 1 : 0);
-  // 몇 년 몇 개월 며칠(시작일 다음 날부터 끝 날짜까지 = 달력으로 센 기간)
-  const A = new Date(a), B = new Date(b);
-  let mo = (B.getUTCFullYear() - A.getUTCFullYear()) * 12 + (B.getUTCMonth() - A.getUTCMonth());
-  const addM = k => { const d = new Date(Date.UTC(A.getUTCFullYear(), A.getUTCMonth() + k, 1)), last = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate(); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), Math.min(A.getUTCDate(), last)); };
-  if(addM(mo) > b) mo--;
-  const rest = Math.round((b - addM(mo)) / 864e5) + (v.dc === 'both' ? 1 : 0);
+  // 몇 년 몇 개월 며칠 - 셈에 넣는 첫날(한편넣기는 시작일 다음 날)부터 끝 날짜까지
+  // [2026.12.22] 양편넣기에서 1/1~12/31이 '11개월 31일'로 나오던 것을 '1년'으로 고침(요청 "틀린거 다 고쳐줘")
+  const A = new Date(a), B = new Date(b), sp = calcSpan(v.dc === 'both' ? a : a + 864e5, b), mo = sp.m, rest = sp.d;
   return { n, diff, y: Math.floor(mo / 12), m: mo % 12, d: rest, w: Math.floor(n / 7), wd: n % 7, aw: CALC_DOW[A.getUTCDay()], bw: CALC_DOW[B.getUTCDay()] };
 }
 CALC_SUMMARY.days = v => { const r = calcDaysRun(v); return r && !r.err ? `${v.a} ~ ${v.b} → ${calcWon(r.n)}일${v.dc === 'both' ? ' (양편넣기)' : ''}` : '-'; };
@@ -15176,7 +15230,7 @@ CALC_RENDER.days = el => {
   const save = () => { try{ localStorage.setItem('sm_calc_days', JSON.stringify(calcDt)); }catch(e){} };
   const out = () => {
     const r = calcDaysRun(calcDt), ok = r && !r.err, t = (k, s) => { const b = el.querySelector(`[data-o="${k}"]`); if(b) b.textContent = s; };
-    t('n', ok ? `${calcWon(r.n)}일` : '-'); t('ymd', ok ? [r.y ? `${r.y}년` : '', r.m ? `${r.m}개월` : '', `${r.d}일`].filter(Boolean).join(' ') : '-'); t('wk', ok ? `${r.w}주${r.wd ? ` ${r.wd}일` : ''}` : '-');
+    t('n', ok ? `${calcWon(r.n)}일` : '-'); t('ymd', ok ? [r.y ? `${r.y}년` : '', r.m ? `${r.m}개월` : '', r.d || !(r.y || r.m) ? `${r.d}일` : ''].filter(Boolean).join(' ') : '-'); t('wk', ok ? `${r.w}주${r.wd ? ` ${r.wd}일` : ''}` : '-');
     el.querySelector('[data-o2="aw"]').textContent = ok ? `(${r.aw})` : ''; el.querySelector('[data-o2="bw"]').textContent = ok ? `(${r.bw})` : '';
     el.querySelector('[data-dnote]').innerHTML = r && r.err ? `<b style="color:#f7a8c6;">${taxjEsc(r.err)}</b>` : ok ? (calcDt.dc === 'both' ? `양편넣기 = 끝 − 시작 + 1 = ${calcWon(r.diff)} + 1일 (시작일·끝 날짜 모두 셈)` : `한편넣기 = 끝 − 시작 = ${calcWon(r.diff)}일 (시작일 빼고 다음 날부터 끝 날짜까지 · 민법 제157조)`) + calcDaysLeapNote(calcDt) : '';
   };
@@ -15225,8 +15279,10 @@ function calcPrRun(v){
   if(s > e) return { err:`${y}년 ${m}월은 근무기간이 아니에요`, ym };
   const W1 = calcPrWeekdays(ms, me), W2 = calcPrWeekdays(s, e), wdAuto = W1.n, wwAuto = W2.n;
   const num = t => { const n = Number(String(t || '').replace(/[^\d]/g, '')); return n > 0 ? n : null; };
-  const basis = v.mode === 'wd' ? (num(v.wd) || wdAuto) : dim, work = v.mode === 'wd' ? (num(v.ww) != null ? num(v.ww) : wwAuto) : Math.round((e - s) / 864e5) + 1;
-  const full = s === ms && e === me, ru = v.ru === '10' ? 10 : 1, up = (v.ru || 'u1') === 'u1';
+  const wwIn = String(v.ww || '').trim() === '' ? null : Number(String(v.ww).replace(/[^\d]/g, ''));   // 0일도 넣을 수 있음
+  const basis = v.mode === 'wd' ? (num(v.wd) || wdAuto) : dim, work = v.mode === 'wd' ? (wwIn != null ? wwIn : s === ms && e === me ? basis : wwAuto) : Math.round((e - s) / 864e5) + 1;
+  // [2026.12.22] 한 달을 다 다녔어도 실제 근무일을 줄여 넣으면(결근·무급휴직) 그만큼 나눔. 전에는 전액으로 나왔음(요청 "틀린거 다 고쳐줘")
+  const full = s === ms && e === me && (v.mode !== 'wd' || wwIn == null || wwIn >= basis), ru = v.ru === '10' ? 10 : 1, up = (v.ru || 'u1') === 'u1';
   const rows = items.map(x => ({ ...x, pay: !x.p || full ? x.a : up ? Math.ceil(Math.round(x.a * work / basis * 1e6) / 1e6) : Math.floor(x.a * work / basis / ru) * ru }));   // 올림은 나눗셈 오차(…0000001)로 1원 더 붙지 않게 소수 6자리에서 정리
   return { ym, y, m, dim, s: calcYmdStr(s), e: calcYmdStr(e), wdAuto, wwAuto, hol: W1.hol, holMiss: W1.miss, basis, work, full, rows, total: rows.reduce((t, x) => t + x.pay, 0), month: rows.reduce((t, x) => t + x.a, 0) };
 }
@@ -15318,15 +15374,16 @@ function calcInsRatePh(el, y){ const t = CALC_INS_RATES.find(x => x[0] === Strin
 function calcInsState(key, def){ const o = calcXState(key, def); if(o.v2 !== 1){ o.h = o.l = o.e = ''; delete o.u; o.v2 = 1; } return o; }
 
 // 1) 4대보험 연간 정산(근로자분) - 정산 계산기.xlsx: 월평균보수로 확정 보험료를 다시 계산, 정산 = 확정 − 급여에서 뗀 보험료
-const CALC_IY_DEF = () => ({ v2:1, y: String(new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0)), m: Array(12).fill(''), h:'', l:'', e:'', ph:'', pl:'', pe:'' });
+const CALC_IY_DEF = () => ({ v2:1, y: String(new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0)), m: Array(12).fill(''), h:'', l:'', e:'', ph:'', pl:'', pe:'', mid:'' });
 let calcIy = calcInsState('sm_calc_insyear', Object.assign(CALC_IY_DEF(), { v2:0 }));
 function calcIyRun(v){
   const r = calcInsRate(v.y, v); if(!r) return null;
   const pays = (v.m || []).map(calcNum).filter(n => n != null && n > 0); if(!pays.length) return null;
   const n = pays.length, tot = pays.reduce((a, b) => a + b, 0), avg = tot / n;
-  const each = pays.map(p => calcInsDue(p, r, 1, 1)), ded = k => { const o = calcNum(v['p' + k]); return o != null ? o : each.reduce((a, x) => a + x[k], 0); };
-  const fin = calcInsDue(avg, r, n, n), paid = { h: ded('h'), l: ded('l'), e: ded('e') };
-  return { n, tot, avg: Math.floor(avg), r, fin, paid, diff: { h: fin.h - paid.h, l: fin.l - paid.l, e: fin.e - paid.e } };
+  // [2026.12.22] 1일이 아닌 날 입사하면 건강·요양은 다음 달부터 냄(국민건강보험법 제69조②) - 체크하면 건강·요양만 한 달 뺌. 고용은 그대로
+  const hn = v.mid ? n - 1 : n, each = pays.map((p, i) => calcInsDue(p, r, v.mid && !i ? 0 : 1, 1)), ded = k => { const o = calcNum(v['p' + k]); return o != null ? o : each.reduce((a, x) => a + x[k], 0); };
+  const fin = calcInsDue(avg, r, hn, n), paid = { h: ded('h'), l: ded('l'), e: ded('e') };
+  return { n, hn, tot, avg: Math.floor(avg), r, fin, paid, diff: { h: fin.h - paid.h, l: fin.l - paid.l, e: fin.e - paid.e } };
 }
 CALC_SUMMARY.insyear = v => { const r = calcIyRun(v); return r ? `${v.y}년 ${r.n}개월 · 보수총액 ${calcWon(r.tot)} → 건강 ${calcWon(r.diff.h)} · 요양 ${calcWon(r.diff.l)} · 고용 ${calcWon(r.diff.e)}` : '-'; };
 CALC_RENDER.insyear = el => {
@@ -15337,7 +15394,8 @@ CALC_RENDER.insyear = el => {
       <div class="calc-seg">${CALC_INS_RATES.map(x => `<button type="button" data-y="${x[0]}" class="${v.y === x[0] ? 'on' : ''}" title="${x[0]}년 귀속">${x[0]}</button>`).join('')}</div>
       <div class="calc-w3">
       <div class="calc-w-c"><div class="calc-w-h">월별 급여 <i style="font-weight:600; font-size:11.5px; color:#9f8a95;">(일한 달만 넣어요)</i></div><div class="calc-w-g">
-      ${(v.m || []).map((x, i) => `<label class="calc-f"><span>${i + 1}월</span><input class="calc-mid" data-f="m${i}" inputmode="numeric" placeholder="0" value="${escapeAttr(x || '')}"><em>원</em></label>`).join('')}</div></div>
+      ${(v.m || []).map((x, i) => `<label class="calc-f"><span>${i + 1}월</span><input class="calc-mid" data-f="m${i}" inputmode="numeric" placeholder="0" value="${escapeAttr(x || '')}"><em>원</em></label>`).join('')}</div>
+      <label class="calc-chk" title="건강보험·장기요양은 입사한 다음 달부터 내요(1일 입사면 그 달부터)"><input type="checkbox" data-mid ${v.mid ? 'checked' : ''}> 이 해에 1일이 아닌 날 입사 (건강·요양 한 달 제외)</label></div>
       <div class="calc-w-c"><div class="calc-w-h">급여에서 뗀 보험료</div><div class="calc-note" style="margin:0 0 6px 4px; text-align:left;">비우면 월급여 × 요율로 계산 · 4월 전년도 정산분은 빼고</div><div class="calc-w-g">
       <label class="calc-f"><span>건강보험</span><input class="calc-mid" data-f="ph" inputmode="numeric" value="${escapeAttr(v.ph || '')}"><em>원</em></label>
       <label class="calc-f"><span>장기요양</span><input class="calc-mid" data-f="pl" inputmode="numeric" value="${escapeAttr(v.pl || '')}"><em>원</em></label>
@@ -15357,11 +15415,12 @@ CALC_RENDER.insyear = el => {
     calcInsRatePh(el, calcIy.y);
     calcXSet(el, 'tot', r && r.tot); calcXSet(el, 'avg', r && r.avg);
     ['h', 'l', 'e'].forEach(k => calcXSet(el, 'd' + k, r && r.diff[k]));
-    el.querySelector('[data-note]').innerHTML = r ? [`${r.n}개월 · 확정 보험료 건강 ${calcWon(r.fin.h)} · 요양 ${calcWon(r.fin.l)} · 고용 ${calcWon(r.fin.e)}`,
+    el.querySelector('[data-note]').innerHTML = r ? [`${r.n}개월${r.hn !== r.n ? ` (건강·요양은 ${r.hn}개월)` : ''} · 확정 보험료 건강 ${calcWon(r.fin.h)} · 요양 ${calcWon(r.fin.l)} · 고용 ${calcWon(r.fin.e)}`,
       `뗀 보험료 건강 ${calcWon(r.paid.h)} · 요양 ${calcWon(r.paid.l)} · 고용 ${calcWon(r.paid.e)}`,
       '정산액이 +면 더 낼 금액(추가 징수), −면 돌려받을 금액(환급)', '건강·고용 = 월평균보수 × 요율 × 개월 / 요양 = 건강보험료 × 비율 × 개월 (한 달치에서 10원 미만 버림)',
       r.r.note ? `<b style="color:#f7a8c6;">${r.r.note}</b>` : ''].filter(Boolean).join('<br>') : '월별 급여를 넣으면 계산해요.';
   };
+  el.querySelector('[data-mid]').onchange = e => { calcIy.mid = e.target.checked ? '1' : ''; save(); out(); };
   el.querySelectorAll('[data-y]').forEach(b => b.onclick = () => { if(calcIy.y !== b.dataset.y) calcIy.h = calcIy.l = calcIy.e = ''; calcIy.y = b.dataset.y; save(); renderCalc(true); });
   calcWireInputs(el, calcIy, 'sm_calc_insyear', () => { out(); save(); });
   calcXWireRates(el, calcIy, 'sm_calc_insyear', out);
@@ -15547,7 +15606,9 @@ async function calcIqPrint(){
 
 // 3) 예술인 고용보험 - 급여계산기 '예술인' 시트 + '예술인 참고사항'
 //    일반(계약 1개월 이상): 계약일수 = 종료−시작+1, 월평균소득 = (31일 또는 30일 미만이면 계약금액, 아니면 ROUND(계약금액÷일수)×30), 월보수액 = 월평균소득×75%(원 미만 버림)
-//      월 고용보험료(사업주+근로자) = MAX(TRUNC(월보수액×1.6%,-1), 12,800) · 근로자 = TRUNC(÷2,-1) · 정산 보수액 = 계약금액×75%, 정산 근로자분 = ×0.8%
+//      월 고용보험료(사업주+근로자) = MAX(TRUNC(월보수액×1.6%,-1), 12,800) · 근로자 = TRUNC(÷2,-1) · 정산 보수액 = 계약금액×75%
+//      [2026.12.22] 정산 근로자분 = TRUNC(정산 보수액 ÷ 걸친 달 수 × 0.8%, -1) × 걸친 달 수. 정산 보수액이 하한 합계(80만원 × 달마다 계약일수÷그 달 일수)보다 적으면 하한 합계로
+//        (근로복지공단 2026 실무편람 115쪽 · 실제 공단 정산액과 맞춰 봄). 월평균소득은 꽉 찬 개월 계약이면 계약금액 ÷ 개월 수
 //    단기(1개월 미만): 소득 하한 없음 · 근로자분 = 계약금액×75%×0.8%(원 미만 버림) · 둘 다 사업소득 3.3% 같이 계산
 const CALC_AR_DEF = () => ({ t:'gen', g:'', s:'', e:'' });
 let calcAr = calcXState('sm_calc_artist', CALC_AR_DEF());
@@ -15557,10 +15618,13 @@ function calcArRun(v){
   if(v.t === 'short'){ const emp = Math.floor(g * 0.75 * 0.008); return { short:true, g, it, lt, emp, net: g - it - lt - emp }; }
   if(!/^\d{4}-\d\d-\d\d$/.test(v.s || '') || !/^\d{4}-\d\d-\d\d$/.test(v.e || '')) return { g, it, lt, need:true };
   const days = Math.round((new Date(v.e + 'T00:00:00') - new Date(v.s + 'T00:00:00')) / 86400000) + 1; if(days <= 0) return { g, it, lt, err:'종료일이 시작일보다 빨라요' };
-  const avg = (days === 31 || days < 30) ? g : Math.round(g / days) * 30, pay = Math.floor(avg * 0.75);
+  const a = calcYmd(v.s), b = calcYmd(v.e), sp = calcSpan(a, b);
+  const avg = sp.m && !sp.d ? Math.round(g / sp.m) : (days === 31 || days < 30) ? g : Math.round(g / days) * 30, pay = Math.floor(avg * 0.75);
   const mon = Math.max(calcT10(pay * 0.016), 12800), monW = calcT10(mon / 2);
-  const settle = g * 0.75, empW = Math.floor(settle * 0.008);
-  return { g, it, lt, days, avg, pay, mon, monW, settle, empW, net: g - it - lt - empW, under: avg < 500000, shortLike: days < 30 };
+  let mn = 0, low = 0;   // 걸친 달 수, 하한 합계
+  for(let t = a; t <= b; mn++){ const d = new Date(t), me = Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0), e = Math.min(b, me); low += 800000 * (Math.round((e - t) / 864e5) + 1) / new Date(me).getUTCDate(); t = me + 864e5; }
+  const real = g * 0.75, isLow = real < low - 0.01, settle = Math.floor(isLow ? low + 1e-6 : real), empW = calcInsT(Math.max(real, low) / mn * 0.008) * mn;
+  return { g, it, lt, days, avg, pay, mon, monW, settle, empW, isLow, mn, net: g - it - lt - empW, under: avg < 500000, shortLike: !sp.m };
 }
 CALC_SUMMARY.artist = v => { const r = calcArRun(v); return r && !r.need && !r.err ? `${r.short ? '단기' : `일반 ${r.days}일`} · 계약금액 ${calcWon(r.g)} → 실지급액 ${calcWon(r.net)} (고용보험 ${calcWon(r.short ? r.emp : r.empW)})` : '-'; };
 CALC_RENDER.artist = el => {
@@ -15577,7 +15641,7 @@ CALC_RENDER.artist = el => {
       </div></div>
       <div class="calc-w-c"><div class="calc-w-h">결과</div>
       ${v.t === 'short' ? `${calcXRow('고용보험 근로자분 <i>(×75%×0.8%)</i>', 'emp', 'k')}` : `${calcXRow('계약일수', 'days')}${calcXRow('월평균소득', 'avg')}${calcXRow('월보수액 <i>(고용보험 신고액)</i>', 'pay')}
-      ${calcXRow('월 고용보험료 <i>(사업주+근로자)</i>', 'mon')}${calcXRow('월 근로자 부담', 'monW')}${calcXRow('정산 보수액 <i>(계약금×75%)</i>', 'settle')}${calcXRow('정산 근로자분 <i>(×0.8%)</i>', 'empW', 'k')}`}
+      ${calcXRow('월 고용보험료 <i>(사업주+근로자)</i>', 'mon')}${calcXRow('월 근로자 부담', 'monW')}${calcXRow('정산 보수액 <i>(계약금×75%, 하한 적용)</i>', 'settle')}${calcXRow('정산 근로자분 <i>(×0.8%)</i>', 'empW', 'k')}`}
       ${calcXRow('소득세 <i>(3%)</i>', 'it')}${calcXRow('지방소득세', 'lt')}${calcXRow('실지급액', 'net', 'k')}
       <div class="calc-note" data-note></div>
       <div class="calc-w-r">${calcSaveBarHtml('artist')}</div></div></div>
@@ -15592,8 +15656,10 @@ CALC_RENDER.artist = el => {
       sh ? '단기예술인은 소득 하한 없이 고용보험 대상 · 노무제공 달의 다음 달 1~15일에 단기노무제공내용 확인신고' : '',
       !sh && r.shortLike ? '<b style="color:#f7a8c6;">계약기간이 1개월 미만이면 단기예술인이에요(위에서 단기로 바꿔 보세요)</b>' : '',
       !sh && r.under ? '<b style="color:#f7a8c6;">월평균소득 50만원 미만 - 일반예술인 고용보험 가입 제외</b>' : '',
+      !sh && r.isLow ? `계약금액 × 75%(${calcWon(Math.floor(r.g * 0.75))}원)가 하한 합계보다 적어 하한 합계로 정산` : '',
+      !sh ? `정산 근로자분 = 정산 보수액 ÷ ${r.mn}개월(걸친 달) × 0.8%, 달마다 10원 미만 버림` : '',
       !sh ? '월 보험료 하한 12,800원(기준보수 80만원) · 계약 종료 후 상실신고, 잔금 지급 때 공단 산정 보험료 일괄 공제' : '',
-      '실지급액 = 계약금액 − 소득세 − 지방소득세 − 고용보험 근로자분', '엑셀은 2025년 기준이에요 - 2026년 요율·하한액은 공단 모의계산기로 확인'].filter(Boolean).join('<br>');
+      '실지급액 = 계약금액 − 소득세 − 지방소득세 − 고용보험 근로자분', '요율 1.6%·필요경비 25%·기준보수 80만원은 2026년 공단 실무편람으로 확인'].filter(Boolean).join('<br>');
   };
   el.querySelectorAll('[data-seg]').forEach(b => b.onclick = () => { calcAr[b.dataset.seg] = b.dataset.v; save(); renderCalc(true); });
   el.querySelectorAll('[data-d]').forEach(i => i.addEventListener('change', () => { calcAr[i.dataset.d] = i.value; save(); out(); }));
@@ -15603,14 +15669,18 @@ CALC_RENDER.artist = el => {
 };
 
 // 4) 노무제공자(소프트웨어기술자 등) 3.3%·고용·산재 - 급여계산기 '소프트웨어기술자' 시트
-//    필요경비 = 총급여×15.7% · 월보수액 = TRUNC(총급여−경비,-1) · 소득세 = TRUNC(총급여×3%,-1) · 지방 = TRUNC(소득세×10%,-1)
-//    고용 = TRUNC(총급여×84.3%×1.6%÷2,-1) · 산재 = TRUNC(총급여×84.3%×산재요율÷2,-1) · 차인지급 = 총급여 − (소득세+지방+고용+산재)
-const CALC_LB_DEF = () => ({ g:'', ex:'15.7', ei:'1.6', ii:'0.56' });
-let calcLb = calcXState('sm_calc_labor', CALC_LB_DEF());
+//    필요경비 = 총급여×공제율 · 월보수액 = TRUNC(총급여−경비,-1) · 소득세 = TRUNC(총급여×3%,-1) · 지방 = TRUNC(소득세×10%,-1)
+//    고용 = TRUNC(월보수×1.6%÷2,-1) · 산재 = TRUNC(월보수×산재요율÷2,-1) · 차인지급 = 총급여 − (소득세+지방+고용+산재)
+//    [2026.12.22] 공제율 15.7%(엑셀 값)는 옛 값 → 소프트웨어기술자 20.9%. 고용보험은 월보수액 80만원 미만 제외, 80만~133만원은 133만원으로 부과(근로복지공단 2026 실무편람 146~148쪽)
+//      공제율은 해마다 7월에 고용노동부 고시로 바뀜 → 바뀌면 CALC_LB_EX와 아래 CALC_HIST.labor를 같이 고침
+const CALC_LB_EX = '20.9';
+const CALC_LB_DEF = () => ({ v2:1, g:'', ex:CALC_LB_EX, ei:'1.6', ii:'0.56' });
+let calcLb = (() => { const o = calcXState('sm_calc_labor', Object.assign(CALC_LB_DEF(), { v2:0 })); if(o.v2 !== 1){ if(o.ex === '15.7') o.ex = CALC_LB_EX; o.v2 = 1; } return o; })();   // 예전 기본값을 기억한 기기는 한 번만 새 값으로
 function calcLbRun(v){
   const g = calcNum(v.g), ex = calcXRate(v.ex), ei = calcXRate(v.ei), ii = calcXRate(v.ii); if(g == null || g <= 0 || ex == null || ei == null || ii == null) return null;
-  const base = g * (100 - ex) / 100, it = calcT10(g * 0.03), lt = calcT10(it * 0.1), emp = calcT10(base * ei / 100 / 2), acc = calcT10(base * ii / 100 / 2);
-  return { g, exp: Math.floor(g * ex / 100), pay: calcT10(g - g * ex / 100), it, lt, emp, acc, net: g - it - lt - emp - acc };
+  const base = g * (100 - ex) / 100, it = calcT10(g * 0.03), lt = calcT10(it * 0.1), pay = calcInsT(base), out80 = base < 800000, low = !out80 && base < 1330000;
+  const emp = out80 ? 0 : calcInsT(Math.max(base, 1330000) * ei / 100 / 2), acc = calcInsT(base * ii / 100 / 2);
+  return { g, exp: Math.floor(g * ex / 100 + 1e-6), pay, it, lt, emp, acc, out80, low, net: g - it - lt - emp - acc };
 }
 CALC_SUMMARY.labor = v => { const r = calcLbRun(v); return r ? `총급여 ${calcWon(r.g)} → 차인지급액 ${calcWon(r.net)} (3.3% ${calcWon(r.it + r.lt)} · 고용 ${calcWon(r.emp)} · 산재 ${calcWon(r.acc)})` : '-'; };
 CALC_RENDER.labor = el => {
@@ -15619,15 +15689,16 @@ CALC_RENDER.labor = el => {
       <div class="calc-h">노무제공자 3.3%·보험</div>
       <div class="calc-sub">소프트웨어기술자 등 노무제공자의 3.3%와 고용·산재보험(근로자분)을 계산해요</div>
       <label class="calc-f"><span>총급여 <i>(세전)</i></span><input class="calc-big" data-f="g" inputmode="numeric" placeholder="0" value="${escapeAttr(v.g || '')}"><em>원</em></label>
-      <div class="calc-pen-g"><div class="calc-pen-t">요율 <i style="font-weight:600; color:#9f8a95;">(엑셀 값 - 직종·해마다 확인)</i></div>
+      <div class="calc-pen-g"><div class="calc-pen-t">요율 <i style="font-weight:600; color:#9f8a95;">(소프트웨어기술자 값 - 다른 직종은 고쳐요)</i></div>
       ${calcXRateF('필요경비율', 'ex', v.ex)}${calcXRateF('고용보험 <i>(합계, 반씩)</i>', 'ei', v.ei)}${calcXRateF('산재보험 <i>(합계, 반씩)</i>', 'ii', v.ii)}</div>
       <div style="height:10px;"></div>
       ${calcXRow('필요경비', 'exp')}${calcXRow('월보수액', 'pay')}${calcXRow('소득세 <i>(3%)</i>', 'it')}${calcXRow('지방소득세', 'lt')}${calcXRow('고용보험 <i>(근로자분)</i>', 'emp')}${calcXRow('산재보험 <i>(근로자분)</i>', 'acc')}
       ${calcXRow('차인지급액 <i>(세후)</i>', 'net', 'k')}
-      <div class="calc-note">고용·산재 = (총급여 − 필요경비) × 요율 ÷ 2, 10원 미만 버림</div>
+      <div class="calc-note" data-note></div>
       ${calcSaveBarHtml('labor')}
     </div>`;
-  const out = () => { const r = calcLbRun(calcLb); ['exp', 'pay', 'it', 'lt', 'emp', 'acc', 'net'].forEach(k => calcXSet(el, k, r && r[k])); };
+  const out = () => { const r = calcLbRun(calcLb); ['exp', 'pay', 'it', 'lt', 'emp', 'acc', 'net'].forEach(k => calcXSet(el, k, r && r[k]));
+    el.querySelector('[data-note]').innerHTML = [r && r.out80 ? '<b style="color:#f7a8c6;">월보수액 80만원 미만 - 고용보험 적용 제외</b>' : '', r && r.low ? '<b style="color:#f7a8c6;">월보수액 133만원 미만 - 고용보험은 기준보수 133만원으로 계산</b>' : '', calcLb.ex === CALC_LB_EX ? '필요경비율 20.9%는 2026년 6월 귀속까지 확인한 값이에요. 7월 이후는 고시(제2026-46호) 표를 확인해 주세요' : '', '고용·산재 = (총급여 − 필요경비) × 요율 ÷ 2, 10원 미만 버림'].filter(Boolean).join('<br>'); };
   calcWireInputs(el, calcLb, 'sm_calc_labor', out);
   calcXWireRates(el, calcLb, 'sm_calc_labor', out);
   calcSaveWire(el, 'labor', () => JSON.parse(JSON.stringify(calcLb)), sv => { calcLb = Object.assign(CALC_LB_DEF(), sv); try{ localStorage.setItem('sm_calc_labor', JSON.stringify(calcLb)); }catch(e){} renderCalc(true); });
@@ -15675,28 +15746,43 @@ CALC_RENDER.taxback = el => {
 //   근거: 국세기본법 §47의2(무신고) §47의3(과소신고·초과환급) §47의4(납부지연) §48②(감면), 부가세법 §60, 소득세법 §81~, 법인세법 §75~. 2026.11 확인
 //   납부지연(고지 전, 스스로 신고·납부)은 1일 10만분의 22 그대로. '26.7.1.부터 바뀐 건 고지 후(지정납부기한 지난 뒤) 3% + 월 1만분의 67 부분 - 이 계산기는 고지 전만 계산
 let calcPen = (() => { try{ return Object.assign({ tm:'vat', ty:'under', fr:'0', ep:'', x:'', r:'', z:'', u:'', sd:'', fd:'', pd:'', ad:'' }, JSON.parse(localStorage.getItem('sm_calc_pen') || 'null') || {}); }catch(e){ return { tm:'vat', ty:'under', fr:'0', ep:'', x:'', r:'', z:'', u:'', sd:'', fd:'', pd:'', ad:'' }; } })();
-function calcAddMonths(d, n){ const [y, m, dd] = d.split('-').map(Number), t = new Date(y, m - 1 + n, 1), last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(Math.min(dd, last)).padStart(2, '0')}`; }
 function calcDays(a, b){ const p = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 86400000); }
-// 감면율(국기법 §48②): 수정신고 1·3·6·12·18·24개월 90·75·50·30·20·10%, 기한후신고 1·3·6개월 50·30·20%. 부가세 예정신고 누락분을 확정신고 때 신고하면 50%
+// 감면율(국기법 §48②): 수정신고 1·3·6·12·18·24개월 90·75·50·30·20·10%, 기한후신고 1·3·6개월 50·30·20%(2027.1.1. 이후 신고분부터 1주일 이내 75%)
+//   [2026.12.22] (요청 "틀린거 다 고쳐줘") ① 부가세 예정신고 누락분: 과소신고는 75%(국세청 기준-2021-법령해석기본-0161), 예정신고를 아예 안 했으면 50%(§48②3라)
+//     ② 감면 기한은 신고기한 다음 날부터 달력으로 셈(민법 제160조, 국기법 §4) → 6/30 기한의 1개월은 7/31까지. 끝 날이 주말·공휴일이면 다음 평일까지(민법 제161조)
+//     ③ 납부지연 이자율은 날짜별(CALC_PEN_LATE)
+function calcPenLimit(sd, n, week){
+  const a = calcYmd(sd), one = 864e5; let t = week ? a + 7 * one : calcMonEnd(a + one, n); const t0 = t;
+  for(;;){ const w = new Date(t).getUTCDay(), h = smHolidayMap(new Date(t).getUTCFullYear()); if(w && w !== 6 && !(h && h[calcYmdStr(t)])) break; t += one; }
+  return { d: calcYmdStr(t), moved: t !== t0 };
+}
 function calcPenCut(v){
-  if(v.tm === 'vat' && v.ep) return { pct: 50, why: '예정신고 누락분을 확정신고 때 신고' };
+  if(v.tm === 'vat' && v.ep) return v.ty === 'none' ? { pct: 50, why: '예정신고를 안 하고 확정신고 때 신고' } : { pct: 75, why: '예정신고 누락분을 확정신고 때 신고 (예정신고기한 뒤 1개월 안에 수정신고했으면 체크를 끄고 예정신고기한을 넣으면 90%)' };
   if(!v.sd || !v.fd) return { pct: 0, why: '신고기한·신고일을 넣으면 감면율을 자동으로 찾아요' };
   if(v.fd <= v.sd) return { pct: 0, why: '법정신고기한 안 - 감면 대상 아님(가산세 없음)' , inTime: true };
-  const steps = v.ty === 'none' ? [[1, 50], [3, 30], [6, 20]] : [[1, 90], [3, 75], [6, 50], [12, 30], [18, 20], [24, 10]];
-  for(const [m, p] of steps) if(v.fd <= calcAddMonths(v.sd, m)) return { pct: p, why: `기한 후 ${m >= 12 && m % 12 === 0 ? m / 12 + '년' : m === 18 ? '1년 6개월' : m + '개월'} 이내 ${v.ty === 'none' ? '기한후신고' : '수정신고'}` };
-  return { pct: 0, why: v.ty === 'none' ? '기한 후 6개월 지남 - 감면 없음' : '기한 후 2년 지남 - 감면 없음' };
+  const none = v.ty === 'none', nm = none ? '기한후신고' : '수정신고', L = x => `${x.d.replace(/-/g, '.')}까지${x.moved ? ', 주말·공휴일이라 다음 평일' : ''}`;
+  if(none && v.fd >= '2027-01-01'){ const x = calcPenLimit(v.sd, 0, true); if(v.fd <= x.d) return { pct: 75, why: `기한 후 1주일 이내(${L(x)}) ${nm} - 2027.1.1. 개정` }; }
+  const steps = none ? [[1, 50], [3, 30], [6, 20]] : [[1, 90], [3, 75], [6, 50], [12, 30], [18, 20], [24, 10]];
+  for(const [m, p] of steps){ const x = calcPenLimit(v.sd, m); if(v.fd <= x.d) return { pct: p, why: `기한 후 ${m >= 12 && m % 12 === 0 ? m / 12 + '년' : m === 18 ? '1년 6개월' : m + '개월'} 이내(${L(x)}) ${nm}` }; }
+  return { pct: 0, why: none ? '기한 후 6개월 지남 - 감면 없음' : '기한 후 2년 지남 - 감면 없음' };
+}
+// 납부지연 이자율(1일 10만분의) [시행일, 율] - 국기법 시행령 §27의4. 바뀐 날 앞뒤 기간을 나눠 계산(부칙)
+const CALC_PEN_LATE = [['2012-01-01', 30], ['2019-02-12', 25], ['2022-02-15', 22]];
+function calcPenLate(pd, ad){   // 기한 다음 날~납부일을 율마다 나눔 → [[일수, 율]]
+  const s = calcYmd(pd) + 864e5, e = calcYmd(ad), L = CALC_PEN_LATE;
+  return L.map(([d, r], i) => { const a = i ? Math.max(s, calcYmd(d)) : s, b = i + 1 < L.length ? Math.min(e, calcYmd(L[i + 1][0]) - 864e5) : e; return [Math.round((b - a) / 864e5) + 1, r]; }).filter(x => x[0] > 0);
 }
 function calcPenRun(v){
   const x = calcNum(v.x), rv = calcNum(v.r), z = calcNum(v.z), fr = v.fr === '1', none = v.ty === 'none';
   if(x == null && z == null) return null;
   const tax = Math.max(0, x || 0), useRev = v.tm !== 'vat' && rv != null && rv > 0 && (none || fr);
-  const byTax = Math.floor(tax * (fr ? 0.4 : none ? 0.2 : 0.1)), byRev = useRev ? Math.floor(rv * (fr ? 14 : 7) / 10000) : 0;
+  const byTax = Math.floor(tax * (fr ? 40 : none ? 20 : 10) / 100), byRev = useRev ? Math.floor(rv * (fr ? 14 : 7) / 10000) : 0;
   const base = Math.max(byTax, byRev), zero = v.tm === 'vat' && z != null && z > 0 ? Math.floor(z * 5 / 1000) : 0;
-  const cut = calcPenCut(v), k = cut.inTime ? 0 : (100 - cut.pct) / 100;
-  const rep1 = Math.floor(base * k), rep2 = Math.floor(zero * k);
+  const cut = calcPenCut(v), k = cut.inTime ? 0 : 100 - cut.pct;
+  const rep1 = Math.floor(base * k / 100), rep2 = Math.floor(zero * k / 100);
   const u = calcNum(v.u) != null ? calcNum(v.u) : tax, pd = v.pd || v.sd, ad = v.ad || v.fd;
-  const days = pd && ad ? Math.max(0, calcDays(pd, ad)) : 0, late = Math.floor(Math.max(0, u) * 22 * days / 100000);
-  return { x: tax, base, byTax, byRev, zero, cut, rep1, rep2, u, days, late, total: rep1 + rep2 + late,
+  const days = pd && ad ? Math.max(0, calcDays(pd, ad)) : 0, ls = days ? calcPenLate(pd, ad) : [], late = Math.floor(Math.max(0, u) * ls.reduce((t, x) => t + x[0] * x[1], 0) / 100000);
+  return { x: tax, base, byTax, byRev, zero, cut, rep1, rep2, u, days, ls, late, total: rep1 + rep2 + late,
     tmLab: { vat:'부가세', indiv:'종소세', corp:'법인세' }[v.tm] || '', tyLab: (none ? '무신고' : '과소신고') + (fr ? '(부정)' : '') };
 }
 CALC_RENDER.pen = el => {
@@ -15717,7 +15803,7 @@ CALC_RENDER.pen = el => {
         <div class="calc-w-g">
         <label class="calc-f"><span>법정신고기한</span><input class="calc-mid" type="date" data-d="sd" value="${escapeAttr(v.sd || '')}"></label>
         <label class="calc-f"><span>${none ? '기한후신고일' : '수정신고일'}</span><input class="calc-mid" type="date" data-d="fd" value="${escapeAttr(v.fd || '')}"></label>
-        </div>${v.tm === 'vat' ? `<label class="calc-chk"><input type="checkbox" data-ep ${v.ep ? 'checked' : ''}> 예정신고 누락분을 확정신고 때 신고 (50% 감면)</label>` : ''}
+        </div>${v.tm === 'vat' ? `<label class="calc-chk"><input type="checkbox" data-ep ${v.ep ? 'checked' : ''}> 예정신고 누락분을 확정신고 때 신고 (${none ? 50 : 75}% 감면)</label>` : ''}
       <div class="calc-pen-t">납부지연 (고지 전 · 1일 0.022%)</div><div class="calc-w-g">
         <label class="calc-f"><span title="법정납부기한">납부기한 <i>(비우면 신고기한)</i></span><input class="calc-mid" type="date" data-d="pd" value="${escapeAttr(v.pd || '')}"></label>
         <label class="calc-f"><span>납부일 <i>(비우면 신고일)</i></span><input class="calc-mid" type="date" data-d="ad" value="${escapeAttr(v.ad || '')}"></label>
@@ -15735,7 +15821,7 @@ CALC_RENDER.pen = el => {
   const out = () => {
     const r = calcPenRun(calcPen), set = (k, n) => { const b = el.querySelector(`[data-o="${k}"]`); if(b) b.textContent = n == null ? '-' : calcWon(n); }, sub = (k, t) => { const i = el.querySelector(`[data-o2="${k}"]`); if(i) i.textContent = t; };
     set('b', r && r.rep1); set('z', r && r.rep2); set('l', r && r.late); set('t', r && r.total);
-    sub('b', r ? `(${calcWon(r.base)}${r.cut.pct ? ` − 감면 ${r.cut.pct}%` : ''})` : ''); sub('l', r && r.days ? `(${calcWon(r.u)} × ${r.days}일 × 22/100,000)` : '');
+    sub('b', r ? `(${calcWon(r.base)}${r.cut.pct ? ` − 감면 ${r.cut.pct}%` : ''})` : ''); sub('l', r && r.days ? `(${calcWon(r.u)} × ${r.ls.map(x => `${x[0]}일 × ${x[1]}/100,000`).join(' + ')})` : '');
     const c = calcPenCut(calcPen), fr = calcPen.fr === '1', none = calcPen.ty === 'none';
     el.querySelector('[data-pnote]').textContent = [
       c.why,
@@ -15755,16 +15841,17 @@ const CALC_PEN_REF = {
   common: ['공통 (국세기본법)', [
     ['무신고', '일반 무신고납부세액 × 20% · 부정 40%(역외거래 60%)', '복식부기의무자(종소세)·법인은 수입금액 × 7/10,000(부정 14/10,000)과 비교해 큰 금액'],
     ['과소신고·초과환급신고', '일반 과소신고납부세액 × 10% · 부정 40%(역외 60%)', '부정분은 복식부기의무자·법인이면 부정과소 수입금액 × 14/10,000과 비교해 큰 금액'],
-    ['납부지연 (고지 전)', '미납·초과환급세액 × 22/100,000 × 일수', '법정납부기한 다음 날 ~ 납부일(고지일 전날)까지. 최대 5년'],
-    ['납부지연 (고지 후)', '고지세액 × 3% (지정납부기한까지 안 내면)', "'26.7.1.~ 지정납부기한 뒤 1개월마다 × 0.67%(월 1만분의 67, 예전 일 0.022%). 고지서별 150만원 미만은 월 가산 없음 · 독촉장 송달비용 포함"],
+    ['납부지연 (고지 전)', '미납·초과환급세액 × 22/100,000 × 일수', '법정납부기한 다음 날 ~ 납부일(고지일 전날)까지'],
+    ['납부지연 (고지 후)', '고지세액 × 3% (지정납부기한까지 안 내면)', "'26.7.1.~ 지정납부기한 뒤 1개월마다 × 0.67%(월 1만분의 67, 예전 일 0.022%). 고지서별 150만원 미만은 월 가산 없음 · 독촉장 송달비용 포함 · 지정납부기한 뒤 최대 5년"],
     ['수정신고 감면 (§48②1)', '1개월 90% · 3개월 75% · 6개월 50% · 1년 30% · 1년6개월 20% · 2년 10%', '과소신고·초과환급신고가산세만. 경정할 것을 미리 알고 하면 감면 없음'],
-    ['기한후신고 감면 (§48②2)', '1개월 50% · 3개월 30% · 6개월 20%', '무신고가산세만'],
-    ['예정·중간신고 감면 (§48②3)', '50%', '예정·중간신고 무신고·과소신고분을 확정신고 때 바로잡은 경우 등'],
+    ['기한후신고 감면 (§48②2)', '1주일 75%(2027.1.1. 이후 신고분) · 1개월 50% · 3개월 30% · 6개월 20%', '무신고가산세만. 결정할 것을 미리 알고 하면 감면 없음'],
+    ['예정·중간신고 감면 (§48②3)', '예정신고를 안 함 50% · 과소신고는 1개월 90%, 3개월 75%, 그 뒤 50%', '확정신고기한까지 바로잡은 경우. 부가세 예정 누락분을 확정신고 때 넣으면 75%(기준-2021-법령해석기본-0161)'],
     ['한도 (§49)', '협력의무 가산세 1억원(중소기업 5천만원)', '세금계산서 등 미발급·지급명세서 등. 고의는 한도 없음'],
   ]],
   vat: ['부가가치세 (부가세법 §60)', [
     ['영세율과세표준', '무신고·과소신고 영세율 과세표준 × 0.5%', '신고불성실가산세에 더해짐, 감면도 같이'],
-    ['미등록·타인명의', '공급가액 × 1%', '간이과세자 0.5% (등록 신청 전 기간)'],
+    ['미등록', '공급가액 × 1%', '사업개시일 ~ 등록 신청 전날. 간이과세자는 공급대가 × 0.5%'],
+    ['타인명의 등록', '공급가액 × 2%', "'25.1.1. 이후 공급분부터 2%(예전 1%). 간이과세자는 공급대가 × 1%(예전 0.5%)"],
     ['세금계산서 지연발급', '공급가액 × 1%', '발급시기 지나 확정신고기한까지 발급'],
     ['세금계산서 미발급', '공급가액 × 2%', '확정신고기한까지도 미발급 (전자 의무자가 종이 발급 1%)'],
     ['가공·위장 세금계산서', '가공 4% · 위장 2% · 과다기재 2%', "가공은 '26.1.1. 이후 발급·수취분부터 4%(예전 3%)"],
@@ -15776,7 +15863,7 @@ const CALC_PEN_REF = {
     ['현금매출명세서·부동산임대공급가액명세서', '미제출·누락 수입금액 × 1%', ''],
   ]],
   indiv: ['종합소득세 (소득세법 §81~)', [
-    ['무기장 (§81의5)', '산출세액 × 무기장소득비율 × 20%와 수입금액 × 7/10,000 중 큰 금액', '소규모사업자는 제외. 무신고가산세와 겹치면 큰 것 하나'],
+    ['무기장 (§81의5)', '산출세액 × 무기장소득비율 × 20%', '수입금액 비교는 법인만 있음. 소규모사업자는 제외. 무신고가산세와 겹치면 큰 것 하나'],
     ['성실신고확인서 미제출', '산출세액 × 사업소득비율 × 5%와 수입금액 × 2/10,000 중 큰 금액', ''],
     ['증명서류 수취불성실', '미수취·사실과 다른 금액 × 2%', '3만원 초과 거래, 소규모사업자 등 제외'],
     ['영수증수취명세서', '미제출·불분명 금액 × 1%', ''],
@@ -15800,7 +15887,7 @@ const CALC_PEN_REF = {
 function calcPenRefHtml(tm){
   const tbl = (key, open) => { const [t, rows] = CALC_PEN_REF[key]; return `<details${open ? ' open' : ''}><summary>${t}</summary><table class="mn-tbl"><tr><th>구분</th><th>가산세</th><th>참고</th></tr>${rows.map(r => `<tr><td><b>${taxjEsc(r[0])}</b></td><td>${taxjEsc(r[1])}</td><td>${taxjEsc(r[2])}</td></tr>`).join('')}</table></details>`; };
   return tbl('common', true) + tbl(tm, true) + ['vat', 'indiv', 'corp'].filter(k => k !== tm).map(k => tbl(k, false)).join('')
-    + `<div class="hint">2026.11 기준 정리예요. 세율·감면은 개정이 잦으니 신고 전에 법령 원문으로 한 번 더 확인해 주세요. 계산기의 납부지연은 고지 전(스스로 신고·납부)만 계산해요.</div>`;
+    + `<div class="hint">2026.12 기준 정리예요. 세율·감면은 개정이 잦으니 신고 전에 법령 원문으로 한 번 더 확인해 주세요. 계산기의 납부지연은 고지 전(스스로 신고·납부)만 계산해요.</div>`;
 }
 function renderReview(){
   const el = document.getElementById('tab-review');
