@@ -1282,6 +1282,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   @media (hover:none){ .task-list.wl-cols li.wl-row > .wl-g > .wl-ga{ opacity:0; pointer-events:none; } .task-list.wl-cols li.wl-row.open > .wl-g > .wl-ga{ opacity:1; pointer-events:auto; } .task-list.wl-cols .wl-sr > .wl-sa{ opacity:1; pointer-events:auto; } }   /* 마우스 없는 기기: 펼친 할 일만 */
   .task-list.wl-cols .wl-sr{ padding:4px 0; font-size:12.5px; } .task-list.wl-cols .wl-sr:last-child{ padding-bottom:10px; }
   .task-list.wl-cols .wl-sn{ display:flex; align-items:center; gap:6px; padding-left:28px !important; cursor:pointer; }
+  .task-list.wl-cols .wl-sd{ text-align:center; font-size:11.5px; color:var(--muted); }   /* [2026.12.22] 건별 완료 날짜 */
   .task-list.wl-cols .wl-sr.on .wl-sub-t{ text-decoration:line-through; color:var(--muted); }
   .task-list.wl-cols .wl-sr.on .wl-sub-box{ background:var(--primary); border-color:var(--primary); }
   .task-list.wl-cols .wl-sa .wl-sub-ic{ opacity:1; }
@@ -4688,6 +4689,8 @@ function wlTaskPeriodHtml(t){
   const n = Math.round((new Date(end + 'T00:00:00') - new Date(st + 'T00:00:00')) / 86400000) + 1;
   return `<span class="wl-period" title="${st}부터${t.done ? ` ${t.date}에 끝냄` : ' 진행 중'}">${shortDate(st)}~${t.done ? shortDate(t.date) : ''} · ${n}일${t.done ? '' : '째'}${t.done && wlChecks(t).length ? ` · 확인 ${wlChecks(t).length}회` : ''}</span>`;
 }
+// [2026.12.22] "건별입력 시 완료된 날짜도 오른쪽에 뜨게"(요청) - 건을 끝낸 날(doneAt)을 남겨 완료여부 칸에 작게 표시, 체크를 풀면 지움
+function wlSubDoneAt(x){ if(x.done){ if(!x.doneAt) x.doneAt = todayStr(); } else delete x.doneAt; }
 function wlSubs(t){ return Array.isArray(t.subs) ? t.subs.filter(x => x && String(x.t || '').trim()) : []; }
 function wlTaskPct(t){ const S = wlSubs(t); return S.length ? Math.round(S.reduce((n, x) => n + (x.done ? 100 : (Number(x.pct) || 0)), 0) / S.length) : (Number(t.pct) || 0); }
 function wlKeepMaster(t){ if(t.source === 'master'){ t.origKey = t.date + '|' + t.text; t.source = 'edited'; hideMasterKey('hiddenMasterTasks', t.origKey); } }   // 다시 불러와도 덮이지 않게(noteTask와 같음)
@@ -4729,7 +4732,7 @@ function setSubPct(id, i, k){
   const S = wlSubs(t), x = S[i]; if(!x) return;
   const v = wlPctPick(x.done ? 100 : x.pct, k); wlKeepMaster(t);
   pushHist(t, '건별 할 일', [{ label:x.t, from:(x.done ? 100 : Number(x.pct) || 0) + '%', to:v + '%' }]);
-  x.done = v === 100; if(v && v < 100) x.pct = v; else delete x.pct; t.subs = S;
+  x.done = v === 100; wlSubDoneAt(x); if(v && v < 100) x.pct = v; else delete x.pct; t.subs = S;
   if(S.every(z => z.done)){ if(!t.done){ t.done = true; pushHist(t, '완료'); } } else if(t.done){ t.done = false; pushHist(t, '완료 취소'); }
   wlTaskRerender();
 }
@@ -4761,7 +4764,7 @@ function toggleTaskSub(id, i){
   const S = wlSubs(t), x = S[i]; if(!x) return;
   wlKeepMaster(t);
   if(t.done && x.done){ t.done = false; pushHist(t, '완료 취소'); }   // 끝난 할 일에서 한 건을 풀면 큰제목도 다시 남은 일로
-  x.done = !x.done; t.subs = S;
+  x.done = !x.done; wlSubDoneAt(x); t.subs = S;
   pushHist(t, x.done ? '건별 완료' : '건별 완료 취소', [{ label:'건', from:'', to:x.t }]);
   if(S.every(z => z.done) && !t.done){ t.done = true; pushHist(t, '완료'); }
   wlTaskRerender();
@@ -4915,7 +4918,7 @@ function wlTaskRow(t){
   const pct = wlTaskPct(t), prog = t.done ? wlBarHtml(100, '', true) + '<span class="wl-prog-n">100%</span>' : (S.length || pct) ? wlBarHtml(pct, S.length ? '' : `((k)=>setTaskPct(${t.id}, k))`, true) + `<span class="wl-prog-n">${pct}%</span>` : wlBarHtml(0, `((k)=>setTaskPct(${t.id}, k))`, true);
   const st = `<div class="wl-gs">${ic(`toggleTask(${t.id})`, t.done ? '완료 취소' : '완료', okSvg, 'wl-st-ok' + (t.done ? ' on' : ''))}${t.done ? '' : ic(`checkTask(${t.id})`, '확인함 → 내일 - 확인은 했지만 처리 못 함(확인 일시·결과를 남기고 다음 날로)', ICON_CHECKED_AGAIN, 'wl-st-chk' + (wlChecks(t).length ? ' on' : ''))}</div>`;
   const acts = `<div class="wl-ga row-actions">${t.date < todayS && !t.done ? ic(`carryTaskToToday(${t.id})`, '오늘 할 일로 옮기기', '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h12M13 8l4 4-4 4"/></svg>') : ''}${!t.done && t.date >= todayS ? ic(`postponeTask(${t.id})`, '다음 날로 미루기', ICON_POSTPONE) : ''}${ic(`editTask(${t.id})`, '수정', ICON_EDIT)}${ic(`showTaskHistory(${t.id})`, '이력', ICON_HISTORY)}${ic(`deleteTask(${t.id})`, '삭제', ICON_TRASH, 'danger')}</div>`;
-  const subs = !open ? '' : S.map((x, i) => `<div class="wl-g wl-sr${x.done || t.done ? ' on' : ''}"><div class="wl-sn" onclick="toggleTaskSub(${t.id}, ${i})" title="${x.done ? '체크 풀기' : '이 건 끝냄'}"><span class="wl-sub-box">${x.done || t.done ? '✓' : ''}</span><span class="wl-sub-t">${taxjEsc(x.t)}</span></div><div>${wlBarHtml(x.done || t.done ? 100 : x.pct, t.done ? '' : `((k)=>setSubPct(${t.id}, ${i}, k))`, true)}</div><div></div><div class="wl-sa"><button type="button" class="wl-sub-ic" onclick="editTaskSub(${t.id}, ${i})" title="이 건 고치기" aria-label="이 건 고치기">${pen}</button><button type="button" class="wl-sub-ic" onclick="delTaskSub(${t.id}, ${i})" title="이 건 지우기" aria-label="이 건 지우기">✕</button></div></div>`).join('')
+  const subs = !open ? '' : S.map((x, i) => `<div class="wl-g wl-sr${x.done || t.done ? ' on' : ''}"><div class="wl-sn" onclick="toggleTaskSub(${t.id}, ${i})" title="${x.done ? '체크 풀기' : '이 건 끝냄'}"><span class="wl-sub-box">${x.done || t.done ? '✓' : ''}</span><span class="wl-sub-t">${taxjEsc(x.t)}</span></div><div>${wlBarHtml(x.done || t.done ? 100 : x.pct, t.done ? '' : `((k)=>setSubPct(${t.id}, ${i}, k))`, true)}</div><div class="wl-sd">${x.done && x.doneAt ? `<span title="${x.doneAt} 완료">${shortDate(x.doneAt)}</span>` : ''}</div><div class="wl-sa"><button type="button" class="wl-sub-ic" onclick="editTaskSub(${t.id}, ${i})" title="이 건 고치기" aria-label="이 건 고치기">${pen}</button><button type="button" class="wl-sub-ic" onclick="delTaskSub(${t.id}, ${i})" title="이 건 지우기" aria-label="이 건 지우기">✕</button></div></div>`).join('')
     + (t.done ? '' : wlSubAdding === t.id ? `<div class="wl-g wl-sr"><div>${wlSubNewHtml(t)}</div><div></div><div></div></div>` : `<div class="wl-g wl-sr"><div><button type="button" class="wl-sub-add" onclick="wlOpenAdd(${t.id})">+ 건 추가</button></div><div></div><div></div></div>`);
   return `<li class="wl-row${t.done ? ' done' : ''}${open ? ' open' : ''}" data-wlrow="${t.id}"><div class="wl-g">${title}<div>${prog}</div>${st}${acts}</div>${subs}</li>`;
 }
