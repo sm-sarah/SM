@@ -13027,7 +13027,9 @@ function attWorkdays(ms, att, pd){
   const exc = taxjDoc('exclusionDays'), list = (Array.isArray(exc) ? exc : []).filter(x => x && String(x.date || '').startsWith(ms) && (!hireFrom || x.date >= hireFrom));
   const isWd = ds => { const w = new Date(ds + 'T00:00:00').getDay(); return w && w !== 6; };
   const hol = list.filter(x => x.reason === '공휴일' && isWd(x.date)).length;
-  const exclusion = list.filter(x => x.reason === '점심회식' || x.reason === '기타').length;
+  // [2026.12.22] 회사웹 변경 반영(12.22) - 회식도 '식대기준일 포함'을 고름(exclusionDays[].noLunch). 고르지 않은 예전 기록은 점심회식 = 빠짐, 저녁회식 = 포함
+  const excOut = x => x.noLunch === true || (x.noLunch !== false && x.reason === '점심회식');
+  const exclusion = list.filter(x => excOut(x) || x.reason === '기타').length;
   const remoteNoLunch = (att.remoteEntries || []).filter(r => {
     if(!String(r.date || '').startsWith(ms)) return false;
     if(r.hourly) return false; // [2026.11.09] 시간재택은 식대 영향 없음
@@ -13040,7 +13042,7 @@ function attWorkdays(ms, att, pd){
   // [2026.11.25] 회사웹 변경 반영(11.25) - 개인일정 구분 '교육'에 '식대기준일수에서 제외'(noLunch) 체크한 평일도 뺌(휴가·재택·회식·공휴일로 이미 빠진 날은 또 빼지 않음 - 회사웹 eduNoLunchDates와 같음)
   const skipEdu = new Set(noLunchDates);
   (att.remoteEntries || []).forEach(r => { if(r && r.date && (r.noLunch || r.bonus)) skipEdu.add(r.date); });
-  list.forEach(x => { if(x.reason === '공휴일' || x.reason === '점심회식' || x.reason === '기타') skipEdu.add(x.date); });
+  list.forEach(x => { if(x.reason === '공휴일' || excOut(x) || x.reason === '기타') skipEdu.add(x.date); });
   const eduNoLunch = new Set((((pd.schedule || {}).events) || []).filter(ev => ev && !ev.deleted && ev.noLunch && String(ev.date || '').startsWith(ms) && isWd(ev.date) && !skipEdu.has(ev.date) && (!hireFrom || ev.date >= hireFrom)).map(ev => ev.date)).size;
   return { weekdays, workdays: Math.max(0, weekdays - noLunch - exclusion - remoteNoLunch - eduNoLunch) };
 }
