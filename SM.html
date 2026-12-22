@@ -15337,7 +15337,7 @@ CALC_RENDER.insyear = el => {
 //    월평균보수 = 보수총액 ÷ 근무월수(원 미만 버림 - 공단 모의계산기와 같음) · 확정 = calcInsDue · 공제 = 급여명세 합계 − 4월 전년도 정산분 · 정산 = 확정 − 공제
 //    근무월수 = 그 해에 하루라도 일한 달(시행령 제36조①) · 산정월수 = 건강보험료가 붙는 달(법 제69조②: 1일 입사가 아니면 입사한 달 빠짐, 마지막 근무일이 있는 달까지)
 //    [2026.12.22] 공단 정산내역 대조(요청 "모의계산기로 먼저 계산하고 정산내역도 보고 더블체크해서 확정") - 건강보험 '통합전자문서 처리내역'의 퇴직정산·요양퇴직정산은
-//      회사분까지 합친 금액이라 반으로 나눠 근로자분과 견줌. 고용은 근로복지공단 '보험료 퇴직정산 처리결과 통지서'의 '실업' 줄 보험료차액(이것도 회사분 포함 1.8%라 반으로). '고직'·산재 줄은 회사만 부담이라 안 넣음.
+//      회사분까지 합친 금액이라 반으로 나눠 근로자분과 견줌. 고용은 근로복지공단 '보험료 퇴직정산 처리결과 통지서'의 '실업' 줄 정산보험료(괄호 금액, 회사분 포함 1.8%) ÷ 2 = 근로자가 최종 낼 고용보험료 → 여기서 급여 공제액을 빼서 더 떼거나 돌려줌(요청). 넣으면 확정·출력은 이 금액을 씀. '고직'·산재 줄은 회사만 부담이라 안 넣음.
 //      고용은 공단이 1.8%로 셈한 뒤 10원 미만을 버려서 근로자분과 한 달 10원 안쪽 끝수 차이가 날 수 있음 → 끝수로 보고 일치로 표시. 공단 금액으로 거꾸로 셈한 '공단이 본 낸 보험료' = 확정 − 공단 정산(근로자분)
 //      → 급여에서 뗀 금액과 다르면 고지액과 급여 공제가 달랐던 것. 확정 기준(fx)은 급여 공제 / 공단 고지 중 골라 출력에 씀
 //    1~3월 퇴사면 작년 것도 아직 정산 전이라 작년 칸이 같이 나옴(작년 요율로 따로 계산)
@@ -15372,14 +15372,15 @@ function calcIqRun(v){
   const cur = err ? null : calcIqPart(v, y, v, v.b, v.c, v.e2, { h: n('fh') - n('ah'), l: n('fl') - n('al'), e: n('fe') - n('ae') }, calcIqMonths(v, y));
   const prev = prevOn ? calcIqPart(v, y - 1, null, v.pb, v.pc, v.pe2, { h: n('ph'), l: n('pl'), e: n('pe') }, calcIqMonths(v, y - 1)) : null;
   // 공단 정산내역(넣은 칸만): own = 근로자분, seen = 공단이 본 낸 보험료, gap = 공단 − 계산
-  const cmp = (x, a) => { if(!x) return; x.nt = {}; ['h', 'l', 'e'].forEach((k, i) => { const m = calcNum(v[a + k]); if(m == null || (k === 'e' && v.ei === '0')) return; const own = Math.trunc(m / 2), gap = own - x.diff[k]; x.nt[k] = { own, seen: x.due[k] - own, gap, ok: k === 'e' ? Math.abs(gap) < 10 * x.c : !gap }; }); };
+  const cmp = (x, a) => { if(!x) return; x.nt = {}; ['h', 'l', 'e'].forEach((k, i) => { const m = calcNum(v[a + k]); if(m == null || (k === 'e' && v.ei === '0')) return; if(k === 'e'){ const fin = Math.trunc(m / 2), g = fin - x.due.e; x.nt.e = { fin, own: fin - x.paid.e, seen: x.paid.e, gap: g, ok: Math.abs(g) < 10 * x.c }; return; } const own = Math.trunc(m / 2), gap = own - x.diff[k]; x.nt[k] = { own, seen: x.due[k] - own, gap, ok: !gap }; }); };
   cmp(cur, 'n'); cmp(prev, 'q');
   return { y, has, err, prevOn, cur, prev };
 }
 // 확정 금액: 공단 기준을 골랐으면 공단 정산내역을 넣은 보험만 공단 금액으로
 function calcIqFinal(x, fx){
-  if(!x) return null; const o = { y: x.y, due: x.due, paid: Object.assign({}, x.paid), diff: Object.assign({}, x.diff) };
-  if(fx === 'nt') Object.keys(x.nt || {}).forEach(k => { o.paid[k] = x.nt[k].seen; o.diff[k] = x.nt[k].own; });
+  if(!x) return null; const o = { y: x.y, due: Object.assign({}, x.due), paid: Object.assign({}, x.paid), diff: Object.assign({}, x.diff) };
+  if(x.nt && x.nt.e){ o.due.e = x.nt.e.fin; o.diff.e = x.nt.e.own; }
+  if(fx === 'nt') Object.keys(x.nt || {}).filter(k => k !== 'e').forEach(k => { o.paid[k] = x.nt[k].seen; o.diff[k] = x.nt[k].own; });
   o.sum = o.diff.h + o.diff.l + o.diff.e; return o;
 }
 CALC_SUMMARY.insquit = v => { const r = calcIqRun(v), c = r.cur, p = r.prev; return c ? `${(v.pi || {}).nm ? v.pi.nm + ' · ' : ''}${r.y}년 보수총액 ${calcWon(c.tot)} → 건강 ${calcWon(c.diff.h)} · 요양 ${calcWon(c.diff.l)} · 고용 ${calcWon(c.diff.e)} (합계 ${calcWon(c.sum + (p ? p.sum : 0))})` : '-'; };
@@ -15412,8 +15413,8 @@ CALC_RENDER.insquit = el => {
       ${st.prevOn ? calcXRow(`${st.y - 1}년분 합계`, 'psum') + calcXRow('전체 합계', 'all', 'k') : ''}
       <div class="calc-note" data-note></div>
       <div class="calc-pen-g">${t('공단 정산내역 대조', '(통지서에 온 금액 그대로)')}
-      ${won('퇴직정산 <i>(건강 · 회사분 포함)</i>', 'nh')}${won('요양퇴직정산 <i>(회사분 포함)</i>', 'nl')}${eiOn ? won('고용 실업 차액 <i>(회사분 포함)</i>', 'ne') : ''}
-      ${st.prevOn ? won('퇴직정산 전년 <i>(건강)</i>', 'qh') + won('요양퇴직정산 전년', 'ql') + (eiOn ? won('고용 실업 차액 전년', 'qe') : '') : ''}</div>
+      ${won('퇴직정산 <i>(건강 · 회사분 포함)</i>', 'nh')}${won('요양퇴직정산 <i>(회사분 포함)</i>', 'nl')}${eiOn ? won('고용 실업 정산보험료 <i>(괄호)</i>', 'ne') : ''}
+      ${st.prevOn ? won('퇴직정산 전년 <i>(건강)</i>', 'qh') + won('요양퇴직정산 전년', 'ql') + (eiOn ? won('고용 실업 정산 전년', 'qe') : '') : ''}</div>
       <div data-cmp></div>
       <div class="calc-seg" style="margin:14px 0 0;"><button type="button" data-fx="" class="${v.fx === 'nt' ? '' : 'on'}" title="확정 보험료 − 급여에서 뗀 보험료">급여 공제 기준 확정</button><button type="button" data-fx="nt" class="${v.fx === 'nt' ? 'on' : ''}" title="공단 정산내역의 근로자분">공단 금액으로 확정</button></div>
       ${calcXRow('확정 정산액', 'fin', 'k')}
@@ -15435,10 +15436,10 @@ CALC_RENDER.insquit = el => {
     calcXSet(el, 'sum', r && r.sum); calcXSet(el, 'psum', p && p.sum); calcXSet(el, 'all', r && p ? r.sum + p.sum : null);
     const F = calcIqFinal(r, calcIq.fx), G = calcIqFinal(p, calcIq.fx); calcXSet(el, 'fin', F && F.sum + (G ? G.sum : 0));
     const sg = n => (n > 0 ? '+' : '') + calcWon(n);
-    const cmpRows = x => !x ? '' : [['h', '건강'], ['l', '요양'], ['e', '고용']].filter(([k]) => x.nt[k]).map(([k, lab]) => { const c = x.nt[k];
-      return `<div class="calc-r rest"><span>${q.prevOn ? x.y + '년 ' : ''}${lab} 근로자분 ${calcWon(c.own)}${!c.ok ? `<br><i>공단이 본 낸 보험료 ${calcWon(c.seen)} · 급여에서 뗀 ${calcWon(x.paid[k])}</i>` : ''}</span><b style="cursor:default; flex:none; white-space:nowrap;${!c.ok ? ' color:#f7a8c6;' : ''}">${!c.ok ? '차이 ' + sg(c.gap) : c.gap ? `✓ 일치 <span style="font-size:11px; color:inherit;">(끝수 ${sg(c.gap)})</span>` : '✓ 일치'}</b></div>`; }).join('');
+    const cmpRows = x => !x ? '' : [['h', '건강'], ['l', '요양'], ['e', '고용']].filter(([k]) => x.nt[k]).map(([k, lab]) => { const c = x.nt[k]; if(k === 'e') return `<div class="calc-r rest"><span>${q.prevOn ? x.y + '년 ' : ''}고용 최종 ${calcWon(c.fin)} <i>(÷2)</i><br><i>급여에서 뗀 ${calcWon(c.seen)} → ${c.own > 0 ? calcWon(c.own) + ' 추가공제' : c.own < 0 ? calcWon(-c.own) + ' 환급' : '차액 없음'}</i></span><b style="cursor:default; flex:none; white-space:nowrap;${!c.ok ? ' color:#f7a8c6;' : ''}">${!c.ok ? '계산과 ' + sg(c.gap) : c.gap ? `✓ 일치 <span style="font-size:11px; color:inherit;">(끝수 ${sg(c.gap)})</span>` : '✓ 일치'}</b></div>`;
+      return `<div class="calc-r rest"><span>${q.prevOn ? x.y + '년 ' : ''}${lab} 근로자분 ${calcWon(c.own)}${!c.ok ? `<br><i>공단이 본 낸 보험료 ${calcWon(c.seen)} · 급여에서 뗀 ${calcWon(x.paid[k])}</i>` : ''}</span><b style="cursor:default; flex:none; white-space:nowrap;${!c.ok ? ' color:#f7a8c6;' : ''}">${!c.ok ? '차이 ' + sg(c.gap) : '✓ 일치'}</b></div>`; }).join('');
     const ch = cmpRows(r) + cmpRows(p), bad = [r, p].some(x => x && Object.values(x.nt).some(c => !c.ok));
-    el.querySelector('[data-cmp]').innerHTML = ch + (calcNum(calcIq.ne) != null || calcNum(calcIq.qe) != null ? '<div class="calc-note">고용 통지서의 고직·산재 줄은 회사만 내는 보험료라 근로자 정산에 안 들어가요</div>' : '') + (bad ? '<div class="calc-note">차이가 나면 공단 고지액과 급여에서 뗀 금액이 달랐는지, 신고한 보수총액·월수가 맞는지 확인해요</div>' : '');
+    el.querySelector('[data-cmp]').innerHTML = ch + (calcNum(calcIq.ne) != null || calcNum(calcIq.qe) != null ? '<div class="calc-note">고용은 통지서 실업 줄 정산보험료의 절반을 최종 보험료로 확정해요 · 고직·산재 줄은 회사만 내는 보험료</div>' : '') + (bad ? '<div class="calc-note">차이가 나면 건강·요양은 공단 고지액과 급여에서 뗀 금액이 달랐는지, 신고한 보수총액·월수가 맞는지 확인해요</div>' : '');
     el.querySelector('[data-note]').innerHTML = q.err ? `<b style="color:#f7a8c6;">${q.err}</b>` : !r && a && !a.c && calcNum(calcIq.c) == null ? `${q.y}년은 통째로 휴직이라 정산할 근무월이 없어요 - 보수가 있으면 근무월수를 직접 넣어 주세요` : !r ? (calcInsRate(q.y, calcIq) ? '입사일·마지막 근무일·보수총액을 넣으면 계산해요.' : `<b style="color:#f7a8c6;">${q.y}년 요율은 표에 없어요 - 요율 칸에 직접 넣어 주세요</b>`) : [
       line(r), p ? line(p) : '', a && a.off ? `${q.y}년 통째로 휴직한 ${a.off}개월은 월수에서 뺐어요(휴직 기간 건강보험료는 따로 부과)` : '', p && b && b.off ? `${q.y - 1}년 통째로 휴직한 ${b.off}개월은 월수에서 뺐어요` : '',
       p ? `작년분 요율 건강 ${p.r.h}% · 요양 ${p.r.l}% · 고용 ${p.r.e}%` : '',
