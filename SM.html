@@ -2362,6 +2362,54 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   /* [2026.10.16] 회사웹과 맞춤 - 특이사항 제목은 밖으로, 내용만 음영(요청) */
   .vtip-memo-k{ margin-top:10px; margin-bottom:4px; }
   .vtip-memo{ background:#fbf6f9; border:1px solid var(--border); border-radius:10px; padding:8px 11px; color:var(--text); white-space:pre-wrap; line-height:1.55; }
+  /* [2026.12.23] "개인웹 전체적으로 모바일버전 글자 겹치거나 위치 이상한 거 없는지 검토"(요청) - 휴대폰 폭(600px 이하)에서만. 컴퓨터 화면은 그대로 */
+  @media (max-width:600px){
+    /* 머리글 저장 표시: 긴 글('이 기기에만 보관 …')이 가운데 제목을 덮던 것 → 제목 옆 빈자리만큼만 */
+    .page-head .sm-gsave{ max-width:calc(50% - 76px); overflow:hidden; text-overflow:ellipsis; }
+    /* 떠 있는 저장 표시: 아래 플로팅 버튼 묶음과 겹치던 것 → 버튼 오른쪽 빈자리만큼만(저장 실패처럼 다 읽어야 하는 글은 버튼 위에 전부) */
+    #smSaveFloat{ bottom:calc(80px + env(safe-area-inset-bottom, 0px)); max-width:calc(50vw - 84px); box-sizing:border-box; }
+    #smSaveFloat .sf-t{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } #smSaveFloat .sf-b{ flex:none; padding:3px 4px; }
+    #smSaveFloat.fail, #smSaveFloat.reload{ bottom:calc(128px + env(safe-area-inset-bottom, 0px)); max-width:calc(100vw - 20px); }
+    /* 도구줄 3칸(왼쪽·가운데·오른쪽): 좁아서 버튼 글자가 세로로 깨지고 화면 밖으로 나가던 것 → 줄바꿈 */
+    .toolbar[style*="1fr auto 1fr"]{ display:flex !important; flex-wrap:wrap; justify-content:center; }
+    .toolbar[style*="1fr auto 1fr"] > div{ flex-wrap:wrap; justify-content:center !important; max-width:100%; min-width:0; }
+    .toolbar[style*="1fr auto 1fr"] > div:empty{ display:none; }
+    .toolbar[style*="1fr auto 1fr"] > div[style*="gap:10px"]{ gap:6px !important; }
+    .vp-mg{ flex-wrap:wrap; max-width:100%; box-sizing:border-box; } .vp-mg *{ white-space:nowrap; }
+    .toolbar .btn, .sm-seg button, .toolbar span[class^="due"], .toolbar span[class*=" due"]{ white-space:nowrap; }
+    /* 표: 오른쪽 고정 관리 칸이 상호명을 덮던 것 → 고정 해제(옆으로 밀면 나옴), 메모 칸은 한 글자씩 세로로 서지 않게 */
+    table.cl-table.p-list .p-act-sticky, table.p-it-ov .p-act-sticky{ position:static; box-shadow:none; }
+    .table-scroll td[style*="pre-wrap"], .table-scroll td:has(> .acc-memo){ min-width:150px; }
+    .table-scroll td:has(> .steps){ min-width:300px; }
+    .mn-list, .mn-list > div{ min-width:0; } .mn-list select.mn-sort{ flex:0 1 auto; min-width:0; max-width:45%; } .mn-grid{ grid-template-columns:minmax(0, 1fr); }
+    #settings-ai td{ white-space:normal; word-break:break-word; }
+    .vp-save-row{ position:static; height:auto; margin:0 0 6px; }
+    #settings-deploy .btn{ flex:none; white-space:nowrap; }
+    /* 할 일 목록: 진행도·완료 칸이 폭을 다 써서 제목이 세로로 서던 것 */
+    .task-list.wl-cols .wl-g{ grid-template-columns:minmax(0, 1fr) 84px 58px; }
+    .task-list.wl-cols .wl-g > div{ padding:0 5px; } .task-list.wl-cols .wl-gh .wl-g > div{ padding:6px 2px; }
+    .task-list.wl-cols .wl-g > .wl-ga, .task-list.wl-cols .wl-g > .wl-sa{ right:142px; }
+    .task-list.wl-cols .wl-bar{ gap:1px; margin-left:0; } .task-list.wl-cols .wl-bar i, .task-list.wl-cols .wl-bar.big i{ width:8px; }
+    /* 달력: 칸보다 긴 일정·휴가 글자가 옆 칸을 덮거나 세로로 서던 것 */
+    .cal-grid .cal-day{ min-width:0; } .cal-day .tj-atts, .cal-day .cal-tasks{ min-width:0; max-width:100%; }
+    .cal-day .tj-att{ box-sizing:border-box; max-width:100%; padding:0 2px; font-size:9.5px; letter-spacing:-.4px; white-space:nowrap; overflow:hidden; text-overflow:clip; }
+    .wl-ct{ padding:2px 3px; font-size:10px; letter-spacing:-.4px; text-overflow:clip; }
+    /* 가계부: 합계 타일이 카드 밖으로 나가던 것, 연간 표 달 칸이 눌리던 것 */
+    .lg-tiles{ grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; } .lg-tile{ padding:10px 12px; min-width:0; } .lg-tn{ font-size:18px; white-space:nowrap; letter-spacing:-.3px; }
+    #tab-ledger table.lg-ytbl{ min-width:1200px; } .lg-duo > *, .lg-sec{ min-width:0; } table.lg-util{ display:block; overflow-x:auto; }
+    #tab-acctitles td:nth-child(2){ min-width:150px; }
+    /* 할 일(지난 기록·검색 목록)의 진행도 칸 */
+    .task-list:not(.wl-cols) .wl-pc{ width:auto; min-width:84px; padding-left:6px; } .task-list:not(.wl-cols) .wl-pc:empty{ display:none; } .task-list:not(.wl-cols) .wl-bar i{ width:8px; } .task-list:not(.wl-cols) .wl-bar{ gap:1px; }
+    .task-list:not(.wl-cols) li:has(> .row-actions){ flex-wrap:wrap; justify-content:flex-end; } .task-list:not(.wl-cols) li:has(> .row-actions) > .task-text{ flex:1 1 calc(100% - 64px); min-width:0; } .task-list:not(.wl-cols) li:has(> .row-actions):has(> .task-date) > .task-text{ flex-basis:calc(100% - 112px); } .task-list li > .btn{ white-space:nowrap; flex:none; }   /* 지난 기록·검색: 버튼은 제목 아랫줄로 */
+    .sm-modal:not(.xl):not(.sm-pv){ max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow-y:auto; box-sizing:border-box; }   /* 긴 창(거래처 수정)의 위·아래가 잘려 저장을 못 누르던 것 */
+    /* 창: 매뉴얼 추가·수정 창이 화면보다 넓던 것, 분야 관리의 '추가' 버튼이 창 밖으로 나가던 것, 저장 표시가 창을 덮던 것 */
+    .sm-modal.xl, .sm-modal.wide.xl{ min-width:0; width:calc(100vw - 24px); resize:none; } .sm-modal input, .sm-modal select, .sm-modal textarea{ min-width:0; }
+    .sm-modal .btn, .sm-modal button{ flex-shrink:0; }
+    body:has(.sm-modal-backdrop.show) #smSaveFloat:not(.fail):not(.reload){ display:none; }
+    .sm-fab-pop .wl-side .notice-card > .notice-top{ padding-right:58px; } .sm-fab-pop .wl-side .notice-card > .notice-top > .sm-fab-topx{ right:14px; }   /* 체크리스트 플로팅: 닫기(X)가 돋보기를 덮던 것 */
+    /* 계산기: 제목이 오른쪽 아이콘과 붙던 것, 날짜 칸 잘림 */
+    .calc-w-g .calc-f{ padding:6px 8px; } .calc-w-g .calc-f input[type=date]{ font-size:13px; letter-spacing:-.3px; } .calc-w-g .calc-f > span i{ letter-spacing:-.4px; font-size:10.5px; }
+  }
 </style>
 </head>
 <body>
@@ -3347,6 +3395,7 @@ function updatePageHead(){
   if(el._html === html) return;   // [2026.10.16] 깜빡임(요청) - 같은 제목이면 다시 그리지 않음
   el._html = html; el.innerHTML = html + '<span class="vp-save sm-gsave" data-sv title="입력하면 자동으로 저장돼요"></span>';   // [2026.12.03] 모든 화면 자동 저장 표시(요청)
   try{ smSavePaint(); }catch(e){}
+  { const m = el.querySelector('.sm-msub'), on = m && m.querySelector('.on'); if(on && m.scrollWidth > m.clientWidth) m.scrollLeft = on.offsetLeft - m.offsetLeft - (m.clientWidth - on.offsetWidth) / 2; }   // [2026.12.23] 휴대폰: 고른 하위메뉴 칩이 옆으로 밀려 안 보이던 것 → 보이게
 }
 
 let prevTab = null;
@@ -4422,7 +4471,7 @@ function smFabSizeApply(pop, k){
   const maxW = window.innerWidth / z - 20, maxH = window.innerHeight / z - 88;
   if(sz && sz.w) pop.style.width = Math.min(maxW, Math.max(320, sz.w)) + 'px'; else if(z === 1) pop.style.width = '';   // 다른 창에서 정한 크기가 남지 않게
   // [2026.12.03] "플로팅 세 창 모두 화면 중간 정도 높이로 일치"(요청) - 끌어서 정한 크기가 없으면 세 창 다 화면 높이의 55%(같은 높이)
-  const defH = Math.round(Math.max(360, (window.innerHeight / z) * 0.55));
+  const defH = Math.round(Math.max(360, (window.innerHeight / z) * (window.innerWidth <= 600 ? 0.75 : 0.55)));   // [2026.12.23] 휴대폰은 75% - 55%면 안내띠에 밀려 할 일 목록이 거의 안 보였음
   pop.style.height = Math.min(maxH, Math.max(220, (sz && sz.h) || defH)) + 'px'; pop.classList.add('sized');
 }
 function smFabRzWire(pop){
