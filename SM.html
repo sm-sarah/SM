@@ -1020,6 +1020,24 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .sm-fab-pop .wl-today-card .wl-agenda{ flex:none !important; min-height:240px; height:calc(100vh - 360px); max-height:none; overflow-y:auto; }   /* [2026.12.03] "플로팅 Today 세로폭 더 넓게 - 많이 써서"(요청) - 46vh → 화면 높이에 맞춰 길게(위 머리·아래 입력줄 자리만 빼고) */
   .sm-fab-pop .wl-today-card:has(.wl-due) .wl-agenda, .sm-fab-pop .wl-today-card:has(.wl-plan) .wl-agenda{ height:calc(100vh - 460px); }
   .sm-fab-pop .wl-today-card:has(.wl-due):has(.wl-plan) .wl-agenda{ height:calc(100vh - 560px); }
+  /* [2026.12.23] "플로팅 할 일 글자를 줄여서 줄바꿈이 최대한 없게" + "기본 폭을 늘려도 돼"(요청) - 플로팅 창의 할 일만(To do 화면은 그대로).
+     글자 15→13px, 기본 폭 720→900px. 검색·못한 일 줄은 안 보이는 관리 아이콘이 차지하던 자리를 비우고, 마우스를 올리면 제목 끝에 떠서 보임(Today 목록과 같은 방식) */
+  @media (min-width:601px){ .sm-fab-pop:has(.wl-today-card){ width:min(900px, calc(100vw - 40px)); } }
+  .sm-fab-pop .task-list .task-text{ font-size:13px; }
+  .sm-fab-pop .task-list .wl-sub, .sm-fab-pop .task-list.wl-cols .wl-sr{ font-size:12px; }
+  .sm-fab-pop .task-list .task-note, .sm-fab-pop .task-list .wl-checklog{ font-size:11.5px; }
+  .sm-fab-pop .task-list .task-date{ min-width:36px; }
+  .sm-fab-pop .task-list .wl-pc{ width:160px; }
+  @media (hover:none){ .sm-fab-pop .task-list .wl-tl > .wl-pc:empty{ display:none; } }   /* 휴대폰: 빈 진행도 칸 자리도 제목이 씀 */
+  @media (hover:hover){
+    .sm-fab-pop .task-list:not(.wl-cols) li{ position:relative; --wl-ax:164px; --wl-ay:5px; }
+    .sm-fab-pop .task-list:not(.wl-cols) li:has(> .btn.xs){ --wl-ax:246px; --wl-ay:11px; }
+    .sm-fab-pop .task-list:not(.wl-cols) li:has(> .wl-done-btn){ --wl-ax:290px; }
+    .sm-fab-pop .task-list:not(.wl-cols) li:has(.wl-tl > .wl-pc:empty){ --wl-pw:160px; }   /* 진행도가 비어 있으면 그 빈칸에 띄워서 제목·＋·☆를 안 가림 */
+    .sm-fab-pop .task-list:not(.wl-cols) .row-actions{ position:absolute; right:calc(var(--wl-ax) - var(--wl-pw, 0px)); top:var(--wl-ay); gap:1px; padding:2px 0 2px 2px; background:#fff; pointer-events:none; z-index:1; }
+    .sm-fab-pop .task-list:not(.wl-cols) .row-actions .icon-btn{ width:26px; height:26px; }
+    .sm-fab-pop .task-list:not(.wl-cols) li:hover .row-actions, .sm-fab-pop .task-list:not(.wl-cols) li:focus-within .row-actions{ pointer-events:auto; }
+  }
   /* [2026.12.03] "플로팅 창(체크리스트·Today·Memo) 크기를 자유롭게 조절"(요청) - 위·왼쪽·오른쪽 가장자리와 위 두 모서리를 끌어서 크기 조절(창마다 따로 기억, 가장자리 두 번 누르면 원래 크기)
      크기를 정하면 창 높이 고정 + 안의 카드가 그 높이를 채우고 목록(Today 목록·체크리스트·메모 목록)만 스크롤 */
   .sm-fab-rz{ position:absolute; z-index:5; background:transparent; touch-action:none; }
@@ -4332,7 +4350,7 @@ function smFabShow(k){
   if(!el && !(document.getElementById('tab-worklist') || {}).children?.length && typeof renderWorklist === 'function'){ renderWorklist(); el = smFabCardOf(k); }   // 홈이 아직 한 번도 안 그려졌을 때만
   let pop = document.getElementById('smFabPop');
   if(!pop){ pop = document.createElement('div'); pop.id = 'smFabPop'; pop.className = 'sm-fab-pop'; document.body.appendChild(pop); }
-  { const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sm-touch-zoom')) || 1; if(z !== 1){ pop.style.width = Math.max(260, Math.min(720, window.innerWidth / z - 40)) + 'px'; pop.style.maxHeight = (window.innerHeight / z - 88) + 'px'; } }   // [2026.10.20] PC 화면 보기(확대된 버튼)일 때 팝업 크기
+  { const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sm-touch-zoom')) || 1; if(z !== 1){ pop.style.width = Math.max(260, Math.min(k === 'today' ? 900 : 720, window.innerWidth / z - 40)) + 'px'; pop.style.maxHeight = (window.innerHeight / z - 88) + 'px'; } }   // [2026.10.20] PC 화면 보기(확대된 버튼)일 때 팝업 크기
   pop.innerHTML = '';
   const wrap = document.createElement('div');
   wrap.className = k === 'check' ? 'wl-side' : 'wl-col2';   // 홈과 같은 모양(카드 스타일이 이 묶음 기준이라)
