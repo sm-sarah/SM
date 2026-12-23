@@ -2301,7 +2301,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-empty{ padding:10px 4px; font-size:12.5px; color:#b9a9b1; }
   .lg-memo{ padding:10px 4px; font-size:13.5px; line-height:1.7; }
   .lg-mfiles{ padding:6px 2px 0; }
-  #tab-ledger table.lg-tbl tbody td.lg-name{ cursor:move; position:relative; } #tab-ledger table.lg-tbl tbody tr:not(.lg-grp):hover td.lg-name::before{ content:'⋮⋮'; position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#d9a3b8; font-size:12px; letter-spacing:-3px; }   /* 끌기 커서: 흐린 손바닥(grab) 대신 선명한 이동 커서 + 손잡이 표시(요청) */ #tab-ledger table.lg-tbl tr.lg-dropb td{ box-shadow:inset 0 2px 0 var(--primary); } #tab-ledger table.lg-tbl tr.lg-dropa td{ box-shadow:inset 0 -2px 0 var(--primary); }   /* 줄 끌어 옮기기 */
+  #tab-ledger table.lg-tbl tbody td.lg-name{ cursor:move; position:relative; } #tab-ledger table.lg-tbl tbody tr:not(.lg-grp):hover td.lg-name::before{ content:'⋮⋮'; position:absolute; left:10px; top:50%; transform:translateY(-50%); color:#d9a3b8; font-size:12px; letter-spacing:-3px; }   /* 끌기 커서: 흐린 손바닥(grab) 대신 선명한 이동 커서 + 손잡이 표시(요청) */ #tab-ledger table.lg-tbl tr.lg-dropb td:not(.lg-gsec, .lg-ggrp){ box-shadow:inset 0 2px 0 var(--primary); } #tab-ledger table.lg-tbl tr.lg-dropa td:not(.lg-gsec, .lg-ggrp){ box-shadow:inset 0 -2px 0 var(--primary); } #tab-ledger table.lg-tbl td.lg-dropin, #tab-ledger table.lg-tbl tr.lg-dropin > td:not(.lg-gsec, .lg-ggrp){ box-shadow:inset 0 0 0 2px var(--primary); }   /* 줄 끌어 옮기기 */
   .lg-topmon{ justify-content:center; margin:-6px 0 14px; } .lg-mpop-y{ cursor:pointer; border-radius:7px; padding:1px 8px; } .lg-mpop-y:hover{ background:#fbe7ef; color:var(--primary-dark); }
   .lg-head:has(> span:only-child){ justify-content:flex-end; }
   #tab-ledger table.lg-tbl tr.lg-grp td{ background:#fdf6f9; text-align:left !important; padding:6px 12px; font-size:12.5px; border-top:1px solid #f3dbe5; }
@@ -2873,10 +2873,17 @@ let smOrdDrag = null;
 // [2026.11.11] "항목을 끌어 옮길 때 표에 가로 스크롤이 있으면 안 넘어감"(요청) - 표 안의 칸을 끌고 있는 동안 마우스가 표 왼쪽·오른쪽 끝(70px 안, 표 밖 포함)에
 //   가면 그쪽으로 표를 자동으로 굴림(끝에 가까울수록 빠르게). 위·아래 끝은 화면(창) 스크롤. 모든 표 끌기(칸 순서·부가세 진행·내 항목) 공통
 (function smDragAutoScroll(){
-  let box = null, x = 0, y = 0, raf = 0;
+  let box = null, page = false, x = 0, y = 0, raf = 0;
   const EDGE = 70, MAX = 22;
+  // [2026.12.23] "가계부 항목을 끌어내릴 때 스크롤바처럼 아래로 가게"(요청) - 가계부 줄·구분을 끌 때는 화면 위(고정된 제목행 아래)·아래 끝 120px 안에서 화면을 굴림. 끝에 가까울수록 빠르게
+  const pageStep = () => {
+    const h = document.querySelector('#tab-ledger .lg-hfix'), top = h ? (parseFloat(getComputedStyle(h).top) || 0) + h.offsetHeight : 0, E = 120, from = window.innerHeight - E;
+    const near = y < top + E ? -(top + E - y) / E : y > from ? (y - from) / E : 0; if(!near) return;
+    const y0 = window.scrollY; window.scrollBy({ top: Math.sign(near) * Math.ceil(MAX * Math.min(1, Math.abs(near))), behavior:'instant' });
+    if(window.scrollY !== y0) raf = requestAnimationFrame(step);
+  };
   const step = () => {
-    raf = 0; if(!box) return;
+    raf = 0; if(page) return pageStep(); if(!box) return;
     const r = box.getBoundingClientRect(); let dx = 0;
     if(x < r.left + EDGE) dx = -Math.ceil(MAX * Math.min(1, (r.left + EDGE - x) / EDGE));
     else if(x > r.right - EDGE) dx = Math.ceil(MAX * Math.min(1, (x - (r.right - EDGE)) / EDGE));
@@ -2885,9 +2892,9 @@ let smOrdDrag = null;
     if(dy) window.scrollBy(0, dy);
     if(dx || dy) raf = requestAnimationFrame(step);
   };
-  document.addEventListener('dragstart', e => { const t = e.target && e.target.closest && e.target.closest('th'); const sc = t && t.closest('.table-scroll'); box = sc && sc.scrollWidth > sc.clientWidth ? sc : null; }, true);
-  document.addEventListener('dragover', e => { if(!box) return; x = e.clientX; y = e.clientY; if(!raf) raf = requestAnimationFrame(step); }, true);
-  const end = () => { box = null; if(raf){ cancelAnimationFrame(raf); raf = 0; } };
+  document.addEventListener('dragstart', e => { const t = e.target && e.target.closest && e.target.closest('th'); const sc = t && t.closest('.table-scroll'); box = sc && sc.scrollWidth > sc.clientWidth ? sc : null; page = !!(e.target && e.target.closest && e.target.closest('#tab-ledger td.lg-name, #tab-ledger .lg-gnm')); }, true);
+  document.addEventListener('dragover', e => { if(!box && !page) return; x = e.clientX; y = e.clientY; if(!raf) raf = requestAnimationFrame(step); }, true);
+  const end = () => { box = null; page = false; if(raf){ cancelAnimationFrame(raf); raf = 0; } };
   document.addEventListener('dragend', end, true); document.addEventListener('drop', end, true);
 })();
 const smOrdTh = (e, table) => { const th = e.target && e.target.closest && e.target.closest('th[data-smord-key]'); return th && th.parentElement === th.closest('table').tHead.rows[0] && (!table || th.closest('table') === table) && !th.closest('.vp-ordering') ? th : null; };
@@ -17357,19 +17364,11 @@ function lgGrp(r){
   if(/적금|청약|도약|하나통장|토스통장|저축|예금|세이프박스/.test(n)) return '저축';
   return '생활비';
 }
-function lgDropGrp(e, g){
-  const tr = e.currentTarget; tr.classList.remove('lg-dropb', 'lg-dropa');
-  if(!lgDragId || lgDragSec !== 'fixed') return; e.preventDefault();
-  const mo = lgMonth(lgYm, true), it = mo.rows.find(r => r.id === lgDragId); if(!it) return;
-  it.grp = g; const list = lgSorted(mo.rows.filter(r => r.sec === 'fixed')).filter(r => r.id !== it.id);
-  const firstIdx = list.findIndex(r => lgGrp(r) === g); list.splice(firstIdx < 0 ? list.length : firstIdx, 0, it); list.forEach((r, i) => { r.ord = i; });
-  lgDragId = null; renderAll();
-}
 function lgRowsHtml(sec, rows, lead){   // lead: '구분' 칸 표(PC)에서 줄마다 앞에 붙일 합친 칸 - 있으면 줄만 돌려줌
   const cell = t => taxjEsc(t || '') || '<span class="cl-na">-</span>';
   if(!rows.length && !lead) return `<div class="lg-empty">아직 없어요.</div>`;
-  const tr = (x, pre) => `<tr class="" oncontextmenu="lgCtx(event, '${sec}', '${x.id}')" ondragover="lgDragO(event, '${sec}')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDrop(event, '${sec}', '${x.id}')" ondragend="lgDragId=null">
-      ${pre || ''}<td class="lg-name" draggable="true" ondragstart="lgDragS(event, '${sec}', '${x.id}')" title="끌어서 순서 바꾸기">${taxjEsc(x.name)}${x.auto ? `<span class="lg-tag on" title="근태경비 › 경비정산 ${Number(lgPrevYm(lgYm).slice(5))}월분에서 자동으로 가져온 금액 (직접 고치면 그 금액으로 고정)">근태경비</span>` : ''}${x.util && !(sec === 'fixed' && lgGrp(x) === '공과금') ? '<span class="lg-tag" title="공과금 표에 들어가는 줄">공과금</span>' : ''}${sec !== 'save' && lgIsSpecial(x) ? '<span class="lg-tag sp" title="특수거래 - 연간 수입·지출에서 따로 표시">특수</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
+  const tr = (x, pre) => `<tr class="" oncontextmenu="lgCtx(event, '${sec}', '${x.id}')" data-id="${x.id}" data-k="${lgKeyOf(x)}">
+      ${pre || ''}<td class="lg-name" draggable="true" ondragstart="lgDragS(event, '${x.id}')" ondragend="lgDragEnd()" title="끌어서 순서 바꾸기 · 다른 구분으로 옮기기">${taxjEsc(x.name)}${x.auto ? `<span class="lg-tag on" title="근태경비 › 경비정산 ${Number(lgPrevYm(lgYm).slice(5))}월분에서 자동으로 가져온 금액 (직접 고치면 그 금액으로 고정)">근태경비</span>` : ''}${x.util && !(sec === 'fixed' && lgGrp(x) === '공과금') ? '<span class="lg-tag" title="공과금 표에 들어가는 줄">공과금</span>' : ''}${sec !== 'save' && lgIsSpecial(x) ? '<span class="lg-tag sp" title="특수거래 - 연간 수입·지출에서 따로 표시">특수</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
       <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="lg-plus">＋</span>'}</td>
       <td class="lg-day" onclick="lgDayEdit('${sec}', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, sec)}</td>
       <td class="lg-per" onclick="lgPerEdit('${sec}', '${x.id}')" title="눌러서 청구기간 고치기">${lgPerTxt(x, lgYm) || '<span class="lg-plus">＋</span>'}</td>
@@ -17382,7 +17381,7 @@ function lgRowsHtml(sec, rows, lead){   // lead: '구분' 칸 표(PC)에서 줄�
   if(lead) return rows.map((x, i) => tr(x, lead(x, i))).join('');
   let body;
   if(sec === 'fixed'){ body = [...lgGrpList().map(z => z.k), LG_GRP_EXP].map(g => { const l = rows.filter(x => lgGrp(x) === g); if(!l.length) return '';
-      return `<tr class="lg-grp" ondragover="lgDragO(event, 'fixed')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDropGrp(event, '${g}')"><td colspan="8">${g === LG_GRP_EXP ? `<b>${taxjEsc(lgGrpT(g))}</b>` : lgGrpB(g)}<span>${lgWon(l.reduce((a, x) => a + lgNum(x.amt), 0))}원</span></td></tr>` + l.map(x => tr(x)).join(''); }).join(''); }
+      return `<tr class="lg-grp" data-k="${g === LG_GRP_EXP ? 'exp' : 'fixed'}" data-g="${g}"><td colspan="8">${g === LG_GRP_EXP ? `<b>${taxjEsc(lgGrpT(g))}</b>` : lgGrpB(g)}<span>${lgWon(l.reduce((a, x) => a + lgNum(x.amt), 0))}원</span></td></tr>` + l.map(x => tr(x)).join(''); }).join(''); }
   else body = rows.map(x => tr(x)).join('');
   return `<table class="cl-table lg-tbl">${lgCols()}<tbody>${body}</tbody></table>`;
 }
@@ -17476,20 +17475,20 @@ function lgSecDrop(e){
 // [2026.12.22] '완료' 체크칸·건수·우클릭 완료를 뺌(요청 "완료기능은 필요없을 것 같아"). 예전에 체크한 값(done)은 지우지 않고 화면에만 안 보임
 function lgOneTable(rows, yearly, yrow){
   const secTd = (z, n, sum, span) => `<td class="lg-gsec" data-k="${z.k}" rowspan="${Math.max(1, n)}"${span ? ' colspan="2"' : ''} oncontextmenu="event.stopPropagation()"><div class="lg-gin"><div class="lg-gt">${lgSecB(z)}${span ? `<span class="lg-gs">${lgWon(sum)}원</span>` : ''}<button type="button" class="lg-gadd" onclick="lgAdd(${lgSecAddArg(z)})" title="추가" aria-label="추가">＋</button></div>${span ? '' : `<div class="lg-gs">${lgWon(sum)}원</div>`}</div></td>`;
-  const none = td => `<tr class="lg-gtop">${td}<td colspan="8" class="lg-gnone">아직 없어요.</td></tr>`, sm = l => l.reduce((a, r) => a + lgNum(r.amt), 0);
+  const none = (td, k) => `<tr class="lg-gtop" data-k="${k}">${td}<td colspan="8" class="lg-gnone">아직 없어요.</td></tr>`, sm = l => l.reduce((a, r) => a + lgNum(r.amt), 0);
   // '경비'는 고정비 줄 중 분류가 경비인 것(저장은 그대로 고정비라 합계·엑셀에 영향 없음)
   const one = z => {
-    if(z.k === 'yearly'){ const td = secTd(z, yearly.length, sm(yearly), true); return yearly.length ? yearly.map((x, i) => yrow(x, i ? '' : td)).join('').replace('<tr class="', '<tr class="lg-gtop ') : none(td); }
+    if(z.k === 'yearly'){ const td = secTd(z, yearly.length, sm(yearly), true); return yearly.length ? yearly.map((x, i) => yrow(x, i ? '' : td)).join('').replace('<tr class="', '<tr class="lg-gtop ') : none(td, z.k); }
     const b = lgSecBase(z), fx = z.k === 'fixed';
     let l = lgSorted(rows.filter(r => lgKeyOf(r) === z.k));
     const gs = fx ? lgGrpList().filter(q => l.some(r => lgGrp(r) === q.k) || (q.own && !q.del)).map(q => q.k) : [], nl = fx ? gs.reduce((a, k) => a + Math.max(1, l.filter(r => lgGrp(r) === k).length), 0) : l.length;
     const td = secTd(z, nl, sm(l), !fx || !nl);
-    if(!nl) return none(td);
+    if(!nl) return none(td, z.k);
     if(!fx) return lgRowsHtml(b, l, (x, i) => i ? '' : td).replace('<tr class="', '<tr class="lg-gtop ');
     let first = td;   // 고정비: 하위 구분마다 칸을 합침. 직접 만든 하위 구분은 비어 있어도 한 줄 보여줌(끌어다 넣을 수 있게)
     return gs.map(k => { const g = l.filter(q => lgGrp(q) === k), pre = first; first = '';
       const gtd = `<td class="lg-ggrp" data-g="${k}" rowspan="${Math.max(1, g.length)}" oncontextmenu="event.stopPropagation()"><div class="lg-gin">${lgGrpB(k)}<div class="lg-gc">${lgWon(sm(g))}원</div></div></td>`;
-      return g.length ? lgRowsHtml(b, g, (x, i) => i ? '' : pre + gtd) : `<tr class="" ondragover="lgDragO(event, 'fixed')" ondragleave="this.classList.remove('lg-dropb','lg-dropa')" ondrop="lgDropGrp(event, '${k}')">${pre}${gtd}<td colspan="8" class="lg-gnone">아직 없어요. 줄을 끌어다 놓으면 들어와요.</td></tr>`; }).join('').replace('<tr class="', '<tr class="lg-gtop ');
+      return g.length ? lgRowsHtml(b, g, (x, i) => i ? '' : pre + gtd) : `<tr class="" data-k="fixed" data-g="${k}">${pre}${gtd}<td colspan="8" class="lg-gnone">아직 없어요. 줄을 끌어다 놓으면 들어와요.</td></tr>`; }).join('').replace('<tr class="', '<tr class="lg-gtop ');
   };
   return `${lgHead(true)}<table class="cl-table lg-tbl lg-one lg-g" ondragover="lgSecDragO(event, this)" ondrop="lgSecDrop(event)">${lgCols(true)}<tbody>${lgSecShown(rows).map(one).join('')}</tbody></table>`;
 }
@@ -17736,20 +17735,42 @@ function lgMonthPop(el){
 }
 // [2026.12.04] 줄 순서 바꾸기 - "항목들도 위아래 위치 변경 가능하게"(요청). 줄을 끌어다 놓으면 그 칸 순서(ord)가 저장되고 다음 달에도 그대로 이어짐
 //   순서를 한 번도 안 바꾼 칸은 예전처럼 날짜순
-let lgDragId = null, lgDragSec = '';
+let lgDragId = null;
 function lgSorted(list){ return list.some(r => r.ord != null) ? list.slice().sort((a, b) => (a.ord ?? 999) - (b.ord ?? 999)) : list.slice().sort((a, b) => lgDayKey(a) - lgDayKey(b)); }
-function lgDragS(e, sec, id){ if(e.target.closest && e.target.closest('button, input')){ e.preventDefault(); return; } lgDragId = id; lgDragSec = sec; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', id); }catch(err){} }
-function lgDragO(e, sec){ if(!lgDragId || sec !== lgDragSec) return; e.preventDefault(); const tr = e.currentTarget, r = tr.getBoundingClientRect(), up = e.clientY < r.top + r.height / 2; tr.classList.toggle('lg-dropb', up); tr.classList.toggle('lg-dropa', !up); }
-function lgDrop(e, sec, id){
-  const tr = e.currentTarget, up = tr.classList.contains('lg-dropb'); tr.classList.remove('lg-dropb', 'lg-dropa');
-  if(!lgDragId || sec !== lgDragSec || lgDragId === id){ lgDragId = null; return; }
-  e.preventDefault();
-  const mo = lgMonth(lgYm, true), list = lgSorted(mo.rows.filter(r => r.sec === sec)), from = list.findIndex(r => r.id === lgDragId); if(from < 0) return;
-  const [it] = list.splice(from, 1); let to = list.findIndex(r => r.id === id); if(to < 0) return; if(!up) to++;
-  if(sec === 'fixed'){ const tg = mo.rows.find(r => r.id === id); if(tg && lgGrp(tg) !== lgGrp(it)) it.grp = lgGrp(tg); }
-  else { const tg = mo.rows.find(r => r.id === id); if(tg && tg.cut) it.cut = tg.cut; else delete it.cut; }   // 같은 바탕의 구분끼리는 끌어서 옮길 수 있음
+// [2026.12.23] "구분이 다른 곳에도 옮겨다닐 수 있게"(요청) - 어느 구분·하위 구분의 줄 위에 놓아도 그 자리로 들어가고, 구분 칸(이름) 위에 놓으면 그 구분 맨 아래로 들어감.
+//   금액·일자·청구기간·결제수단·첨부는 그대로. 수입·지출·적금 사이로 옮기면 합계도 옮긴 구분대로 셈. 고정비 매년은 저장 자리가 달라서(달마다가 아니라 한 해에 한 벌) 서로 옮기지 않고 안내만 함
+function lgDragS(e, id){ if(e.target.closest && e.target.closest('button, input')){ e.preventDefault(); return; } lgDragId = id; e.dataTransfer.effectAllowed = 'move'; try{ e.dataTransfer.setData('text/plain', id); }catch(err){} }
+function lgDropClear(){ document.querySelectorAll('.lg-dropb, .lg-dropa, .lg-dropin').forEach(t => t.classList.remove('lg-dropb', 'lg-dropa', 'lg-dropin')); }
+function lgDragEnd(){ lgDragId = null; lgDropClear(); }
+function lgDropAt(e){   // 놓일 자리: { k 구분, g 하위 구분, id 기준 줄, after, el 표시할 곳 }
+  const td = e.target && e.target.closest && e.target.closest('#tab-ledger table.lg-tbl td'); if(!td) return null;
+  const tr = td.parentNode;
+  if(td.classList.contains('lg-gsec')) return { k: td.dataset.k, el: td };
+  if(td.classList.contains('lg-ggrp')) return { k:'fixed', g: td.dataset.g, el: td };
+  if(tr.dataset.id){ const r = tr.getBoundingClientRect(); return { k: tr.dataset.k, id: tr.dataset.id, after: e.clientY >= r.top + r.height / 2, el: tr }; }
+  return tr.dataset.k ? { k: tr.dataset.k, g: tr.dataset.g, el: tr } : null;
+}
+document.addEventListener('dragover', e => {
+  if(!lgDragId) return; const at = lgDropAt(e); lgDropClear(); if(!at) return;
+  e.preventDefault(); at.el.classList.add(!at.id ? 'lg-dropin' : at.after ? 'lg-dropa' : 'lg-dropb');
+});
+document.addEventListener('drop', e => {
+  if(!lgDragId) return; const id = lgDragId, at = lgDropAt(e); lgDragEnd(); if(!at) return;
+  e.preventDefault(); if(at.id !== id) lgRowMove(id, at);
+});
+function lgRowMove(id, at){
+  if(at.k === 'yearly') return smAlert('고정비 매년으로는 옮길 수 없어요', '매년 줄은 달마다가 아니라 한 해에 한 번만 적어 두는 줄이에요. 매년 칸의 ＋로 추가해 주세요.');
+  const mo = lgMonth(lgYm, true), it = mo.rows.find(r => r.id === id), z = lgSecList().find(y => y.k === at.k), ref = at.id ? mo.rows.find(r => r.id === at.id) : null; if(!it || !z) return;
+  if(lgKeyOf(it) !== z.k){
+    if(!it.dt) Object.assign(it, lgDayOf(it, it.sec, lgYm));   // 예전 줄(정기·비정기 표시 없음)은 구분이 바뀌면 날짜 짐작이 달라지지 않게 지금 보이는 대로 고정
+    if(it.auto) it.auto = false;   // 근태경비에서 가져오던 금액은 수입에 있을 때만 자동
+    lgSecMove(it, z);
+  }
+  if(z.k === 'fixed') it.grp = ref ? lgGrp(ref) : at.g || lgGrp(it);
+  const list = lgSorted(mo.rows.filter(r => r.sec === it.sec && r !== it)), same = r => lgKeyOf(r) === z.k && (z.k !== 'fixed' || lgGrp(r) === it.grp);
+  let to = ref ? list.indexOf(ref) + (at.after ? 1 : 0) : list.reduce((a, r, i) => same(r) ? i + 1 : a, -1); if(to < 0) to = list.length;
   list.splice(to, 0, it); list.forEach((r, i) => { r.ord = i; });
-  lgDragId = null; renderAll();
+  renderAll();
 }
 function renderLedger(){
   try{ if(lgAttendSync()) scheduleGoogleSave(); }catch(e){ console.warn('가계부 근태경비 연동', e); }
@@ -17772,7 +17793,7 @@ function renderLedger(){
   const unames = [...new Set(ums.flatMap(([, rs]) => rs.map(r => uk(r.name))))];
   const yearly = L.yearly.slice().sort((a, b) => (parseFloat(a.day) || 99) - (parseFloat(b.day) || 99));
   const yMon = d => parseInt(String(d || '').split(/[.\-/]/)[0], 10);
-  const yrow = (x, pre) => `<tr class="${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? 'lg-now' : ''}">
+  const yrow = (x, pre) => `<tr class="${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? 'lg-now' : ''}" data-k="yearly">
           ${pre || ''}<td class="lg-name">${taxjEsc(x.name)}${(yMon(x.day) === m && !(x.dt === 'one' && x.date && x.date.slice(0, 4) !== y)) ? '<span class="lg-tag on">이번 달</span>' : ''}</td>
           <td class="lg-amt">${x.amt ? lgWon(lgNum(x.amt)) + '원' : '<span class="cl-na">-</span>'}</td><td class="lg-day" onclick="lgDayEdit('yearly', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, 'yearly')}</td><td class="lg-per"><span class="cl-na">-</span></td>
           <td class="lg-mt" onclick="lgMethodPop(this, 'yearly', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td><td class="lg-pay">${taxjEsc(x.pay || '') || '<span class="cl-na">-</span>'}</td><td class="lg-att"></td>
