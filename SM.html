@@ -2362,6 +2362,9 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   /* [2026.10.16] 회사웹과 맞춤 - 특이사항 제목은 밖으로, 내용만 음영(요청) */
   .vtip-memo-k{ margin-top:10px; margin-bottom:4px; }
   .vtip-memo{ background:#fbf6f9; border:1px solid var(--border); border-radius:10px; padding:8px 11px; color:var(--text); white-space:pre-wrap; line-height:1.55; }
+  /* [2026.12.24] 아래 두 줄은 컴퓨터 화면에도 같이(요청) */
+  .sm-fab-pop .wl-side .notice-card > .notice-top{ padding-right:58px; } .sm-fab-pop .wl-side .notice-card > .notice-top > .sm-fab-topx{ right:14px; }   /* 체크리스트 플로팅: 닫기(X)가 돋보기를 덮던 것 */
+  .sm-modal:not(.xl):not(.sm-pv){ max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow-y:auto; box-sizing:border-box; }   /* 긴 창(거래처 수정)의 위·아래가 잘려 저장을 못 누르던 것 */
   /* [2026.12.23] "개인웹 전체적으로 모바일버전 글자 겹치거나 위치 이상한 거 없는지 검토"(요청) - 휴대폰 폭(600px 이하)에서만. 컴퓨터 화면은 그대로 */
   @media (max-width:600px){
     /* 머리글 저장 표시: 긴 글('이 기기에만 보관 …')이 가운데 제목을 덮던 것 → 제목 옆 빈자리만큼만 */
@@ -2401,12 +2404,10 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
     /* 할 일(지난 기록·검색 목록)의 진행도 칸 */
     .task-list:not(.wl-cols) .wl-pc{ width:auto; min-width:84px; padding-left:6px; } .task-list:not(.wl-cols) .wl-pc:empty{ display:none; } .task-list:not(.wl-cols) .wl-bar i{ width:8px; } .task-list:not(.wl-cols) .wl-bar{ gap:1px; }
     .task-list:not(.wl-cols) li:has(> .row-actions){ flex-wrap:wrap; justify-content:flex-end; } .task-list:not(.wl-cols) li:has(> .row-actions) > .task-text{ flex:1 1 calc(100% - 64px); min-width:0; } .task-list:not(.wl-cols) li:has(> .row-actions):has(> .task-date) > .task-text{ flex-basis:calc(100% - 112px); } .task-list li > .btn{ white-space:nowrap; flex:none; }   /* 지난 기록·검색: 버튼은 제목 아랫줄로 */
-    .sm-modal:not(.xl):not(.sm-pv){ max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); overflow-y:auto; box-sizing:border-box; }   /* 긴 창(거래처 수정)의 위·아래가 잘려 저장을 못 누르던 것 */
     /* 창: 매뉴얼 추가·수정 창이 화면보다 넓던 것, 분야 관리의 '추가' 버튼이 창 밖으로 나가던 것, 저장 표시가 창을 덮던 것 */
     .sm-modal.xl, .sm-modal.wide.xl{ min-width:0; width:calc(100vw - 24px); resize:none; } .sm-modal input, .sm-modal select, .sm-modal textarea{ min-width:0; }
     .sm-modal .btn, .sm-modal button{ flex-shrink:0; }
     body:has(.sm-modal-backdrop.show) #smSaveFloat:not(.fail):not(.reload){ display:none; }
-    .sm-fab-pop .wl-side .notice-card > .notice-top{ padding-right:58px; } .sm-fab-pop .wl-side .notice-card > .notice-top > .sm-fab-topx{ right:14px; }   /* 체크리스트 플로팅: 닫기(X)가 돋보기를 덮던 것 */
     /* 계산기: 제목이 오른쪽 아이콘과 붙던 것, 날짜 칸 잘림 */
     .calc-w-g .calc-f{ padding:6px 8px; } .calc-w-g .calc-f input[type=date]{ font-size:13px; letter-spacing:-.3px; } .calc-w-g .calc-f > span i{ letter-spacing:-.4px; font-size:10.5px; }
   }
