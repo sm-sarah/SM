@@ -3293,7 +3293,6 @@ const NAV_SUBMENUS = {
     {anchor:'settings-ai',      label:'AI기초세팅'},   // [2026.12.16] "초기화 상태에서 Claude·Aside 설정을 그대로 다시 할 수 있게 참고 메뉴로"(요청)
     {anchor:'settings-recurring', label:'반복 할 일'},
     {anchor:'settings-backup',  label:'자동 백업'},
-    {anchor:'settings-workdir', label:'업무폴더 자료'},   // [2026.12.19] 업무폴더 매뉴얼·양식 가져오기(요청)
     {anchor:'settings-reset',   label:'데이터 초기화'},
   ],
 };
@@ -16342,15 +16341,6 @@ function renderSettings(){
         <button class="btn xs" onclick="showBackups()">백업 목록</button>
       </div>
 
-      <!-- [2026.12.19] "업무폴더의 매뉴얼·양식·계산 자료를 개인웹에 다 구현해줘(거래처 개별 정보는 빼고)"(요청) - 이 화면 파일은 공개라서 회사 자료 내용은 여기 넣지 않고, 따로 받은 파일(업무폴더_자료.json)을 골라 내 데이터(시트)에만 넣음 -->
-      <div class="settings-block" id="settings-workdir">
-        <div>
-          <h3>업무폴더 자료 가져오기</h3>
-          <div class="hint">업무폴더_자료.json 파일을 고르면 매뉴얼·서식·법령에 업무폴더 자료를 넣어요. 이미 넣은 항목은 건너뛰고(손대지 않은 매뉴얼은 본문만 새 내용으로 바꿔요), 원본 파일은 드라이브에 그대로 둬요.</div>
-        </div>
-        <button class="btn xs" onclick="smFileInput('smWorkdirInput', workdirImport)">파일 고르기</button>
-      </div>
-
       <div class="settings-block" id="settings-reset">
         <div class="row">
           <div>
@@ -16837,6 +16827,8 @@ function renderManuals(){
         <div class="mn-cats"><!-- [2026.12.11] "전체/매뉴얼명(분야)별로 조회"(요청) - 분야 칩, 누르면 그 분야 목록만 -->${['', ...manualCats.concat([...new Set(manuals.map(m => m.cat))].filter(c => c && !manualCats.includes(c)))].filter(c => !c || cnt(c)).map(c => `<button type="button" class="mn-cat${manualCat === c ? ' on' : ''}" onclick="setManualCat('${escapeAttr(c).replace(/'/g, "\\'")}')">${c ? taxjEsc(c) : '전체'} <span>${cnt(c)}</span></button>`).join('')}</div>
         <div class="mn-tools"><!-- [2026.12.19] "여기 스타일도 별로야"(요청) - 분야가 늘면 글자 버튼이 두 줄로 꺾여서 시안 C(둥근 아이콘 두 개, 마우스 올리면 이름) -->
           <button class="mn-ibtn" title="분야 관리" aria-label="분야 관리" onclick="manualEditCats()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="8" cy="18" r="2" fill="#fff"/></svg></button>
+          <!-- [2026.12.29] "가져오기를 설정이 아니라 해당 메뉴에 아이콘으로 이관"(요청) - 설정 › 업무폴더 자료를 여기로 옮김 -->
+          <button class="mn-ibtn" title="자료 가져오기 (받은 매뉴얼 파일 넣기)" aria-label="자료 가져오기" onclick="smFileInput('smWorkdirInput', workdirImport)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></button>
           <button class="mn-ibtn primary" title="매뉴얼 추가" aria-label="매뉴얼 추가" onclick="manualAdd()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
         </div>
       </div>
@@ -16888,6 +16880,7 @@ function renderManuals(){
 
 // [2026.12.03] 자주 찾는(즐겨찾기) ★ - 매뉴얼·서식·법령·계정과목 공통(요청). 항목에 fav:true로 저장(다른 내용과 같이 Google 시트에 저장)
 // [2026.12.19] 업무폴더 자료 가져오기(요청 "업무폴더에 매뉴얼, 양식, 계산 이런 게 많은데 개인웹에 구현 - 거래처 개별 정보는 안 해도 됨")
+//   요청 원문 "업무폴더의 매뉴얼·양식·계산 자료를 개인웹에 다 구현해줘(거래처 개별 정보는 빼고)" - 이 화면 파일은 공개라서 회사 자료 내용은 여기 넣지 않고, 따로 받은 파일을 골라 내 데이터(시트)에만 넣음. [2026.12.29] 버튼은 설정에서 매뉴얼 오른쪽 위 아이콘으로 옮김(요청)
 //   파일(업무폴더_자료.json) = { v, forms:[{cat,title,files,src}], laws:[{cat,kind,title,files,src}], manuals:[{cat,title,body,files,refs,src}] }
 //   - 더하기만 함(기존 항목은 고치거나 지우지 않음). 같은 자료(src+제목)가 이미 있으면 건너뜀 → 두 번 골라도 겹치지 않음
 //   - 첨부는 업무폴더 원본 파일 링크(orig:true). 이 웹의 드라이브 권한(drive.file)으로는 원본을 휴지통에 보낼 수 없고, 아래 smOrigIds로도 한 번 더 막음
