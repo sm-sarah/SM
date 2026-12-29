@@ -2322,6 +2322,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   .lg-year{ margin:0 0 14px; } .lg-year summary{ cursor:pointer; font-weight:800; font-size:14px; padding:2px 2px 8px; } .lg-year summary em{ font-style:normal; font-weight:500; font-size:12px; color:var(--muted); }
   #tab-ledger table.lg-ytbl{ width:100%; table-layout:fixed; font-size:12.5px; } #tab-ledger table.lg-ytbl td{ text-align:right; } #tab-ledger table.lg-ytbl th:first-child{ width:84px; } #tab-ledger table.lg-ytbl th:last-child{ width:112px; } #tab-ledger table.lg-ytbl :is(td,th){ padding-left:6px; padding-right:8px; }
   #tab-ledger table.lg-ytbl thead th{ cursor:pointer; } #tab-ledger table.lg-ytbl thead th:first-child, #tab-ledger table.lg-ytbl thead th:last-child{ cursor:default; } #tab-ledger table.lg-ytbl thead th.now{ background:var(--primary); color:#fff; }
+  .lg-mine{ font-size:11px; font-weight:500; color:var(--muted); line-height:1.3; white-space:nowrap; }
   .lg-ynote{ font-size:11.5px; color:var(--muted); padding:4px 2px 0; } #tab-ledger table.lg-ytbl tr:nth-child(4) td, #tab-ledger table.lg-ytbl tr:nth-child(6) td{ font-weight:700; }
   #tab-ledger table.lg-ytbl td.tot{ font-weight:800; } #tab-ledger table.lg-ytbl td.neg{ color:#e2445c; }
   .lg-duo{ display:grid; grid-template-columns:minmax(0, 1.15fr) minmax(0, 1fr); gap:0 32px; align-items:start; }   /* [2026.12.04] 공과금·메모 나란히 - "여백이 너무 커"(요청) */
@@ -17063,15 +17064,19 @@ function lgMonth(ym, make){
   const L = lgData();
   if(L.months[ym]) return L.months[ym];
   const prev = Object.keys(L.months).filter(k => k < ym && (L.months[k].rows || []).length).sort().pop();
-  const rows = prev ? L.months[prev].rows.filter(r => r.rep).map(r => { const key = r.key || r.id; return Object.assign({}, r, lgPerShift(r, prev, ym), { id: `${ym}_${key}`, key, done:false, files:[], amt: r.vary ? '' : r.amt, auto: undefined }, r.dt === 'one' ? { day:'', date:'' } : {});   // [2026.12.09] 비정기 날짜는 다음 달로 안 가져옴
+  const rows = prev ? L.months[prev].rows.filter(r => r.rep).map(r => { const key = r.key || r.id; return Object.assign({}, r, lgPerShift(r, prev, ym), { id: `${ym}_${key}`, key, done:false, files:[], amt: r.vary ? '' : r.amt, mine: r.vary ? '' : r.mine, auto: undefined }, r.dt === 'one' ? { day:'', date:'' } : {});   // [2026.12.09] 비정기 날짜는 다음 달로 안 가져옴
     }) : [];
   const mo = { rows, memo:'', files:[] };
   if(make){ L.months[ym] = mo; }
   return mo;
 }
 const lgNum = v => { const n = Number(String(v == null ? '' : v).replace(/[^0-9.-]/g, '')); return isNaN(n) ? 0 : n; };
+// [2026.12.29] 내 몫 - "국민카드는 공용카드이긴 한데 내가 사적으로 쓰는 것도 있어서 매번 마이너스로 표기될 것 같다"(요청, 시안 A) - 카드값 전체는 그대로 두고, 지출·남은 돈·연간 지출에는 적어 둔 내 몫만 셈(비우면 전액)
+const lgIsOut = r => ['fixed', 'event', 'spend'].includes(r.sec), lgHasMine = r => lgIsOut(r) && String(r.mine == null ? '' : r.mine).trim() !== '' && lgNum(r.amt) > 0;
+const lgOwn = r => lgHasMine(r) ? Math.min(lgNum(r.mine), lgNum(r.amt)) : lgNum(r.amt);
+const LG_MINE_L = '내 몫 (공용카드처럼 나눠 쓰는 지출만 · 비우면 전액)';
 const lgWon = n => Math.round(n).toLocaleString('ko-KR');
-function lgSum(rows, sec){ return rows.filter(r => r.sec === sec).reduce((s, r) => s + lgNum(r.amt), 0); }
+function lgSum(rows, sec){ return rows.filter(r => r.sec === sec).reduce((s, r) => s + lgOwn(r), 0); }
 function lgGo(d){ lgYm = d === 0 ? (() => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}`; })() : lgPrevYm(lgYm, -d); renderLedger(); }
 // ===== [2026.12.09] 가계부 일자(정기·비정기) · 결제수단 · 첨부 아이콘(요청) =====
 //   일자: dt 'reg'(정기 - day = 1~31·말일, 연지출은 '월.일') · 'one'(비정기 - date 'YYYY-MM-DD', day = '월.일'). 예전 줄(dt 없음)은 적힌 글자로 짐작해서 보여주기만 함
@@ -17257,6 +17262,7 @@ function lgFields(sec, x){
   if(sec === 'fixed') f.push({ label:'분류', options: lgGrpOpts(x).map(lgGrpT), value: lgGrpT(x.name ? lgGrp(x) : (x.grp || lgGrpDef())) });
   if(S.util) f.push({ label:'공과금 표에 넣기 (관리비·월세·가스비 등)', options:['아니오','예'], value: x.util ? '예' : '아니오' });
   if(sec !== 'yearly' && sec !== 'save') f.push({ label:'특수거래 (빌려준 돈·받은 돈·보증금 등 - 연간 수입·지출에서 따로 표시)', options:['아니오','예'], value: lgIsSpecial(Object.assign({ sec }, x)) && (x.name || x.special) ? '예' : '아니오' });
+  if(lgIsOut({ sec })) f.push({ label: LG_MINE_L, fmt:'money', value: x.mine || '', placeholder:'예: 500,000' });
   if(sec !== 'yearly') f.push({ label:'첨부파일 (영수증 등 · 내 드라이브 SM_첨부파일 폴더)', type:'files', value: x.files || [] });
   return f;
 }
@@ -17268,6 +17274,7 @@ function lgRead(sec, r, x){
   if(sec === 'fixed'){ const g = r[i++], hit = lgGrpOpts(x || {}).find(k => lgGrpT(k) === g); if(hit) o.grp = hit; }
   if(S.util) o.util = r[i++] === '예';
   if(sec !== 'yearly' && sec !== 'save'){ const sp = r[i++] === '예', guess = LG_SPECIAL.test(o.name); o.special = sp === guess ? undefined : sp; }   // 이름 짐작과 같으면 따로 저장 안 함
+  if(lgIsOut({ sec })) o.mine = String(r[i++] || '').trim();
   return { o, files: sec !== 'yearly' ? r[i] : null };
 }
 async function lgAdd(sec, grp, cut){
@@ -17301,9 +17308,9 @@ async function lgDel(sec, id){
 }
 async function lgAmt(id){
   const x = lgMonth(lgYm, false).rows.find(y => y.id === id); if(!x) return;
-  const r = await smForm(`${x.name} 금액`, [{ label:'금액', fmt:'money', value: x.amt || '' }], { okText:'저장', icon:'✎' });
+  const r = await smForm(`${x.name} 금액`, [{ label:'금액', fmt:'money', value: x.amt || '' }, ...(lgIsOut(x) ? [{ label: LG_MINE_L, fmt:'money', value: x.mine || '', placeholder:'예: 500,000' }] : [])], { okText:'저장', icon:'✎' });
   if(!r) return;
-  const y = lgMonth(lgYm, true).rows.find(z => z.id === id); if(y){ y.amt = String(r[0] || '').trim(); delete y.auto; renderAll(); }
+  const y = lgMonth(lgYm, true).rows.find(z => z.id === id); if(y){ y.amt = String(r[0] || '').trim(); delete y.auto; if(lgIsOut(y)) y.mine = String(r[1] || '').trim(); renderAll(); }
 }
 async function lgCash(){
   const c = lgData().cash;
@@ -17422,7 +17429,7 @@ function lgRowsHtml(sec, rows, lead){   // lead: '구분' 칸 표(PC)에서 줄�
   if(!rows.length && !lead) return `<div class="lg-empty">아직 없어요.</div>`;
   const tr = (x, pre) => `<tr class="" oncontextmenu="lgCtx(event, '${sec}', '${x.id}')" data-id="${x.id}" data-k="${lgKeyOf(x)}">
       ${pre || ''}<td class="lg-name" draggable="true" ondragstart="lgDragS(event, '${x.id}')" ondragend="lgDragEnd()" title="끌어서 순서 바꾸기 · 다른 구분으로 옮기기">${taxjEsc(x.name)}${x.auto ? `<span class="lg-tag on" title="근태경비 › 경비정산 ${Number(lgPrevYm(lgYm).slice(5))}월분에서 자동으로 가져온 금액 (직접 고치면 그 금액으로 고정)">근태경비</span>` : ''}${x.util && !(sec === 'fixed' && lgGrp(x) === '공과금') ? '<span class="lg-tag" title="공과금 표에 들어가는 줄">공과금</span>' : ''}${sec !== 'save' && lgIsSpecial(x) ? '<span class="lg-tag sp" title="특수거래 - 연간 수입·지출에서 따로 표시">특수</span>' : ''}${x.rep && sec === 'income' ? '<span class="lg-tag">매월</span>' : ''}</td>
-      <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' : '<span class="lg-plus">＋</span>'}</td>
+      <td class="lg-amt" onclick="lgAmt('${x.id}')" title="${x.amt !== '' && x.amt != null ? '눌러서 금액 고치기' : '금액 입력'}">${x.amt !== '' && x.amt != null ? lgWon(lgNum(x.amt)) + '원' + (lgHasMine(x) ? `<div class="lg-mine">내 몫 ${lgWon(lgOwn(x))}원</div>` : '') : '<span class="lg-plus">＋</span>'}</td>
       <td class="lg-day" onclick="lgDayEdit('${sec}', '${x.id}')" title="눌러서 일자 고치기">${lgDayTxt(x, sec)}</td>
       <td class="lg-per" onclick="lgPerEdit('${sec}', '${x.id}')" title="눌러서 청구기간 고치기">${lgPerTxt(x, lgYm) || '<span class="lg-plus">＋</span>'}</td>
       <td class="lg-mt" onclick="lgMethodPop(this, '${sec}', '${x.id}')" title="눌러서 결제수단 고르기">${lgMethodHtml(x)}</td>
@@ -17738,7 +17745,7 @@ function lgYearHtml(){
   // "수입·지출은 순수하게, 저축 같은 건 빼고, 수입은 급여+기타 구별"(요청) - 적금 칸 전체와 저축·예금 이동(적금·청약·도약·예금·세이프박스·모임통장·증권계좌·만기·해지 등)은 빼고 셈
   const SAVE = /적금|청약|도약|예금|세이프박스|증권계좌|하나통장|토스통장|만기|해지|통장\s*입금|통장에\s*입금/, SAL = /(급여|월급|상여|성과급)(\s*\(.*\))?$/;   // 이름이 급여·상여로 끝나는 줄만(예: '이태원 급여·간이 신고 수수료'는 기타 수입)
   const pure = r => !SAVE.test(r.name || '') && !lgIsSpecial(r) && !(r.sec === 'fixed' && ['저축', '투자'].includes(lgGrp(r)));
-  const calc = k => { const m = L.months[k]; if(!m) return null; const r = (m.rows || []).filter(pure), sm = l => l.reduce((a, x) => a + lgNum(x.amt), 0);
+  const calc = k => { const m = L.months[k]; if(!m) return null; const r = (m.rows || []).filter(pure), sm = l => l.reduce((a, x) => a + lgOwn(x), 0);
     const sp = (m.rows || []).filter(x => !SAVE.test(x.name || '') && lgIsSpecial(x)), spInL = sp.filter(x => x.sec === 'income'), spOutL = sp.filter(x => ['fixed', 'event', 'spend'].includes(x.sec)), spIn = sm(spInL), spOut = sm(spOutL);
     // 식대·경비는 쓴 만큼 돌려받는 경비청구라 수입이 아님 → 수입에서 빼고 지출에서도 그만큼 뺌(카드값에 이미 들어 있어서). 네이버포인트는 부대수입(요청 2026.12.04)
     const inc = r.filter(x => x.sec === 'income'), REIM = /^(식대|경비)$/, SIDE = /네이버\s*포인트/;
@@ -17746,8 +17753,8 @@ function lgYearHtml(){
     const sal = sm(inc.filter(x => SAL.test(x.name || ''))), etc = sm(inc.filter(x => !SAL.test(x.name || '') && !REIM.test(x.name || '') && !SIDE.test(x.name || '')));
     const outL = r.filter(x => ['fixed', 'event', 'spend'].includes(x.sec)), out = sm(outL) - reim;
     // [2026.12.04] 칸에 마우스를 올리면 무엇이 들어갔는지 팝업(요청) - 항목 이름·금액 목록
-    const tip = (l, more) => { const v = l.filter(x => lgNum(x.amt)).sort((a, b) => lgNum(b.amt) - lgNum(a.amt)); if(!v.length && !more) return '';
-      return v.slice(0, 15).map(x => `${x.name}  ${lgWon(lgNum(x.amt))}`).join('\n') + (v.length > 15 ? `\n… 외 ${v.length - 15}건` : '') + (more ? '\n' + more : ''); };
+    const tip = (l, more) => { const v = l.filter(x => lgOwn(x)).sort((a, b) => lgOwn(b) - lgOwn(a)); if(!v.length && !more) return '';
+      return v.slice(0, 15).map(x => `${x.name}  ${lgWon(lgOwn(x))}${lgHasMine(x) ? ' (내 몫)' : ''}`).join('\n') + (v.length > 15 ? `\n… 외 ${v.length - 15}건` : '') + (more ? '\n' + more : ''); };
     const salL = inc.filter(x => SAL.test(x.name || '')), sideL = inc.filter(x => SIDE.test(x.name || '')), etcL = inc.filter(x => !SAL.test(x.name || '') && !REIM.test(x.name || '') && !SIDE.test(x.name || ''));
     const tips = { sal: tip(salL), side: tip(sideL), etc: tip(etcL), inc: tip(salL.concat(sideL, etcL)), out: tip(outL, reim ? `(경비청구로 돌려받은 식대·경비 −${lgWon(reim)})` : ''), left: `수입 ${lgWon(sal + side + etc)} − 지출 ${lgWon(out)}`, spIn: tip(spInL), spOut: tip(spOutL) };
     return { sal, side, etc, inc: sal + side + etc, out, left: sal + side + etc - out, spIn, spOut, tips }; };
@@ -17760,7 +17767,7 @@ function lgYearHtml(){
     <summary><svg class="lg-yic" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4.5v13A2.5 2.5 0 0 0 6.5 20H20"/><path d="M8 14.5l3.6-4.2 3 2.6L19.5 7"/><path d="M15.8 7h3.7v3.7"/></svg>${y}년 수입·지출 현황 <em>(${has.length}개월)</em></summary>
     <div class="table-scroll"><table class="cl-table lg-ytbl"><thead><tr><th></th>${ms.map((k, i) => `<th class="${k === lgYm ? 'now' : ''}" onclick="lgYm='${k}'; renderLedger();" title="${i + 1}월로 이동">${i + 1}월</th>`).join('')}<th>합계</th></tr></thead>
     <tbody>${line('급여', 'sal')}${line('부대수입', 'side')}${line('기타 수입', 'etc')}${line('수입 합계', 'inc')}${line('지출', 'out')}${line('수입−지출', 'left')}<tr class="lg-ysp-h"><th colspan="14">특수거래 <em>(빌려준 돈·받은 돈·보증금·큰 가족 간 이체 등 - 위 수입·지출에는 안 넣음)</em></th></tr>${line('입금', 'spIn')}${line('출금', 'spOut')}</tbody></table></div>
-    <div class="lg-ynote">적금 칸, 고정비의 저축·투자 분류, 저축·예금으로 옮긴 돈(적금·청약·예금·증권계좌·만기·해지 등)은 빼고 셌어요. 모임통장은 생활비로 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요.</div></details>`;
+    <div class="lg-ynote">적금 칸, 고정비의 저축·투자 분류, 저축·예금으로 옮긴 돈(적금·청약·예금·증권계좌·만기·해지 등)은 빼고 셌어요. 모임통장은 생활비로 셌어요. 식대·경비는 경비청구로 돌려받는 돈이라 수입에서 빼고 지출에서도 뺐어요. 부대수입 = 네이버포인트. 특수거래는 줄 수정창에서 바꿀 수 있어요. 내 몫을 적은 줄은 내 몫만 셌어요.</div></details>`;
 }
 // [2026.12.04] 달 이름 누르면 달력 팝업(요청) - 연도 ◀ ▶ + 1~12월, 기록이 있는 달은 점 표시
 function lgMonthPop(el){
@@ -17830,7 +17837,7 @@ function renderLedger(){
   const el = document.getElementById('tab-ledger'); if(!el) return;
   lgTopFit();
   const L = lgData(), mo = lgMonth(lgYm, false), rows = mo.rows || [], m = Number(lgYm.slice(5)), y = lgYm.slice(0, 4);
-  const inc = lgSum(rows, 'income'), out = lgSum(rows, 'fixed') + lgSum(rows, 'event') + lgSum(rows, 'spend'), sav = lgSum(rows, 'save');
+  const inc = lgSum(rows, 'income'), out = lgSum(rows, 'fixed') + lgSum(rows, 'event') + lgSum(rows, 'spend'), sav = lgSum(rows, 'save'), shr = rows.reduce((a, r) => a + lgNum(r.amt) - lgOwn(r), 0);   // shr = 내 몫만 세느라 뺀 공용 금액
   const curYm = (() => { const t = new Date(); return `${t.getFullYear()}-${pad2(t.getMonth() + 1)}`; })();
   const sec = z => {   // 휴대폰: 구분마다 머리줄
     if(z.k === 'yearly') return ysec(z);
@@ -17865,7 +17872,7 @@ function renderLedger(){
       ${lgYearHtml()}
       <div class="lg-tiles">
         <div class="lg-tile"><div class="lg-tl">수입</div><div class="lg-tn">${lgWon(inc)}<span>원</span></div></div>
-        <div class="lg-tile"><div class="lg-tl">지출 <em>(${[...new Set(lgSecShown(rows).filter(z => lgSecKind(z) === 'out' && z.k !== 'exp').map(z => taxjEsc(z.t)))].join('·')})</em></div><div class="lg-tn">${lgWon(out)}<span>원</span></div></div>
+        <div class="lg-tile"><div class="lg-tl">지출 <em title="${[...new Set(lgSecShown(rows).filter(z => lgSecKind(z) === 'out' && z.k !== 'exp').map(z => taxjEsc(z.t)))].join('·')}">(${shr ? `공용 ${lgWon(shr)}원 제외` : [...new Set(lgSecShown(rows).filter(z => lgSecKind(z) === 'out' && z.k !== 'exp').map(z => taxjEsc(z.t)))].join('·')})</em></div><div class="lg-tn">${lgWon(out)}<span>원</span></div></div>
         <div class="lg-tile"><div class="lg-tl">적금</div><div class="lg-tn">${lgWon(sav)}<span>원</span></div></div>
         <div class="lg-tile ${inc - out - sav < 0 ? 'warn' : ''}"><div class="lg-tl">남은 돈 <em>(수입−지출−적금)</em></div><div class="lg-tn">${lgWon(inc - out - sav)}<span>원</span></div></div>
       </div>
