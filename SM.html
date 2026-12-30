@@ -1771,6 +1771,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   th:hover .sm-col-gear{ opacity:1; }
   .pay-yr-todo{ display:inline-block; width:30px; height:18px; border-radius:6px; background:#efe2e9; vertical-align:middle; }
   .pay-yr-todo.has{ width:auto; min-width:30px; padding:0 6px; font-size:10.5px; font-weight:700; line-height:18px; color:#8b6b7b; white-space:nowrap; }
+  .pay-yr-none{ font-size:10.5px; font-weight:700; color:#9a8f95; }   /* [2026.12.30] 그 달 급여 없음 - 회사웹과 같이 '-'로 합침(요청), 지금은 안 씀 */
   .pay-yr-tr{ display:inline-block; font-size:10.5px; font-weight:800; color:#8f7b87; background:#f1e6ec; border-radius:999px; padding:1px 7px; }
   /* [2026.10.20] "부가세 총괄도 한 화면에 다 나오게 글자 크기 줄여줘"(요청) - 표 글자·칸 여백만 줄임(칸 구성·색은 그대로) */
   /* [2026.11.02] "부가세 총괄만 글자가 작아 보임"(요청) - 글자 크기는 다른 works 표와 같게(줄였던 11.5px 되돌림), 칸 여백만 조금 좁게 둠 */
@@ -3294,7 +3295,6 @@ const NAV_SUBMENUS = {
     {anchor:'settings-ai',      label:'AI기초세팅'},   // [2026.12.16] "초기화 상태에서 Claude·Aside 설정을 그대로 다시 할 수 있게 참고 메뉴로"(요청)
     {anchor:'settings-recurring', label:'반복 할 일'},
     {anchor:'settings-backup',  label:'자동 백업'},
-    {anchor:'settings-workdir', label:'업무폴더 자료'},   // [2026.12.19] 업무폴더 매뉴얼·양식 가져오기(요청)
     {anchor:'settings-reset',   label:'데이터 초기화'},
   ],
 };
@@ -9716,8 +9716,8 @@ async function pItEdit(cid, ym, onlyLane){
     const v = E[lane] || {}, skipAll = pItOv(cid).payslipVia === '전달 안 함';
     const kinds = new Set(v.payKinds || []);
     return `<div class="pit-blk" data-lane="${lane}">
-      <div class="pit-h"><b>${lane === 'sameMonth' ? '당월귀속·당월지급' : '당월귀속·익월지급'}</b>${half ? `<span class="hint" style="margin:0;">반기 신고 · ${Number(ym.slice(5, 7)) <= 6 ? 6 : 12}월 귀속에서 신고</span>` : ''}</div>
-      <div class="pit-row"><span class="pit-l">일괄 입력</span><input type="date" class="pit-bulk" value="${todayStr()}"><button type="button" class="btn ghost xs pit-bulk-go" title="고른 날짜를 이 지급시기의 날짜 칸 전체에 넣어요(이미 적힌 칸은 그대로)">빈 칸 모두 적용</button></div>
+      <div class="pit-h"><b>${lane === 'sameMonth' ? '당월귀속·당월지급' : '당월귀속·익월지급'} <button type="button" class="btn ghost xs pit-bulk-tg" title="일괄 입력" aria-label="일괄 입력" style="padding:3px 6px; vertical-align:middle; margin-left:4px;">${ICON_BULK.replace(/width="17" height="17"/, 'width="13" height="13"')}</button></b>${half ? `<span class="hint" style="margin:0;">반기 신고 · ${Number(ym.slice(5, 7)) <= 6 ? 6 : 12}월 귀속에서 신고</span>` : ''}</div>
+      <div class="pit-row pit-bulkrow" style="display:none;"><span class="pit-l">일괄 입력</span><input type="date" class="pit-bulk" value="${todayStr()}"><button type="button" class="btn ghost xs pit-bulk-go" title="고른 날짜를 이 지급시기의 날짜 칸 전체에 넣어요(이미 적힌 칸은 그대로)">빈 칸 모두 적용</button></div>
       <div class="pit-row" style="align-items:flex-start;"><span class="pit-l">급여 종류</span><span class="pit-kinds">${P_ITO_KINDS.concat(['없음']).map(k => `<label class="pit-k"><input type="checkbox" data-lane="${lane}" data-kind="${k}" ${kinds.has(k) ? 'checked' : ''}>${taxjEsc(pKindLab(k))}</label>`).join('')}</span></div>
       ${skipAll ? `<div class="pit-row"><span class="pit-l">급여명세서 전달</span><span class="hint" style="margin:0;">해당 없음 (총괄 전달방법 '전달 안 함')</span></div>` : dRow(lane, 'payslip', '급여명세서 전달', `<label class="pit-k"><input type="checkbox" class="pit-na" data-lane="${lane}" ${v.payslipNA ? 'checked' : ''}>해당 없음</label>`)}
       ${dRow(lane, 'payroll', '급여마감')}
@@ -9748,6 +9748,8 @@ async function pItEdit(cid, ym, onlyLane){
     };
     W.addEventListener('change', sync); W.addEventListener('input', e => { if(e.target.classList.contains('pit-d')) sync(); });
     W.querySelectorAll('.pit-today').forEach(b => b.onclick = () => { const d = b.previousElementSibling; if(!d.disabled){ d.value = todayStr(); sync(); } });
+    // [2026.12.30] 일괄 입력은 지급 줄 제목 옆 ✓✓ 아이콘을 누를 때만 보임(회사웹 신고일자 창과 같게 - 요청 "일괄입력 아이콘 통일")
+    W.querySelectorAll('.pit-bulk-tg').forEach(b => b.onclick = () => { const r = b.closest('.pit-blk').querySelector('.pit-bulkrow'); if(r) r.style.display = r.style.display === 'none' ? '' : 'none'; });
     W.querySelectorAll('.pit-bulk-go').forEach(b => b.onclick = () => { const v = b.previousElementSibling.value; if(!v) return; b.closest('.pit-blk').querySelectorAll('.pit-d').forEach(d => { if(!d.disabled && !d.value) d.value = v; }); sync(); });
     W.querySelectorAll('.pit-k input[data-kind]').forEach(ch => ch.addEventListener('change', () => { const box = ch.closest('.pit-kinds'); if(ch.dataset.kind === '없음' && ch.checked) box.querySelectorAll('input[data-kind]').forEach(x => { if(x !== ch) x.checked = false; }); else if(ch.checked) box.querySelector('input[data-kind="없음"]').checked = false; }));
     sync();
@@ -13326,6 +13328,8 @@ function payCycleRecs(docs, cid){ return ((docs.s__filingCycles || {})[cid] || [
 function payCycleAt(docs, cid, period){ const recs = payCycleRecs(docs, cid); let cur = null; for(const r of recs){ if(r.effectiveFrom <= period) cur = r; else break; } return cur || recs[0] || null; }
 function payRecApp(rec){ return !rec || rec.applicable === undefined ? true : !!rec.applicable; }
 function payTarget(docs, cid, period){ return ((docs.s__filingTargets || {})[cid] || {})[period] || null; }
+// [2026.12.30] 회사웹 신고현황에서 그 달·그 지급만 '급여 없음'(payOff)으로 고른 칸 - 연간표에 '-' 대신 '없음'(회사웹과 같게)
+function payNoPay(docs, cid, pp, lane){ const t = payTarget(docs, cid, pp), off = (t && Array.isArray(t.payOff)) ? t.payOff : []; if(!off.length) return false; return lane ? off.includes(lane) : !t.applicable; }
 function payDualMonth(docs, cid, period){ const t = payTarget(docs, cid, period); return !!(t && t.marked && t.applicable && t.sameMonthPay && t.nextMonthPay); }
 function payDualYear(docs, cid, year){ for(let m = 1; m <= 12; m++) if(payDualMonth(docs, cid, `${year}-${pad2(m)}`)) return true; return false; }
 // [2026.12.09] 회사웹 변경(12/8) 반영 - 연간표는 그해 당월지급만인 달과 익월지급만인 달이 섞여 있어도 두 줄(회사웹 clientHasSplitLanes). 검증 자료 자리는 회사웹 itNxKeyInUse와 같게(익월 자리를 안 쓰는 거래처는 거래처 자리 하나)
@@ -13942,7 +13946,7 @@ function payFilingGridHtml(docs){
       return `<tr${lanes.length > 1 ? ` class="${li ? 'pay-lane-2' : 'pay-lane-1'}"` : ''}>${li ? '' : `<td class="tx-seq"${span}>${n}</td><td class="tx-name"${span} style="${smEntCss(c.entityType)}">${taxjEsc(c.name)}</td>`}<td style="white-space:nowrap; font-weight:700;">${payCycleLabelHtml(base, lane)}</td>`
       + months.map(pp => {
         const x = cellOf(c, recs, pp, lane), cur = pp === payMonth ? ' pay-yr-cur' : '', go = ` onclick="payMonth='${pp}'; setPayStView('month')" style="cursor:pointer;"`, lab = `${Y}년 ${Number(pp.slice(5))}월 귀속${lane ? ` (${lane === 'nextMonth' ? '익월' : '당월'}지급)` : ''}`;
-        if(!x) return `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
+        if(!x) return payNoPay(docs, c.id, pp, lane) ? `<td class="pay-yr${cur}" title="급여 없음 - 회사웹 신고현황에서 그 달만 급여 없음으로 고름"><span style="color:#d4c6cd;">-</span></td>` : `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
         if(x.transfer) return `<td class="pay-yr${cur}"${go} title="${lab}\n이관 - 이전 세무사무실에서 처리 · 급여 있음"><span class="pay-yr-tr">이관</span></td>`;
         const G = payGridCellInner(x.lanes.map(k => x.e[k] || {}), x.half);
         return `<td class="pay-yr${cur}"${go} title="${escapeAttr(lab + '\n' + G.tip + '\n눌러서 그 달 대상 보기')}">${G.inner}</td>`;
@@ -13996,7 +14000,7 @@ function payPayrollHtml(docs, filing){   // filing = 신고현황 '연간대상'
           if(x.half) return `<td class="pay-yr${cur}"${go} title="반기 - ${Number(pp.slice(5)) <= 6 ? 6 : 12}월 귀속에 신고 · 급여작업${x.done ? ' 완료 ' + escapeAttr(x.dates.join(', ')) : ' 전'}">${x.done ? '<span class="pay-chk" style="opacity:.45;">✓</span>' : '<span class="hint" style="margin:0; font-size:10.5px;">반기</span>'}</td>`;
           if(x.done) return `<td class="pay-yr${cur}"${go} title="신고 완료(국세·지방세) ${escapeAttr(x.dates.join(', '))}"><span class="pay-chk">✓</span></td>`;
           return `<td class="pay-yr${cur}"${go} title="신고대상 - 신고 전 · 눌러서 그 달 대상 보기"><span class="pay-yr-todo"></span></td>`; }
-        if(!x) return `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
+        if(!x) return payNoPay(docs, c.id, pp, lane) ? `<td class="pay-yr${cur}" title="급여 없음 - 회사웹 신고현황에서 그 달만 급여 없음으로 고름"><span style="color:#d4c6cd;">-</span></td>` : `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
         if(x.transfer) return `<td class="pay-yr${cur}" title="이관 - 이전 세무사무실에서 처리 · 급여 있음"><span class="pay-yr-tr">이관</span></td>`;
         if(x.done) return `<td class="pay-yr${cur}" title="급여마감 ${escapeAttr(x.dates.join(', '))}"><span class="pay-chk">✓</span></td>`;
         return `<td class="pay-yr${cur}" title="급여 있음 - 급여마감 전"><span class="pay-yr-todo"></span></td>`;
@@ -16343,15 +16347,6 @@ function renderSettings(){
         <button class="btn xs" onclick="showBackups()">백업 목록</button>
       </div>
 
-      <!-- [2026.12.19] "업무폴더의 매뉴얼·양식·계산 자료를 개인웹에 다 구현해줘(거래처 개별 정보는 빼고)"(요청) - 이 화면 파일은 공개라서 회사 자료 내용은 여기 넣지 않고, 따로 받은 파일(업무폴더_자료.json)을 골라 내 데이터(시트)에만 넣음 -->
-      <div class="settings-block" id="settings-workdir">
-        <div>
-          <h3>업무폴더 자료 가져오기</h3>
-          <div class="hint">업무폴더_자료.json 파일을 고르면 매뉴얼·서식·법령에 업무폴더 자료를 넣어요. 이미 넣은 항목은 건너뛰고(손대지 않은 매뉴얼은 본문만 새 내용으로 바꿔요), 원본 파일은 드라이브에 그대로 둬요.</div>
-        </div>
-        <button class="btn xs" onclick="smFileInput('smWorkdirInput', workdirImport)">파일 고르기</button>
-      </div>
-
       <div class="settings-block" id="settings-reset">
         <div class="row">
           <div>
@@ -16838,6 +16833,8 @@ function renderManuals(){
         <div class="mn-cats"><!-- [2026.12.11] "전체/매뉴얼명(분야)별로 조회"(요청) - 분야 칩, 누르면 그 분야 목록만 -->${['', ...manualCats.concat([...new Set(manuals.map(m => m.cat))].filter(c => c && !manualCats.includes(c)))].filter(c => !c || cnt(c)).map(c => `<button type="button" class="mn-cat${manualCat === c ? ' on' : ''}" onclick="setManualCat('${escapeAttr(c).replace(/'/g, "\\'")}')">${c ? taxjEsc(c) : '전체'} <span>${cnt(c)}</span></button>`).join('')}</div>
         <div class="mn-tools"><!-- [2026.12.19] "여기 스타일도 별로야"(요청) - 분야가 늘면 글자 버튼이 두 줄로 꺾여서 시안 C(둥근 아이콘 두 개, 마우스 올리면 이름) -->
           <button class="mn-ibtn" title="분야 관리" aria-label="분야 관리" onclick="manualEditCats()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/><circle cx="9" cy="6" r="2" fill="#fff"/><circle cx="15" cy="12" r="2" fill="#fff"/><circle cx="8" cy="18" r="2" fill="#fff"/></svg></button>
+          <!-- [2026.12.29] "가져오기를 설정이 아니라 해당 메뉴에 아이콘으로 이관"(요청) - 설정 › 업무폴더 자료를 여기로 옮김 -->
+          <button class="mn-ibtn" title="자료 가져오기 (받은 매뉴얼 파일 넣기)" aria-label="자료 가져오기" onclick="smFileInput('smWorkdirInput', workdirImport)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 10.5l5 5 5-5"/><path d="M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16"/></svg></button>
           <button class="mn-ibtn primary" title="매뉴얼 추가" aria-label="매뉴얼 추가" onclick="manualAdd()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
         </div>
       </div>
@@ -16889,6 +16886,7 @@ function renderManuals(){
 
 // [2026.12.03] 자주 찾는(즐겨찾기) ★ - 매뉴얼·서식·법령·계정과목 공통(요청). 항목에 fav:true로 저장(다른 내용과 같이 Google 시트에 저장)
 // [2026.12.19] 업무폴더 자료 가져오기(요청 "업무폴더에 매뉴얼, 양식, 계산 이런 게 많은데 개인웹에 구현 - 거래처 개별 정보는 안 해도 됨")
+//   요청 원문 "업무폴더의 매뉴얼·양식·계산 자료를 개인웹에 다 구현해줘(거래처 개별 정보는 빼고)" - 이 화면 파일은 공개라서 회사 자료 내용은 여기 넣지 않고, 따로 받은 파일을 골라 내 데이터(시트)에만 넣음. [2026.12.29] 버튼은 설정에서 매뉴얼 오른쪽 위 아이콘으로 옮김(요청)
 //   파일(업무폴더_자료.json) = { v, forms:[{cat,title,files,src}], laws:[{cat,kind,title,files,src}], manuals:[{cat,title,body,files,refs,src}] }
 //   - 더하기만 함(기존 항목은 고치거나 지우지 않음). 같은 자료(src+제목)가 이미 있으면 건너뜀 → 두 번 골라도 겹치지 않음
 //   - 첨부는 업무폴더 원본 파일 링크(orig:true). 이 웹의 드라이브 권한(drive.file)으로는 원본을 휴지통에 보낼 수 없고, 아래 smOrigIds로도 한 번 더 막음
