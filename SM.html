@@ -1771,7 +1771,7 @@ function smTogglePcView(){ try{ localStorage.setItem('sm_pc_view', window.SM_PC_
   th:hover .sm-col-gear{ opacity:1; }
   .pay-yr-todo{ display:inline-block; width:30px; height:18px; border-radius:6px; background:#efe2e9; vertical-align:middle; }
   .pay-yr-todo.has{ width:auto; min-width:30px; padding:0 6px; font-size:10.5px; font-weight:700; line-height:18px; color:#8b6b7b; white-space:nowrap; }
-  .pay-yr-none{ font-size:10.5px; font-weight:700; color:#9a8f95; }   /* [2026.12.30] 그 달 급여 없음 */
+  .pay-yr-none{ font-size:10.5px; font-weight:700; color:#9a8f95; }   /* [2026.12.30] 그 달 급여 없음 - 회사웹과 같이 '-'로 합침(요청), 지금은 안 씀 */
   .pay-yr-tr{ display:inline-block; font-size:10.5px; font-weight:800; color:#8f7b87; background:#f1e6ec; border-radius:999px; padding:1px 7px; }
   /* [2026.10.20] "부가세 총괄도 한 화면에 다 나오게 글자 크기 줄여줘"(요청) - 표 글자·칸 여백만 줄임(칸 구성·색은 그대로) */
   /* [2026.11.02] "부가세 총괄만 글자가 작아 보임"(요청) - 글자 크기는 다른 works 표와 같게(줄였던 11.5px 되돌림), 칸 여백만 조금 좁게 둠 */
@@ -13945,7 +13945,7 @@ function payFilingGridHtml(docs){
       return `<tr${lanes.length > 1 ? ` class="${li ? 'pay-lane-2' : 'pay-lane-1'}"` : ''}>${li ? '' : `<td class="tx-seq"${span}>${n}</td><td class="tx-name"${span} style="${smEntCss(c.entityType)}">${taxjEsc(c.name)}</td>`}<td style="white-space:nowrap; font-weight:700;">${payCycleLabelHtml(base, lane)}</td>`
       + months.map(pp => {
         const x = cellOf(c, recs, pp, lane), cur = pp === payMonth ? ' pay-yr-cur' : '', go = ` onclick="payMonth='${pp}'; setPayStView('month')" style="cursor:pointer;"`, lab = `${Y}년 ${Number(pp.slice(5))}월 귀속${lane ? ` (${lane === 'nextMonth' ? '익월' : '당월'}지급)` : ''}`;
-        if(!x) return payNoPay(docs, c.id, pp, lane) ? `<td class="pay-yr${cur}" title="급여 없음 - 회사웹 신고현황에서 그 달만 급여 없음으로 고름"><span class="pay-yr-none">없음</span></td>` : `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
+        if(!x) return payNoPay(docs, c.id, pp, lane) ? `<td class="pay-yr${cur}" title="급여 없음 - 회사웹 신고현황에서 그 달만 급여 없음으로 고름"><span style="color:#d4c6cd;">-</span></td>` : `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
         if(x.transfer) return `<td class="pay-yr${cur}"${go} title="${lab}\n이관 - 이전 세무사무실에서 처리 · 급여 있음"><span class="pay-yr-tr">이관</span></td>`;
         const G = payGridCellInner(x.lanes.map(k => x.e[k] || {}), x.half);
         return `<td class="pay-yr${cur}"${go} title="${escapeAttr(lab + '\n' + G.tip + '\n눌러서 그 달 대상 보기')}">${G.inner}</td>`;
@@ -13999,7 +13999,7 @@ function payPayrollHtml(docs, filing){   // filing = 신고현황 '연간대상'
           if(x.half) return `<td class="pay-yr${cur}"${go} title="반기 - ${Number(pp.slice(5)) <= 6 ? 6 : 12}월 귀속에 신고 · 급여작업${x.done ? ' 완료 ' + escapeAttr(x.dates.join(', ')) : ' 전'}">${x.done ? '<span class="pay-chk" style="opacity:.45;">✓</span>' : '<span class="hint" style="margin:0; font-size:10.5px;">반기</span>'}</td>`;
           if(x.done) return `<td class="pay-yr${cur}"${go} title="신고 완료(국세·지방세) ${escapeAttr(x.dates.join(', '))}"><span class="pay-chk">✓</span></td>`;
           return `<td class="pay-yr${cur}"${go} title="신고대상 - 신고 전 · 눌러서 그 달 대상 보기"><span class="pay-yr-todo"></span></td>`; }
-        if(!x) return payNoPay(docs, c.id, pp, lane) ? `<td class="pay-yr${cur}" title="급여 없음 - 회사웹 신고현황에서 그 달만 급여 없음으로 고름"><span class="pay-yr-none">없음</span></td>` : `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
+        if(!x) return payNoPay(docs, c.id, pp, lane) ? `<td class="pay-yr${cur}" title="급여 없음 - 회사웹 신고현황에서 그 달만 급여 없음으로 고름"><span style="color:#d4c6cd;">-</span></td>` : `<td class="pay-yr${cur}"><span style="color:#d4c6cd;">-</span></td>`;
         if(x.transfer) return `<td class="pay-yr${cur}" title="이관 - 이전 세무사무실에서 처리 · 급여 있음"><span class="pay-yr-tr">이관</span></td>`;
         if(x.done) return `<td class="pay-yr${cur}" title="급여마감 ${escapeAttr(x.dates.join(', '))}"><span class="pay-chk">✓</span></td>`;
         return `<td class="pay-yr${cur}" title="급여 있음 - 급여마감 전"><span class="pay-yr-todo"></span></td>`;
